@@ -1,3 +1,5 @@
+import { readFastPathAuthSession } from "@/features/auth/auth-session-sync";
+
 const DRAFT_KEY = "stockpadi-pwa-reload-drafts-v1";
 const RESTORED_KEY = "stockpadi-pwa-reload-drafts-restored-v1";
 
@@ -18,7 +20,13 @@ interface SavedForm {
 interface SavedDraftSet {
   id: string;
   pathname: string;
+  accountScope: string;
   forms: SavedForm[];
+}
+
+function accountScope(): string {
+  const user = readFastPathAuthSession()?.user;
+  return JSON.stringify([user?.businessId ?? null, user?.id ?? null]);
 }
 
 function isSensitive(control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): boolean {
@@ -58,7 +66,7 @@ export function persistFormDraftsForReload(): void {
       return { key: form.id || `form-${formIndex}`, controls };
     }).filter((form) => form.controls.length > 0);
     if (!forms.length) return;
-    const draft: SavedDraftSet = { id: crypto.randomUUID(), pathname: window.location.pathname, forms };
+    const draft: SavedDraftSet = { id: crypto.randomUUID(), pathname: window.location.pathname, accountScope: accountScope(), forms };
     window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     window.sessionStorage.setItem(RESTORED_KEY, `pending:${draft.id}`);
   } catch {
@@ -73,7 +81,7 @@ export function restoreFormDraftsAfterReload(): void {
     const raw = window.sessionStorage.getItem(DRAFT_KEY);
     if (!raw) return;
     const draft = JSON.parse(raw) as SavedDraftSet;
-    if (!draft?.id || draft.pathname !== window.location.pathname) return;
+    if (!draft?.id || draft.pathname !== window.location.pathname || draft.accountScope !== accountScope()) return;
     if (window.sessionStorage.getItem(RESTORED_KEY) === `restored:${draft.id}`) return;
 
     for (const savedForm of draft.forms) {

@@ -1,3 +1,4 @@
+import { cacheServerBusinessProfile } from "@/lib/local-business-profile";
 import { SYNC_ROUTES } from "@stockpadi/contracts";
 import { BackendRequestError, NetworkUnavailableError, serverGet } from "@/platform/api/backend-client";
 import { db, isDatabaseClosedError, SESSION_SINGLETON_ID, type LocalBranch, type LocalCategory, type LocalCustomer, type LocalUser, type SyncDiagnostic, type LocalInventoryStock, withDatabaseClosedRecovery } from "@/lib/db";
@@ -532,8 +533,7 @@ async function applyEntity(entity: string, records: unknown[], businessId: strin
 async function applyBusinessProfile(records: unknown[], businessId: string): Promise<number> {
   const profile = (records as Array<Record<string, unknown>>).find((row) => row.id === businessId);
   if (!profile) return 0;
-  await db.businessProfile.put({ id: "singleton", businessId, name: String(profile.name ?? ""), businessTypeId: String(profile.business_type ?? "general_retail"), currency: String(profile.currency ?? "NGN"), ...(typeof profile.owing_message_template === "string" ? { owingMessageTemplate: profile.owing_message_template } : {}) });
-  return 1;
+  return await cacheServerBusinessProfile(businessId, profile) ? 1 : 0;
 }
 
 async function pendingIds(businessId: string, type: string): Promise<Set<string>> {

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -19,7 +20,7 @@ export default function SharingSettingsPage() {
   const [whatsappInput, setWhatsappInput] = useState<string | null>(null);
   const [templateInput, setTemplateInput] = useState<string | null>(null);
   const [showOfflineNotice, setShowOfflineNotice] = useState(false);
-  const profile = useLiveQuery(() => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID), []);
+  const profile = useLiveQuery(() => getActiveBusinessProfile(), []);
 
   if (user.accountType !== "BUSINESS_OWNER") {
     return (
@@ -43,7 +44,7 @@ export default function SharingSettingsPage() {
     if (!profile) return;
     const raw = whatsappInput ?? "";
     if (raw.trim() === "") {
-      await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { whatsappNumber: null });
+      await db.businessProfile.update(profile.id, { whatsappNumber: null });
       showToast("WhatsApp number cleared", "success");
       return;
     }
@@ -52,7 +53,7 @@ export default function SharingSettingsPage() {
       showToast("That doesn't look like a valid Nigerian number.", "danger");
       return;
     }
-    await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { whatsappNumber: normalized });
+    await db.businessProfile.update(profile.id, { whatsappNumber: normalized });
     showToast("WhatsApp number saved", "success");
   }
 
@@ -63,7 +64,7 @@ export default function SharingSettingsPage() {
     if (!navigator.onLine) { setShowOfflineNotice(true); return; }
     try {
       const saved = await serverPatch<{ owing_message_template?: string }>("/api/business/profile", { name: profile.name, businessTypeId: profile.businessTypeId, owingMessageTemplate: template });
-      await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { owingMessageTemplate: saved.owing_message_template ?? template });
+      await db.businessProfile.update(profile.id, { owingMessageTemplate: saved.owing_message_template ?? template });
       showToast("Owing message saved", "success");
     } catch (error) { showToast(error instanceof Error ? error.message : "Could not save message", "danger"); }
   }

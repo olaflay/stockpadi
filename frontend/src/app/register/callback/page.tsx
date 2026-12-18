@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "@/lib/supabase";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { startSession } from "@/features/auth/session";
 import { useToast } from "@/components/ui/Toast";
@@ -70,13 +70,14 @@ export default function RegisterCallbackPage() {
         businessTypeId: defaultTemplate.id,
       });
 
-       if (!registration.businessId) throw new Error("The server did not return a business account.");
-       await setLocalBusinessId(registration.businessId);
+      const businessId = registration.businessId;
+      if (!businessId) throw new Error("The server did not return a business account.");
+      await setLocalBusinessId(businessId);
 
       await db.transaction("rw", db.businessProfile, db.categories, db.branches, db.localUsers, db.outbox, async () => {
          await db.businessProfile.put({
-           id: BUSINESS_PROFILE_SINGLETON_ID,
-           businessId: registration.businessId,
+           id: businessId,
+           businessId,
            name: businessName.trim(),
           businessTypeId: defaultTemplate.id,
           currency: "NGN",
@@ -90,7 +91,7 @@ export default function RegisterCallbackPage() {
         await db.branches.put(await withLocalBusinessId({ id: registration.branch.id, name: registration.branch.name, isActive: registration.branch.isActive !== false, isPrimary: true }));
          await db.localUsers.put({
            id: authData.user.id,
-           businessId: registration.businessId,
+           businessId,
           fullName: authData.user.user_metadata?.full_name ?? authData.user.email?.split("@")[0] ?? "Owner",
           accountType: "BUSINESS_OWNER",
           isActive: true,

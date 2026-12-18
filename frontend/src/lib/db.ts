@@ -31,7 +31,7 @@ export interface LocalBranch {
 export const BUSINESS_PROFILE_SINGLETON_ID = "singleton";
 
 export interface LocalBusinessProfile {
-  id: typeof BUSINESS_PROFILE_SINGLETON_ID;
+  id: string;
   businessId?: string;
   name: string;
   businessTypeId: string;

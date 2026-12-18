@@ -513,7 +513,7 @@ describe("drainOutbox", () => {
         businessStatus: "active",
         branchIds: ["branch-a"],
         permissions: ["VIEW_PRODUCTS", "POS_SELL"],
-        profile: { is_active: true, email_verified: true },
+        profile: { id: "worker-1", is_active: true, email_verified: true },
       }),
     }));
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
-import { clearLocalBusinessId } from "@/lib/local-tenant";
+import { clearLocalBusinessId, setLocalBusinessId } from "@/lib/local-tenant";
 import { addCreditCustomer } from "../add-credit-customer";
 
 describe("addCreditCustomer", () => {
@@ -15,6 +15,7 @@ describe("addCreditCustomer", () => {
       businessTypeId: "retail",
       currency: "NGN",
     });
+    await setLocalBusinessId("biz-customer-test");
   });
 
   it("persists a new customer to Dexie and queues an outbox entry with business_id", async () => {

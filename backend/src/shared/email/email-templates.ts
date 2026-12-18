@@ -198,6 +198,23 @@ export function renderNewSignupAdminEmail(input: {
   return { subject, text, html: baseTemplate(subject, bodyHtml) };
 }
 
+export function passwordRecoveryUrl(): URL {
+  return new URL(accountUrl("/reset-password"));
+}
+
+export function renderPasswordRecoveryEmail(url: URL): RenderedEmail {
+  const brand = getBrandConfig();
+  const subject = brand.displayName ? `Reset your ${brand.displayName} password` : "Reset your password";
+  const text = `We received a request to reset your password. Open this link to choose a new one:\n\n${url.href}\n\nThis link can be used once. If you didn't request a reset, you can ignore this email.`;
+  const html = baseTemplate(subject, `
+    <h2>Reset your password</h2>
+    <p>We received a request to reset your password. Use the link below to choose a new one.</p>
+    ${emailAction(url.href, "Reset password")}
+    <p style="margin:0;font-size:14px;color:#475569;">This link can be used once. If you didn't request a reset, you can ignore this email.</p>
+  `);
+  return { subject, text, html };
+}
+
 /** Worker Invite Notification Email: no password (shared out-of-band by the owner). */
 export function renderWorkerInviteEmail(name: string, email: string): RenderedEmail {
   const brand = getBrandConfig();

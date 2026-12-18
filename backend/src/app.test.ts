@@ -39,11 +39,13 @@ describe("backend service routes", () => {
     ["/api/account-context", "POST"], ["/api/sales", "GET"], ["/api/sales/void", "POST"],
     ["/api/sales/refund", "POST"], ["/api/auth/email-verification/send", "POST"],
     ["/api/auth/email-verification/verify", "POST"], ["/api/auth/password/update", "POST"],
+    ["/api/auth/password/recovery/request", "POST"], ["/api/auth/password/recovery/complete", "POST"],
     ["/api/sync/pull", "GET"], ["/api/sync/health", "GET"], ["/api/sync/push", "POST"],
   ] as const;
 
   const publicPaths = new Set<string>([
     "/", "/health", "/api/health", "/api/version", "/api/businesses/register",
+    "/api/auth/password/recovery/request", "/api/auth/password/recovery/complete",
   ]);
   const protectedMethods = routeMethods
     .filter(([path]) => !publicPaths.has(path))
@@ -63,6 +65,15 @@ describe("backend service routes", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe(methods);
     expect(await response.json()).toMatchObject({ error: { code: "METHOD_NOT_ALLOWED" } });
+  });
+
+  it.each([
+    ["/api/auth/password/recovery/request", "INVALID_EMAIL"],
+    ["/api/auth/password/recovery/complete", "RESET_LINK_INVALID"],
+  ])("validates public recovery requests at %s without existing credentials", async (path, code) => {
+    const result = await handleRequest(new Request("http://localhost" + path, { method: "POST", body: "{}" }));
+    expect(result.status).toBe(400);
+    expect(await result.json()).toMatchObject({ error: { code } });
   });
 
   it.each(["/", "/health", "/health?probe=deployment"])("returns service health for GET %s", async (path) => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, BUSINESS_PROFILE_SINGLETON_ID, type CustomerCreditMovement } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db, type LocalBusinessProfile, type CustomerCreditMovement } from "@/lib/db";
 import { getLowStockProductIds } from "@/features/inventory/product-insights";
 import { computeHistoricalProfitMetrics, computeNetProfit, computeNetCashFlow } from "./compute-profit";
 import type { Sale } from "@/types/sale";
@@ -70,7 +71,7 @@ interface LocalReportData {
   sales: Sale[];
   products: Product[];
   stockByProduct: Map<string, number>;
-  profile: ReturnType<typeof db.businessProfile.get> extends Promise<infer T> ? T : never;
+  profile: LocalBusinessProfile | null | undefined;
   expenses: Expense[];
   purchases: Purchase[];
   refunds: SaleRefund[];
@@ -119,7 +120,7 @@ export function useReportsData(initialPeriod: Period = "today") {
         tenantArray<Sale>(db.sales),
         tenantArray<Sale>(db.sales.where("createdAtLocal").aboveOrEqual(bounds.start)),
         tenantArray<Product>(db.products),
-        db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID),
+        getActiveBusinessProfile(),
         tenantArray<Expense>(db.expenses.where("createdAtLocal").aboveOrEqual(bounds.start)),
         tenantArray<Purchase>(db.purchases.where("createdAtLocal").aboveOrEqual(bounds.start)),
         tenantArray<CustomerCreditMovement>(db.customerCreditMovements.where("createdAtLocal").aboveOrEqual(bounds.start)),

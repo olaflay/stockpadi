@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { cartLineKey, useCart } from "@/features/pos/use-cart";
+
+const currentUser = vi.hoisted(() => ({ id: "cashier-a", businessId: "shop-a" }));
+vi.mock("@/features/auth/use-current-user", () => ({ useCurrentUser: () => currentUser }));
+
+afterEach(cleanup);
 
 // useDraft persists to storage — clear it between tests so each
 // renderHook call starts with an empty cart, not the previous test's state.
 beforeEach(() => {
+  currentUser.id = "cashier-a";
+  currentUser.businessId = "shop-a";
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -24,6 +31,20 @@ describe("cartLineKey", () => {
 });
 
 describe("useCart", () => {
+  it("resumes each account’s own cart without exposing it to the next account", () => {
+    const first = renderHook(() => useCart());
+    act(() => first.result.current.addToCart("private-product", 250, "piece", 1));
+    first.unmount();
+    currentUser.id = "cashier-b";
+    currentUser.businessId = "shop-b";
+    const second = renderHook(() => useCart());
+    expect(second.result.current.cartLines).toHaveLength(0);
+    second.unmount();
+    currentUser.id = "cashier-a";
+    currentUser.businessId = "shop-a";
+    expect(renderHook(() => useCart()).result.current.cartLines).toHaveLength(1);
+  });
+
   it("starts empty", () => {
     const { result } = renderHook(() => useCart());
     expect(result.current.cartLines).toHaveLength(0);

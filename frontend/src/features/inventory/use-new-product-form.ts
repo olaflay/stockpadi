@@ -22,6 +22,7 @@ import { generateFallbackSku } from "@/features/inventory/generate-sku";
 import { countActiveProducts, productCapStatusFor } from "@/features/inventory/product-cap";
 import { PRODUCT_CAP } from "@/config/limits";
 import { loadDraft, saveDraft, clearDraftStorage } from "@/hooks/use-draft";
+import { accountDraftKey } from "@/hooks/use-account-draft";
 
 const PRODUCT_FORM_DRAFT_KEY = "stockpadi-draft-product-new";
 
@@ -52,6 +53,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
   const prefillName = options?.prefillName;
   const prefillBarcode = options?.prefillBarcode;
   const user = useCurrentUser();
+  const draftKey = accountDraftKey(PRODUCT_FORM_DRAFT_KEY, user.id, user.businessId);
   const router = useRouter();
   const { showToast } = useToast();
   const categories = useLiveQuery(() => tenantArray(db.categories), [], []);
@@ -60,7 +62,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
   // Restore saved draft if user previously refreshed the page
   const [initialDraft] = useState<ProductFormDraftState | null>(() => {
     if (typeof window !== "undefined") {
-      return loadDraft<ProductFormDraftState | null>(PRODUCT_FORM_DRAFT_KEY, null);
+      return loadDraft<ProductFormDraftState | null>(draftKey, null);
     }
     return null;
   });
@@ -116,7 +118,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
     if (!hasUserContent) return;
 
     const timer = setTimeout(() => {
-      saveDraft<ProductFormDraftState>(PRODUCT_FORM_DRAFT_KEY, {
+      saveDraft<ProductFormDraftState>(draftKey, {
         values: watchedFormValues,
         initialStock,
         initialStockBranchId,
@@ -128,6 +130,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
 
     return () => clearTimeout(timer);
   }, [
+    draftKey,
     watchedFormValues,
     initialStock,
     initialStockBranchId,
@@ -251,7 +254,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
       const profit = sellNum - costNum;
       const margin = sellNum > 0 ? (profit / sellNum) * 100 : 0;
 
-      clearDraftStorage(PRODUCT_FORM_DRAFT_KEY);
+      clearDraftStorage(draftKey);
 
       if (addAnother) {
         setLastAddedProduct({
@@ -377,7 +380,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
     successModalProduct,
     setSuccessModalProduct,
     handleAddAnotherFromModal,
-    clearDraft: () => clearDraftStorage(PRODUCT_FORM_DRAFT_KEY),
+    clearDraft: () => clearDraftStorage(draftKey),
     setValue: form.setValue,
     watch: form.watch,
   };

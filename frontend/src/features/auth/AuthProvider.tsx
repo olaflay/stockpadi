@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, SESSION_SINGLETON_ID } from "@/lib/db";
@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import type { CurrentUser } from "@/features/auth/use-current-user";
 import { removeLegacyTestUser } from "@/features/auth/legacy-cleanup";
 import { refreshSession, sessionExpiryFromNow } from "@/features/auth/session";
+import { cacheServerBusinessProfile, getBusinessProfile } from "@/lib/local-business-profile";
+import { serverGet } from "@/platform/api/backend-client";
 import { setLocalBusinessId } from "@/lib/local-tenant";
 import { WORKER_CAPABILITIES, type WorkerCapability } from "@/features/auth/authorization";
 import {
@@ -59,13 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void removeLegacyTestUser();
     void ensureStoragePersistence().catch(() => false);
   }, []);
-
-  // Hydrate tenant ID immediately if fast-path is present
-  useEffect(() => {
-    if (fastPathSession?.user.businessId) {
-      void setLocalBusinessId(fastPathSession.user.businessId);
-    }
-  }, [fastPathSession]);
 
   const resolved = useLiveQuery(async () => {
     try {
@@ -119,6 +114,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     !hydrated ? null : resolved?.kind === "active"
       ? resolved.user
       : (!resolved && fastPathSession ? fastPathSession.user : null);
+
+  const businessId = activeUser?.businessId;
+  const userId = activeUser?.id;
+  useLayoutEffect(() => {
+    void setLocalBusinessId(businessId).catch(() => {});
+  }, [businessId]);
+
+  useEffect(() => {
+    if (!userId || !businessId) return;
+    let disposed = false;
+    let busy = false;
+    const refreshMissingProfile = async () => {
+      if (!navigator.onLine || busy) return;
+      busy = true;
+      try {
+        if (await getBusinessProfile(businessId)) return;
+        const profile = await serverGet<Record<string, unknown>>("/api/business/profile");
+        if (!disposed) await cacheServerBusinessProfile(businessId, profile);
+      } catch {
+        // The offline workspace can load before the business label is available.
+      } finally {
+        busy = false;
+      }
+    };
+    void refreshMissingProfile();
+    window.addEventListener("online", refreshMissingProfile);
+    return () => {
+      disposed = true;
+      window.removeEventListener("online", refreshMissingProfile);
+    };
+  }, [businessId, userId]);
 
   // Routing guards — only redirect when authoritative resolution requires it or for role-specific routes
   useEffect(() => {
@@ -179,9 +205,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Refresh session expiry once per mount, NOT on every resolved change.
   useEffect(() => {
     if (activeUser) {
-      if (activeUser.businessId) {
-        void setLocalBusinessId(activeUser.businessId);
-      }
       if (!sessionRefreshed.current) {
         sessionRefreshed.current = true;
         void refreshSession();
@@ -354,6 +377,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <CurrentUserContext.Provider value={activeUser}>{children}</CurrentUserContext.Provider>;
+  return (
+    <CurrentUserContext.Provider value={activeUser}>
+      <Fragment key={JSON.stringify([activeUser.id, activeUser.businessId])}>{children}</Fragment>
+    </CurrentUserContext.Provider>
+  );
 }
 

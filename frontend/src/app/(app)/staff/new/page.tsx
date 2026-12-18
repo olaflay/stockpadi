@@ -30,7 +30,7 @@ import { useScrollToError } from "@/hooks/use-scroll-to-error";
 import type { WorkerCapability } from "@/features/auth/authorization";
 import { WorkerCapabilityPicker } from "@/features/auth/WorkerCapabilityPicker";
 
-import { useDraft } from "@/hooks/use-draft";
+import { useAccountDraft } from "@/hooks/use-account-draft";
 
 export default function NewStaffPage() {
   const router = useRouter();
@@ -39,11 +39,11 @@ export default function NewStaffPage() {
   const isOnline = useOnlineStatus();
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
 
-  const [fullName, setFullName, clearFullName] = useDraft("stockpadi-draft-staff-name", "");
-  const [phone, setPhone, clearPhone] = useDraft("stockpadi-draft-staff-phone", "");
-  const [email, setEmail, clearEmail] = useDraft("stockpadi-draft-staff-email", "");
-  const [branchId, setBranchId, clearBranchId] = useDraft<string | null>("stockpadi-draft-staff-branch", null);
-  const [capabilities, setCapabilities, clearCapabilities] = useDraft<WorkerCapability[]>("stockpadi-draft-staff-caps", []);
+  const [fullName, setFullName, clearFullName] = useAccountDraft("stockpadi-draft-staff-name", "");
+  const [phone, setPhone, clearPhone] = useAccountDraft("stockpadi-draft-staff-phone", "");
+  const [email, setEmail, clearEmail] = useAccountDraft("stockpadi-draft-staff-email", "");
+  const [branchId, setBranchId, clearBranchId] = useAccountDraft<string | null>("stockpadi-draft-staff-branch", null);
+  const [capabilities, setCapabilities, clearCapabilities] = useAccountDraft<WorkerCapability[]>("stockpadi-draft-staff-caps", []);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [createdPassword, setCreatedPassword] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
-import { clearLocalBusinessId } from "@/lib/local-tenant";
+import { clearLocalBusinessId, setLocalBusinessId } from "@/lib/local-tenant";
 import { addExpense } from "../add-expense";
 import type { CurrentUser } from "@/features/auth/use-current-user";
 
@@ -36,6 +36,7 @@ describe("addExpense", () => {
       businessTypeId: "retail",
       currency: "NGN",
     });
+    await setLocalBusinessId("biz-123");
   });
 
   it("successfully persists expense to IndexedDB and enqueues outbox write for an owner", async () => {

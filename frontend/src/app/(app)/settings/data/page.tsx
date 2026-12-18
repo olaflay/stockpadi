@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download, Upload, RefreshCw } from "lucide-react";
+import { getBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { tenantArray, getLocalBusinessId } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -54,7 +55,7 @@ export default function DataSettingsPage() {
   async function handleExportBackup() {
     try {
       const [businessProfile, branches, products, categories, customers, customerCreditMovements, stockMovements, sales, expenses, suppliers, purchases, saleRefunds] = await Promise.all([
-        db.businessProfile.toArray(),
+        getBusinessProfile(user.businessId),
         tenantArray(db.branches),
         tenantArray(db.products),
         tenantArray(db.categories),
@@ -74,7 +75,7 @@ export default function DataSettingsPage() {
         legacyAppName: "stockpadi",
         version: 2,
         exportedAt: new Date().toISOString(),
-        data: { businessProfile, branches, products, categories, customers, customerCreditMovements, stockMovements, sales, expenses, suppliers, purchases, saleRefunds },
+        data: { businessProfile: businessProfile ? [businessProfile] : [], branches, products, categories, customers, customerCreditMovements, stockMovements, sales, expenses, suppliers, purchases, saleRefunds },
       };
 
       const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });

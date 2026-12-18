@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, WifiOff } from "lucide-react";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { startSession } from "@/features/auth/session";
 import { useOnlineStatus } from "@/lib/use-online-status";
@@ -137,7 +137,9 @@ export default function RegisterForm() {
       }
 
       const userId = signInData.user.id;
-      if (registration.businessId) await setLocalBusinessId(registration.businessId);
+      const businessId = registration.businessId;
+      if (!businessId) throw new Error("The server did not return a business account.");
+      await setLocalBusinessId(businessId);
 
       const branchRecord = registration.branch
         ? { id: registration.branch.id, name: registration.branch.name, isActive: true, isPrimary: true }
@@ -152,8 +154,8 @@ export default function RegisterForm() {
       // Seed local IndexedDB
       await db.transaction("rw", db.businessProfile, db.categories, db.branches, db.localUsers, db.outbox, async () => {
         await db.businessProfile.put({
-          id: BUSINESS_PROFILE_SINGLETON_ID,
-          businessId: registration.businessId,
+          id: businessId,
+          businessId,
           name: cleanBusinessName,
           businessTypeId: defaultTemplate.id,
           currency: "NGN",
@@ -167,7 +169,7 @@ export default function RegisterForm() {
         await db.branches.put(await withLocalBusinessId(branchRecord));
         await db.localUsers.put({
            id: userId,
-           businessId: registration.businessId,
+           businessId,
            fullName: cleanFullName,
           accountType: "BUSINESS_OWNER",
           isActive: true,

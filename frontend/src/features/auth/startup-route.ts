@@ -1,4 +1,4 @@
-import { db, BUSINESS_PROFILE_SINGLETON_ID, recoverDatabaseConnection, SESSION_SINGLETON_ID } from "@/lib/db";
+import { db, recoverDatabaseConnection, SESSION_SINGLETON_ID } from "@/lib/db";
 import { removeLegacyTestUser } from "@/features/auth/legacy-cleanup";
 
 // Local IndexedDB startup should be near-instant. Three seconds is the PRD's
@@ -26,15 +26,15 @@ export function openStartupDestination(
 interface StartupRouteStore {
   removeLegacyUser: () => Promise<void>;
   getSession: () => Promise<{ userId: string; expiresAt: string } | undefined>;
-  getUser: (userId: string) => Promise<{ accountType?: "ADMIN" | "BUSINESS_OWNER" | "WORKER"; emailVerified?: boolean } | undefined>;
-  hasBusinessProfile: () => Promise<boolean>;
+  getUser: (userId: string) => Promise<{ accountType?: "ADMIN" | "BUSINESS_OWNER" | "WORKER"; emailVerified?: boolean; businessId?: string } | undefined>;
+  hasBusinessProfile: (businessId?: string) => Promise<boolean>;
 }
 
 const localStore: StartupRouteStore = {
   removeLegacyUser: removeLegacyTestUser,
   getSession: () => db.session.get(SESSION_SINGLETON_ID),
   getUser: (userId) => db.localUsers.get(userId),
-  hasBusinessProfile: async () => Boolean(await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID)),
+  hasBusinessProfile: async (businessId) => Boolean(businessId),
 };
 
 /** Resolve the first screen only from durable local state; startup never waits for the network. */
@@ -46,7 +46,7 @@ export async function resolveStartupDestination(store: StartupRouteStore = local
   const user = await store.getUser(session.userId);
   if (user?.accountType === "ADMIN") return "/admin";
   if (user?.accountType === "BUSINESS_OWNER" && !user.emailVerified) return "/verify-email";
-  return (await store.hasBusinessProfile()) ? "/dashboard" : "/onboarding";
+  return (await store.hasBusinessProfile(user?.businessId)) ? "/dashboard" : "/onboarding";
 }
 
 export function withStartupTimeout<T>(operation: Promise<T>, timeoutMs = STARTUP_ROUTE_TIMEOUT_MS): Promise<T> {

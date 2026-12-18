@@ -295,8 +295,12 @@ export async function refreshActiveAccountContext(): Promise<boolean> {
       businessStatus?: string;
       permissions?: string[];
       branchIds?: string[];
-      profile?: { email_verified?: boolean; is_active?: boolean };
+      profile?: { id?: string; email_verified?: boolean; is_active?: boolean };
     }>("/api/account-context", {});
+    // A response started by one account can arrive after sign-out or a switch.
+    const currentSession = await db.session.get("current");
+    if (context.profile?.id !== sessionRow.userId || currentSession?.userId !== sessionRow.userId) return false;
+
     // The server is authoritative for the authenticated account's tenant.
     // Refresh this routing/cache key before the pull in the same sync cycle;
     // otherwise a new worker session can try to pull using a stale or missing

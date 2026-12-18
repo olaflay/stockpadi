@@ -9,7 +9,7 @@ import { RippleButton, RippleLink } from "@/components/ui/Ripple";
 
 export interface Broadcast { id: string; content: string; created_at: string; }
 interface Cursor { before: string; beforeId: string; }
-interface BroadcastResult { broadcasts: Broadcast[]; nextCursor: Cursor | null; }
+interface BroadcastResult { viewerId: string; broadcasts: Broadcast[]; nextCursor: Cursor | null; }
 interface Feed { broadcasts: Broadcast[]; loading: boolean; error: string | null; hasMore: boolean; loadMore: () => void; retry: () => void; }
 const Context = createContext<Feed>({ broadcasts: [], loading: false, error: null, hasMore: false, loadMore: () => {}, retry: () => {} });
 
@@ -20,12 +20,13 @@ export function alertScope(user: ReturnType<typeof useCurrentUserOptional>) {
 export function BroadcastProvider({ children }: { children: ReactNode }) {
   const user = useCurrentUserOptional();
   const scope = alertScope(user);
-  return <ScopedBroadcastProvider key={scope} scope={scope} enabled={Boolean(user)}>{children}</ScopedBroadcastProvider>;
+  const viewerId = user?.businessStatus === "pending" ? undefined : user?.id;
+  return <ScopedBroadcastProvider key={scope} scope={scope} viewerId={viewerId}>{children}</ScopedBroadcastProvider>;
 }
 
-function ScopedBroadcastProvider({ children, enabled, scope }: { children: ReactNode; enabled: boolean; scope: string }) {
+function ScopedBroadcastProvider({ children, viewerId, scope }: { children: ReactNode; viewerId?: string; scope: string }) {
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>(() => {
-    if (typeof navigator === "undefined" || navigator.onLine) return [];
+    if (!viewerId || typeof navigator === "undefined" || navigator.onLine) return [];
     try {
       const cached = localStorage.getItem(`alerts.broadcasts.v1:${scope}`);
       const parsed: unknown = cached ? JSON.parse(cached) : [];
@@ -40,13 +41,13 @@ function ScopedBroadcastProvider({ children, enabled, scope }: { children: React
   const broadcastsRef = useRef(broadcasts);
   useEffect(() => { broadcastsRef.current = broadcasts; }, [broadcasts]);
   const fetchFeed = useCallback(async (after?: Cursor) => {
-    if (!enabled || !navigator.onLine || busy.current) return;
+    if (!viewerId || !navigator.onLine || busy.current) return;
     busy.current = true;
     setLoading(true);
     try {
       const query = after ? `?${new URLSearchParams({ before: after.before, beforeId: after.beforeId })}` : "";
       const result = await serverGet<BroadcastResult>(`/api/broadcasts${query}`);
-      if (!mounted.current) return;
+      if (!mounted.current || result.viewerId !== viewerId) return;
       setBroadcasts((existing) => after
         ? [...new Map([...existing, ...result.broadcasts].map((row) => [row.id, row])).values()]
         : result.broadcasts);
@@ -62,7 +63,7 @@ function ScopedBroadcastProvider({ children, enabled, scope }: { children: React
       busy.current = false;
       if (mounted.current) setLoading(false);
     }
-  }, [enabled, scope]);
+  }, [viewerId, scope]);
   useEffect(() => {
     mounted.current = true;
     const refresh = () => { if (document.visibilityState !== "hidden") void fetchFeed(); };

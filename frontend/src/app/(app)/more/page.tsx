@@ -18,7 +18,7 @@ import {
   Plus,
 } from "lucide-react";
 
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { getBrandingConfig } from "@/config/branding";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SettingsRow } from "@/components/ui/SettingsRow";
@@ -45,7 +45,7 @@ export default function MorePage() {
   const [isOutflowOpen, setIsOutflowOpen] = useState(false);
 
   const businessProfile = useLiveQuery(
-    () => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID),
+    () => getActiveBusinessProfile(),
     []
   );
   const storeName = businessProfile?.name?.trim() || branding.businessName;

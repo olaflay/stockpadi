@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDraft, clearDraftStorage } from "@/hooks/use-draft";
+import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Camera, Search, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -42,11 +42,11 @@ function NewPurchaseContent() {
   const products = useLiveQuery(() => tenantArray(db.products.orderBy("name")), [], []);
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const [branchId, setBranchId] = useDraft<string>("stockpadi-draft-restock-branch", "");
-  const [supplierId, setSupplierId] = useDraft<string | null>("stockpadi-draft-restock-supplier", null);
-  const [dateOption, setDateOption] = useDraft<DateOption>("stockpadi-draft-restock-date-option", "today");
-  const [customDate, setCustomDate] = useDraft<string>("stockpadi-draft-restock-custom-date", todayStr);
-  const [lines, setLines, clearLinesDraft] = useDraft<Record<string, PurchaseLine>>("stockpadi-draft-restock-lines", {});
+  const [branchId, setBranchId] = useAccountDraft<string>("stockpadi-draft-restock-branch", "");
+  const [supplierId, setSupplierId] = useAccountDraft<string | null>("stockpadi-draft-restock-supplier", null);
+  const [dateOption, setDateOption] = useAccountDraft<DateOption>("stockpadi-draft-restock-date-option", "today");
+  const [customDate, setCustomDate] = useAccountDraft<string>("stockpadi-draft-restock-custom-date", todayStr);
+  const [lines, setLines, clearLinesDraft] = useAccountDraft<Record<string, PurchaseLine>>("stockpadi-draft-restock-lines", {});
 
   const [supplierSearch, setSupplierSearch] = useState("");
   const [showNewSupplierForm, setShowNewSupplierForm] = useState(false);
@@ -185,7 +185,6 @@ function NewPurchaseContent() {
       showToast(`Delivery recorded: ${formatCurrency(total)}`, "success");
       setBranchId(effectiveBranchId);
       clearLinesDraft();
-      clearDraftStorage("stockpadi-draft-restock-lines");
       setDateOption("today");
       router.replace("/purchases");
     } catch {

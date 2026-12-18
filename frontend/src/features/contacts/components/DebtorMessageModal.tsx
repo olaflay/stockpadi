@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db } from "@/lib/db";
 import { DEFAULT_OWING_MESSAGE_TEMPLATE, renderOwingMessage } from "@/lib/whatsapp";
 import { useToast } from "@/components/ui/Toast";
 import { serverPatch } from "@/platform/api/backend-client";
@@ -43,15 +44,15 @@ function DebtorMessageForm({
 
     try {
       setSaving(true);
-      // Save locally immediately; remote synchronization remains visible and retryable.
-      await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, {
+      const profile = await getActiveBusinessProfile();
+      if (!profile) throw new Error("Connect to load your business profile before saving a template.");
+      await db.businessProfile.update(profile.id, {
         owingMessageTemplate: trimmed,
       });
 
       // If connected to network, sync with backend
       if (typeof navigator !== "undefined" && navigator.onLine) {
         try {
-          const profile = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
           if (profile) {
             await serverPatch("/api/business/profile", {
               name: profile.name,

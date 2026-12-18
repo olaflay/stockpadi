@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
-import { useDraft } from "@/hooks/use-draft";
+import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Search, ChevronDown, ChevronUp, Check, AlertTriangle, Plus, Minus } from "lucide-react";
@@ -41,10 +41,10 @@ export default function StockCountPage() {
   const [query, setQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  const [branchId, setBranchId] = useDraft<string | null>("stockpadi-draft-stockcount-branch", null);
-  const [countedQuantity, setCountedQuantity] = useDraft("stockpadi-draft-stockcount-qty", "");
-  const [reasonCode, setReasonCode] = useDraft<AdjustmentReasonCode>("stockpadi-draft-stockcount-reason", "recount");
-  const [note, setNote] = useDraft("stockpadi-draft-stockcount-note", "");
+  const [branchId, setBranchId] = useAccountDraft<string | null>("stockpadi-draft-stockcount-branch", null);
+  const [countedQuantity, setCountedQuantity] = useAccountDraft("stockpadi-draft-stockcount-qty", "");
+  const [reasonCode, setReasonCode] = useAccountDraft<AdjustmentReasonCode>("stockpadi-draft-stockcount-reason", "recount");
+  const [note, setNote] = useAccountDraft("stockpadi-draft-stockcount-note", "");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

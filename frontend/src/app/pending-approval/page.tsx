@@ -33,7 +33,6 @@ import { signOut } from "@/features/auth/logout";
 import { callBackend, BackendError } from "@/features/auth/backend-client";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { setLocalBusinessId } from "@/lib/local-tenant";
-import { BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -74,7 +73,6 @@ export default function PendingApprovalPage() {
           updatedAt: new Date().toISOString(),
         });
         if (context.businessId) {
-          await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { businessId: context.businessId });
           await setLocalBusinessId(context.businessId);
         }
         router.replace(emailVerified ? "/dashboard" : "/verify-email");

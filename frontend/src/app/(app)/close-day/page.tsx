@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, BUSINESS_PROFILE_SINGLETON_ID, type LocalBranch } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db, type LocalBranch } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
 import { SelectInput } from "@/components/ui/SelectInput";
@@ -64,7 +65,7 @@ export default function CloseDayPage() {
         tenantArray<Sale>(db.sales.where("createdAtLocal").aboveOrEqual(todayStart)).catch(() => tenantArray<Sale>(db.sales)),
         tenantArray<Product>(db.products).catch(() => []),
         tenantArray<Expense>(db.expenses.where("createdAtLocal").aboveOrEqual(todayStart)).catch(() => tenantArray<Expense>(db.expenses)).catch(() => []),
-        db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID).catch(() => undefined),
+        getActiveBusinessProfile().catch(() => undefined),
         tenantArray<LocalBranch>(db.branches).catch(() => []),
       ]);
       return {

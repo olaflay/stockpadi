@@ -19,6 +19,7 @@ import { addExpense } from "@/features/expenses/add-expense";
 import { receivePurchase, type PurchaseLine } from "@/features/purchases/receive-purchase";
 import { addSupplier } from "@/features/purchases/add-supplier";
 import { saveDraft } from "@/hooks/use-draft";
+import { accountDraftKey } from "@/hooks/use-account-draft";
 import { EXPENSE_CATEGORY_SUGGESTIONS } from "@/types/expense";
 import { formatCurrency } from "@/lib/format";
 import { type DateOption, resolveDateOptionIso } from "@/lib/date";
@@ -283,15 +284,16 @@ export function AddExpenseSheet({
   }
 
   function handleOpenFullReceiver() {
+    const scope = (key: string) => accountDraftKey(key, user.id, user.businessId);
     if (effectiveBranchId) {
-      saveDraft("stockpadi-draft-restock-branch", effectiveBranchId);
+      saveDraft(scope("stockpadi-draft-restock-branch"), effectiveBranchId);
     }
     if (supplierId) {
-      saveDraft("stockpadi-draft-restock-supplier", supplierId);
+      saveDraft(scope("stockpadi-draft-restock-supplier"), supplierId);
     }
-    saveDraft("stockpadi-draft-restock-date-option", dateOption);
+    saveDraft(scope("stockpadi-draft-restock-date-option"), dateOption);
     if (dateOption === "custom") {
-      saveDraft("stockpadi-draft-restock-custom-date", customDate);
+      saveDraft(scope("stockpadi-draft-restock-custom-date"), customDate);
     }
     const linesMap: Record<string, PurchaseLine> = {};
     for (const line of validRestockLines) {
@@ -302,7 +304,7 @@ export function AddExpenseSheet({
       };
     }
     if (Object.keys(linesMap).length > 0) {
-      saveDraft("stockpadi-draft-restock-lines", linesMap);
+      saveDraft(scope("stockpadi-draft-restock-lines"), linesMap);
     }
     onClose();
     router.push("/purchases/new");

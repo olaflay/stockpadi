@@ -1,4 +1,4 @@
-import { useDraft } from "@/hooks/use-draft";
+import { useAccountDraft } from "@/hooks/use-account-draft";
 import { toKobo, fromKobo } from "@/lib/kobo";
 import type { CartLine } from "@/features/pos/complete-sale";
 
@@ -10,21 +10,20 @@ const CART_DRAFT_KEY = "stockpadi-cart";
  * product + unit, not product alone. See finding 1.1-D in
  * docs/RESEARCH-AND-PLAN.md.
  *
- * Cart state is persisted to sessionStorage so it survives client-side
+ * Cart state is persisted for the signed-in account so it survives client-side
  * navigation (switching to Products to check stock, then back to Sell).
- * sessionStorage clears automatically when the tab closes, so no stale
- * cart leaks across sessions.
+ * Switching accounts preserves each account’s own draft.
  */
 export function cartLineKey(productId: string, unitLabel: string): string {
   return `${productId}__${unitLabel}`;
 }
 
 export function useCart() {
-  const [cart, setCart, clearCartDraft] = useDraft<Record<string, CartLine>>(
+  const [cart, setCart, clearCartDraft] = useAccountDraft<Record<string, CartLine>>(
     CART_DRAFT_KEY,
     {}
   );
-  const [discount, setDiscountState, clearDiscountDraft] = useDraft<number>(
+  const [discount, setDiscountState, clearDiscountDraft] = useAccountDraft<number>(
     "stockpadi-cart-discount",
     0
   );

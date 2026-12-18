@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useDraft } from "@/hooks/use-draft";
+import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -23,11 +23,11 @@ export default function NewExpensePage() {
   const { showToast } = useToast();
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
 
-  const [category, setCategory, clearCategory] = useDraft<string>("stockpadi-draft-expense-category", EXPENSE_CATEGORY_SUGGESTIONS[0]);
-  const [customCategory, setCustomCategory, clearCustomCategory] = useDraft("stockpadi-draft-expense-custom", "");
-  const [amount, setAmount, clearAmount] = useDraft("stockpadi-draft-expense-amount", "");
-  const [note, setNote, clearNote] = useDraft("stockpadi-draft-expense-note", "");
-  const [branchId, setBranchId, clearBranch] = useDraft("stockpadi-draft-expense-branch", "");
+  const [category, setCategory, clearCategory] = useAccountDraft<string>("stockpadi-draft-expense-category", EXPENSE_CATEGORY_SUGGESTIONS[0]);
+  const [customCategory, setCustomCategory, clearCustomCategory] = useAccountDraft("stockpadi-draft-expense-custom", "");
+  const [amount, setAmount, clearAmount] = useAccountDraft("stockpadi-draft-expense-amount", "");
+  const [note, setNote, clearNote] = useAccountDraft("stockpadi-draft-expense-note", "");
+  const [branchId, setBranchId, clearBranch] = useAccountDraft("stockpadi-draft-expense-branch", "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!hasCapability(user, "MANAGE_EXPENSES")) {

@@ -3,7 +3,8 @@
 import { use, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileImage, FileText } from "lucide-react";
-import { db, BUSINESS_PROFILE_SINGLETON_ID, type LocalCustomer, type LocalUser } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db, type LocalCustomer, type LocalUser } from "@/lib/db";
 import type { Sale } from "@/types/sale";
 import type { Product } from "@/types/product";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
@@ -31,7 +32,7 @@ export default function ShareReceiptPage({ params }: PageProps) {
   const customer = useLiveQuery(async () => sale?.customerId ? tenantGet<LocalCustomer>(db.customers, sale.customerId) : null, [sale?.customerId]);
   const seller = useLiveQuery(async () => sale?.createdByUserId ? tenantGet<LocalUser>(db.localUsers, sale.createdByUserId) : null, [sale?.createdByUserId]);
   const products = useLiveQuery(() => tenantArray<Product>(db.products), [], []);
-  const profile = useLiveQuery(() => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID), [], undefined);
+  const profile = useLiveQuery(() => getActiveBusinessProfile(), [], undefined);
 
   const receipt = useMemo(() => sale ? createReceiptViewModel({
     sale,

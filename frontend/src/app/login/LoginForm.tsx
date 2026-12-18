@@ -20,7 +20,6 @@ import { BackendError, callBackend } from "@/features/auth/backend-client";
 import { removeLegacyTestUser } from "@/features/auth/legacy-cleanup";
 import { useScrollToError } from "@/hooks/use-scroll-to-error";
 import { GOOGLE_AUTH_ENABLED } from "@/features/auth/auth-config";
-import { BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
 import { setLocalBusinessId } from "@/lib/local-tenant";
 import { useAuthFieldVisibility } from "@/hooks/use-auth-field-visibility";
 import { adminReviewRoute } from "@/features/auth/admin-review-route";
@@ -125,7 +124,6 @@ export default function LoginForm() {
         updatedAt: new Date().toISOString(),
       });
       if (context.businessId) {
-        await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { businessId: context.businessId });
         await setLocalBusinessId(context.businessId);
       }
       await startSession(profile.id, currentUser);

@@ -1,6 +1,7 @@
-import { db, BUSINESS_PROFILE_SINGLETON_ID, type SyncQuarantineRow } from "@/lib/db";
+import { db, SESSION_SINGLETON_ID, type SyncQuarantineRow } from "@/lib/db";
 
 let activeBusinessId: string | undefined;
+let tenantGeneration = 0;
 const allowLegacyRowsForTests = typeof process !== "undefined" && process.env.NODE_ENV === "test";
 
 export function getCachedLocalBusinessId(): string | undefined {
@@ -9,22 +10,19 @@ export function getCachedLocalBusinessId(): string | undefined {
 
 export function clearLocalBusinessId(): void {
   activeBusinessId = undefined;
+  tenantGeneration++;
 }
 
 /** The cached business identity is a routing/cache key only, never auth. */
 export async function getLocalBusinessId(): Promise<string | undefined> {
   if (activeBusinessId) return activeBusinessId;
-  const profile = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
-  if (profile?.businessId) {
-    activeBusinessId = profile.businessId;
-    return activeBusinessId;
-  }
-  // Fallback: check logged-in localUser
+  const generation = tenantGeneration;
+  // Only the current session establishes the tenant after a reload.
   try {
-    const session = await db.session.get("current");
-    if (session?.userId) {
+    const session = await db.session.get(SESSION_SINGLETON_ID);
+    if (session?.userId && Date.parse(session.expiresAt) > Date.now()) {
       const user = await db.localUsers.get(session.userId);
-      if (user?.businessId) {
+      if (generation === tenantGeneration && user?.isActive && user.businessId) {
         activeBusinessId = user.businessId;
         return activeBusinessId;
       }
@@ -36,20 +34,9 @@ export async function getLocalBusinessId(): Promise<string | undefined> {
 }
 
 export async function setLocalBusinessId(businessId: string | null | undefined): Promise<void> {
+  activeBusinessId = businessId || undefined;
+  tenantGeneration++;
   if (!businessId) return;
-  activeBusinessId = businessId;
-  const existing = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
-  if (existing) {
-    await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { businessId });
-  } else {
-    await db.businessProfile.put({
-      id: BUSINESS_PROFILE_SINGLETON_ID,
-      businessId,
-      name: "My Store",
-      businessTypeId: "retail",
-      currency: "NGN",
-    });
-  }
   // Legacy rows without a tenant are ambiguous. Never silently attach them to
   // whichever account happens to log in on this browser: retain them in the
   // recovery store and remove them from operational tables.

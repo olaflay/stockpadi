@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -20,7 +21,7 @@ const inputClass =
 export default function BusinessSettingsPage() {
   const user = useCurrentUser();
   const { showToast } = useToast();
-  const profile = useLiveQuery(() => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID), []);
+  const profile = useLiveQuery(() => getActiveBusinessProfile(), []);
   const [name, setName] = useState<string | null>(null);
   const [businessTypeId, setBusinessTypeId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -74,7 +75,7 @@ export default function BusinessSettingsPage() {
       const nextName = (name ?? profile.name).trim() || profile.name;
       const nextType = businessTypeId ?? profile.businessTypeId;
       await serverPatch("/api/business/profile", { name: nextName, businessTypeId: nextType });
-      await db.businessProfile.update(BUSINESS_PROFILE_SINGLETON_ID, { name: nextName, businessTypeId: nextType });
+      await db.businessProfile.update(profile.id, { name: nextName, businessTypeId: nextType });
       showToast("Business profile updated", "success");
     } catch {
       showToast(navigator.onLine ? "Couldn’t save your business details. Try again." : "Connect to the internet to save your business details.", "danger");

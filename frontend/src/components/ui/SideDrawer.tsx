@@ -16,7 +16,7 @@ import {
   ReceiptText,
   TrendingDown,
 } from "lucide-react";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { getBrandingConfig } from "@/config/branding";
 import { useSideDrawer } from "@/components/ui/DrawerContext";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -45,7 +45,7 @@ export function SideDrawer() {
 
   // Dynamic store name from local business profile
   const businessProfile = useLiveQuery(
-    () => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID),
+    () => getActiveBusinessProfile(),
     []
   );
   const branding = getBrandingConfig();

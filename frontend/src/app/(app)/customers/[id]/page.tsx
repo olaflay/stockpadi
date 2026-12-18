@@ -3,7 +3,8 @@
 import { use, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileImage, FileText, MessageCircle, Share2 } from "lucide-react";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db } from "@/lib/db";
 import { getCustomerCreditBalance } from "@/features/customers/credit";
 import { recordCreditPayment } from "@/features/customers/record-payment";
 import { buildWhatsAppUrl, renderOwingMessage } from "@/lib/whatsapp";
@@ -48,7 +49,7 @@ export default function CustomerDetailPage({ params }: PageProps) {
         tenantGet<LocalCustomer>(db.customers, id),
         tenantArray<CustomerCreditMovement>(db.customerCreditMovements.where("customerId").equals(id)),
         getCustomerCreditBalance(id),
-        db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID),
+        getActiveBusinessProfile(),
       ]);
       setLoadError(null);
       return { customer, movements, balance, profile };

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { db, BUSINESS_PROFILE_SINGLETON_ID, SESSION_SINGLETON_ID, type LocalCategory } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db, SESSION_SINGLETON_ID, type LocalCategory } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -66,9 +67,9 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     async function init() {
-      const profile = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
-      const productCount = await db.products.count();
-      const saleCount = await db.sales.count();
+      const profile = await getActiveBusinessProfile();
+      const productCount = (await tenantArray(db.products)).length;
+      const saleCount = (await tenantArray(db.sales)).length;
       const session = await db.session.get(SESSION_SINGLETON_ID);
 
       if (session?.userId) {
@@ -112,7 +113,7 @@ export default function OnboardingPage() {
     const now = new Date().toISOString();
 
     try {
-      const existingProfile = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
+      const existingProfile = await getActiveBusinessProfile();
       const session = await db.session.get(SESSION_SINGLETON_ID);
       const user = session?.userId ? await db.localUsers.get(session.userId) : null;
       const businessId = existingProfile?.businessId ?? user?.businessId ?? (await getLocalBusinessId());
@@ -136,7 +137,7 @@ export default function OnboardingPage() {
         async () => {
           // 1. Business Profile (Preserves businessId for multi-device sync)
           await db.businessProfile.put({
-            id: BUSINESS_PROFILE_SINGLETON_ID,
+            id: businessId,
             businessId,
             name: state.businessName.trim() || "My Retail Shop",
             businessTypeId: template.id,
@@ -281,7 +282,7 @@ export default function OnboardingPage() {
       BUSINESS_TYPE_TEMPLATES[0];
 
     try {
-      const existingProfile = await db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID);
+      const existingProfile = await getActiveBusinessProfile();
       const session = await db.session.get(SESSION_SINGLETON_ID);
       const user = session?.userId ? await db.localUsers.get(session.userId) : null;
       const businessId = existingProfile?.businessId ?? user?.businessId ?? (await getLocalBusinessId());
@@ -300,7 +301,7 @@ export default function OnboardingPage() {
         db.outbox,
         async () => {
           await db.businessProfile.put({
-            id: BUSINESS_PROFILE_SINGLETON_ID,
+            id: businessId,
             businessId,
             name: state.businessName.trim() || "My Retail Shop",
             businessTypeId: template.id,

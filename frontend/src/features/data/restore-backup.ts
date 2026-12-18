@@ -116,14 +116,12 @@ export async function restoreBackup(
       const rows = rowsByTable.get(table) ?? [];
       if (rows.length > 0) await target.bulkPut(rows);
     }
-    // businessProfile is a singleton cache, not a tenant ledger table. It may
-    // be updated for the selected tenant, but never causes another tenant's
-    // business rows to be deleted.
+    // Restore the selected tenant's verified profile only.
     const profile = rowsByTable.get("businessProfile")?.[0] as Record<string, unknown> | undefined;
-    if (profile) {
+    if (profile?.businessId === options.businessId) {
       const normalizedProfile = {
         ...profile,
-        id: "singleton",
+        id: options.businessId,
         businessId: options.businessId,
       };
       await db.businessProfile.put(normalizedProfile as never);
@@ -193,6 +191,10 @@ function validateBackupRows(rowsByTable: Map<string, unknown[]>, businessId: str
     checkBranch(record);
     if (!sales.has(String(record.saleId)) || Number(record.totalRefunded) <= 0 || !Array.isArray(record.items) || !Array.isArray(record.payments)) throw new InvalidBackupError("refund relationship or amount is invalid");
   }
-  const profile = rowsByTable.get("businessProfile")?.[0] as Record<string, unknown> | undefined;
-  if (profile?.businessId !== undefined && profile.businessId !== businessId) throw new InvalidBackupError("business profile belongs to another business");
+  const profiles = rowsByTable.get("businessProfile") ?? [];
+  if (profiles.length > 1) throw new InvalidBackupError("backup contains more than one business profile");
+  const profile = profiles[0];
+  if (profile && (typeof profile !== "object" || ("businessId" in profile && profile.businessId !== businessId))) {
+    throw new InvalidBackupError("business profile belongs to another business");
+  }
 }

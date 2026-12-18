@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
+import { db } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -100,7 +101,7 @@ export default function WelcomePage() {
     setIsSubmitting(true);
     try {
       const [profile, branch] = await Promise.all([
-        db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID),
+        getActiveBusinessProfile(),
         tenantArray(db.branches).then((rows) => rows[0]),
       ]);
       
