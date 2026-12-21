@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import dynamic from "next/dynamic";
-import { Plus, Truck, Upload, Camera, MoreVertical, Archive, RotateCcw, X } from "lucide-react";
+import { Plus, Truck, Upload, MoreVertical, Archive, RotateCcw, X, Camera } from "lucide-react";
 
 const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").then((m) => m.BarcodeScanner), {
   ssr: false,
@@ -23,11 +23,11 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleLink } from "@/components/ui/Ripple";
 import { RippleButton } from "@/components/ui/Ripple";
-import { SearchBar } from "@/components/ui/SearchBar";
-import { Chip } from "@/components/ui/Chip";
+import { FilterDropdownBar } from "@/components/ui/FilterDropdownBar";
 import { useToast } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { FAB } from "@/components/ui/FAB";
+import { ExpandableActionMenu } from "@/components/ui/ExpandableActionMenu";
+import { ScannerModePicker, type ScannerMode } from "@/components/ui/ScannerModePicker";
 import { useNavigation } from "@/components/ui/NavigationContext";
 import { writeProductEditOffline } from "@/features/inventory/product-offline-write";
 import { formatCurrency } from "@/lib/format";
@@ -36,6 +36,8 @@ import { hasCapability } from "@/features/auth/authorization";
 import { tenantArray } from "@/lib/local-tenant";
 import { PRODUCT_CAP } from "@/config/limits";
 import { searchProductsFuzzy } from "@/lib/fuzzy-search";
+import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
+import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
 
 type ProductFilter = "all" | "low-stock" | "best-sellers" | "expiring" | "archived";
 
@@ -46,13 +48,6 @@ const FILTER_LABELS: Record<ProductFilter, string> = {
   expiring: "Expiring",
   archived: "Archived",
 };
-
-const STATUS_BADGE_STYLES: Record<string, { badge: string; dot: string }> = {
-  out: { badge: "bg-danger-container/70 text-on-danger-container border border-danger/25", dot: "bg-danger" },
-  low: { badge: "bg-warning-container/70 text-on-warning-container border border-warning/25", dot: "bg-warning" },
-  ok: { badge: "bg-surface-container text-on-surface-muted border border-border/40", dot: "bg-outline" },
-};
-const DEFAULT_STATUS_BADGE = { badge: "bg-surface-container text-on-surface-muted border border-border/40", dot: "bg-outline" };
 
 export default function ProductsPage() {
   const searchParams = useSearchParams();
@@ -69,6 +64,7 @@ export default function ProductsPage() {
   const [filter, setFilter] = useState<ProductFilter>(
     filterParam !== null && filterParam in FILTER_LABELS ? (filterParam as ProductFilter) : "all"
   );
+  const [categoryId, setCategoryId] = useState("all");
   const user = useCurrentUser();
   const canViewProducts = hasCapability(user, "VIEW_PRODUCTS");
   const canEditProducts = hasCapability(user, "MANAGE_PRODUCTS");
@@ -78,11 +74,32 @@ export default function ProductsPage() {
   const [visibleLimit, setVisibleLimit] = useState(50);
   const [prevQuery, setPrevQuery] = useState("");
   const [prevFilter, setPrevFilter] = useState<ProductFilter>("all");
+  const [prevCategoryId, setPrevCategoryId] = useState("all");
   const [scanning, setScanning] = useState(false);
+  const [scanModeOpen, setScanModeOpen] = useState(false);
+  const [receiptCaptureOpen, setReceiptCaptureOpen] = useState(false);
+  const [receiptCaptureMode, setReceiptCaptureMode] = useState<"receipt" | "purchase-document">("receipt");
   // Set only when the current query came from a barcode scan. The search
   // box matches name, SKU, or barcode, so the query alone cannot say which
   // field a "create this" action should prefill.
   const [scannedBarcode, setScannedBarcode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onSearchInput = (event: Event) => {
+      setQuery((event as CustomEvent<string>).detail ?? "");
+      setScannedBarcode(null);
+    };
+    const onSearchFocus = (event: Event) => setSearchActive(Boolean((event as CustomEvent<boolean>).detail));
+    const onOpenScanner = () => setScanning(true);
+    window.addEventListener("products-search-input", onSearchInput);
+    window.addEventListener("products-search-focus", onSearchFocus);
+    window.addEventListener("products-open-barcode-scan", onOpenScanner);
+    return () => {
+      window.removeEventListener("products-search-input", onSearchInput);
+      window.removeEventListener("products-search-focus", onSearchFocus);
+      window.removeEventListener("products-open-barcode-scan", onOpenScanner);
+    };
+  }, [setSearchActive]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -99,19 +116,21 @@ export default function ProductsPage() {
 
   useEffect(() => () => {
     if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+    window.dispatchEvent(new CustomEvent("products-search-display", { detail: "" }));
   }, []);
 
   // Reset visible limit when query or filter changes
   useEffect(() => {
-    if (debouncedQuery !== prevQuery || filter !== prevFilter) {
+    if (debouncedQuery !== prevQuery || filter !== prevFilter || categoryId !== prevCategoryId) {
       const reset = window.setTimeout(() => {
         setPrevQuery(debouncedQuery);
         setPrevFilter(filter);
+        setPrevCategoryId(categoryId);
         setVisibleLimit(50);
       }, 0);
       return () => window.clearTimeout(reset);
     }
-  }, [debouncedQuery, filter, prevQuery, prevFilter]);
+  }, [categoryId, debouncedQuery, filter, prevCategoryId, prevQuery, prevFilter]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -236,9 +255,18 @@ export default function ProductsPage() {
   }, [result, filter]);
 
   const filtered = useMemo(() => {
-    const { exact, suggestions } = searchProductsFuzzy(byFilter, deferredQuery);
+    const byCategory = categoryId === "all"
+      ? byFilter
+      : categoryId === "uncategorized"
+        ? byFilter.filter((product) => !product.categoryId)
+        : byFilter.filter((product) => product.categoryId === categoryId);
+    const { exact, suggestions } = searchProductsFuzzy(byCategory, deferredQuery);
     return [...exact, ...suggestions];
-  }, [byFilter, deferredQuery]);
+  }, [byFilter, categoryId, deferredQuery]);
+  const activeFilterLabel = [
+    filter !== "all" ? (filter === "best-sellers" ? "Top sellers" : FILTER_LABELS[filter]) : null,
+    categoryId === "all" ? null : categoryId === "uncategorized" ? "Uncategorized" : categoryMap.get(categoryId) ?? "Category",
+  ].filter(Boolean).join(" · ");
 
   const isAllSelected = filtered.length > 0 && selectedIds.size === filtered.length;
 
@@ -371,37 +399,10 @@ export default function ProductsPage() {
     <div className="overflow-x-clip">
       <ScreenHeader title="Products" hideBack={true} />
 
-      {/* Sticky Search Bar Container */}
-      <div className="sticky top-0 z-20 -mx-gutter mb-2.5 bg-surface/95 px-gutter pb-2.5 pt-1 sm:-mx-gutter-lg sm:px-gutter-lg supports-[backdrop-filter:blur(1px)]:backdrop-blur-sm">
-        <div className="flex h-12 items-stretch gap-2">
-          <div className="h-12 min-w-0 flex-1">
-            <SearchBar
-              value={query}
-              onChange={(val) => {
-                setQuery(val);
-                setScannedBarcode(null);
-                setSearchActive(Boolean(val.trim()));
-              }}
-              onFocus={() => setSearchActive(true)}
-              onBlur={() => {
-                if (!query.trim()) setSearchActive(false);
-              }}
-              placeholder="Search"
-              ariaLabel="Search by name, SKU, or barcode"
-              shape="standalone"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setScanning(true)}
-            aria-label="Scan barcode to search"
-            title="Scan barcode to search"
-            className="flex h-12 w-12 min-h-12 min-w-12 self-stretch shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-brand-container text-on-brand-container hover:bg-brand-container/80 active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-          >
-            <Camera size={19} aria-hidden />
-          </button>
+      {/* Product search lives in the app bar, leaving the catalogue top clear. */}
+      <div className="mb-2.5 flex min-h-10 justify-end">
           {canEditProducts && (
-            <div ref={menuRef} className="relative h-12 min-h-12 w-12 min-w-12 self-stretch shrink-0">
+            <div ref={menuRef} className="relative h-10 min-h-10 w-10 min-w-10 shrink-0">
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
@@ -409,7 +410,7 @@ export default function ProductsPage() {
                 aria-expanded={menuOpen}
                 aria-controls="product-actions-menu"
                 aria-label="Manage products"
-                className="flex h-12 w-12 min-h-12 min-w-12 self-stretch touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+                className="flex h-10 w-10 min-h-10 min-w-10 touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
               >
                 <MoreVertical size={20} aria-hidden />
               </button>
@@ -420,14 +421,6 @@ export default function ProductsPage() {
                   aria-label="Product actions"
                   className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-high py-1 shadow-[var(--shadow-elevation-2)] animate-step-in"
                 >
-                  <Link href="/products/import" role="menuitem" onClick={() => setMenuOpen(false)} className="flex min-h-[var(--touch-target-min)] items-center gap-2 px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container transition-colors">
-                    <Upload size={16} aria-hidden />
-                    Import products
-                  </Link>
-                  <Link href="/purchases" role="menuitem" onClick={() => setMenuOpen(false)} className="flex min-h-[var(--touch-target-min)] items-center gap-2 px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container transition-colors">
-                    <Truck size={16} aria-hidden />
-                    Restocks
-                  </Link>
                   <button type="button" role="menuitem" onClick={() => { setDeleteMode(true); setMenuOpen(false); }} className="flex min-h-[var(--touch-target-min)] w-full items-center gap-2 px-4 text-[length:var(--font-size-body)] font-medium text-danger hover:bg-danger/5 transition-colors">
                     <Archive size={16} aria-hidden />
                     Select products to archive
@@ -436,7 +429,6 @@ export default function ProductsPage() {
               )}
             </div>
           )}
-        </div>
       </div>
 
       {scanning && (
@@ -445,34 +437,66 @@ export default function ProductsPage() {
           onResult={(res) => {
             setQuery(res);
             setScannedBarcode(res);
+            window.dispatchEvent(new CustomEvent("products-search-display", { detail: res }));
             setScanning(false);
           }}
           onCancel={() => setScanning(false)}
         />
       )}
 
-      <div role="group" aria-label="Filter products" className="mb-2 flex flex-wrap gap-1.5">
-        {(Object.keys(FILTER_LABELS) as ProductFilter[]).map((key) => (
-          <Chip
-            key={key}
-            variant="filter"
-            selected={filter === key}
-            onClick={() => setFilter(key)}
-            className="min-h-[var(--touch-target-min)]"
-          >
-            {FILTER_LABELS[key]}
-          </Chip>
-        ))}
-      </div>
+      {scanModeOpen && (
+        <ScannerModePicker
+          intent="products"
+          allowDocuments={hasCapability(user, "RECEIVE_STOCK")}
+          onClose={() => setScanModeOpen(false)}
+          onSelect={(mode: ScannerMode) => {
+            setScanModeOpen(false);
+            if (mode === "code") setScanning(true);
+            else {
+              setReceiptCaptureMode(mode);
+              setReceiptCaptureOpen(true);
+            }
+          }}
+        />
+      )}
+      {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
+
+      <FilterDropdownBar
+        className="mb-2"
+        ariaLabel="Filter products"
+        filters={[
+          {
+            id: "category",
+            label: "Category",
+            options: [
+              { value: "all", label: "All categories" },
+              ...(categories ?? []).map((category) => ({ value: category.id, label: category.name })),
+              { value: "uncategorized", label: "Uncategorized" },
+            ],
+            selectedValue: categoryId,
+            onChange: setCategoryId,
+          },
+          {
+            id: "status",
+            label: "Product status",
+            options: (Object.keys(FILTER_LABELS) as ProductFilter[]).map((key) => ({
+              value: key,
+              label: key === "best-sellers" ? "Top sellers" : FILTER_LABELS[key],
+            })),
+            selectedValue: filter,
+            onChange: (value) => setFilter(value as ProductFilter),
+          },
+        ]}
+      />
 
       {/* Catalog Capacity Metadata Caption */}
       <div className="mb-2.5 flex items-center justify-between px-0.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
         <span className="font-number tabular-nums">
           {result.products.length.toLocaleString()} of {PRODUCT_CAP.toLocaleString()} products
         </span>
-        {filter !== "all" && (
+        {activeFilterLabel && (
           <span className="font-medium text-on-surface-muted">
-            Filter: {FILTER_LABELS[filter]} ({filtered.length})
+            Filter: {activeFilterLabel} ({filtered.length})
           </span>
         )}
       </div>
@@ -499,6 +523,8 @@ export default function ProductsPage() {
               onClear={() => {
                 setQuery("");
                 setScannedBarcode(null);
+                setSearchActive(false);
+                window.dispatchEvent(new CustomEvent("products-search-display", { detail: "" }));
               }}
             />
           ) : (
@@ -537,7 +563,7 @@ export default function ProductsPage() {
         </div>
       ) : (
         <div>
-          <ul className="divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
+          <ul className="divide-y divide-outline-variant/30 rounded-[var(--radius-card)] bg-surface-container-low overflow-hidden">
             {filtered.slice(0, visibleLimit).map((product) => (
               <li key={product.id} className="contain-list-item transition-colors hover:bg-surface-container-high/40">
                 {deleteMode ? (
@@ -560,6 +586,7 @@ export default function ProductsPage() {
                       className="h-5 w-5 shrink-0 accent-[var(--color-brand-accent)]"
                       aria-label={`Select ${product.name}`}
                     />
+                    <ProductImagePlaceholder name={product.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[length:var(--font-size-body-lg)] font-medium text-on-surface">{product.name}</p>
                       <p className="truncate text-[length:var(--font-size-caption)] text-on-surface-muted">
@@ -586,21 +613,26 @@ export default function ProductsPage() {
                     title="Long press to select for archive"
                     className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors"
                   >
+                    <ProductImagePlaceholder name={product.name} />
                     <RippleLink
                       href={`/products/${product.id}`}
                       onClick={suppressLongPressNavigation}
-                      className="min-w-0 flex-1 flex flex-col gap-1 text-left"
+                      className="min-w-0 flex-1 flex flex-col gap-0.5 text-left"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <p className="truncate text-[length:var(--font-size-body-lg)] font-bold text-on-surface">
                           {product.name}
                         </p>
                         {product.categoryId && categoryMap.get(product.categoryId) && (
-                          <span className="shrink-0 text-[length:var(--font-size-caption)] text-on-surface-muted bg-surface-container-high px-2 py-0.5 rounded-full font-medium">
+                          <span className="shrink-0 text-[length:var(--font-size-caption)] text-on-surface-muted font-medium">
                             {categoryMap.get(product.categoryId)}
                           </span>
                         )}
                       </div>
+
+                      <span className={`text-[length:var(--font-size-caption)] font-medium ${stockToneFor(product)}`}>
+                        {stockTextFor(product)}
+                      </span>
 
                       <div className="flex flex-wrap items-baseline gap-2">
                         <span className="font-number font-bold text-[length:var(--font-size-body)] tabular-nums text-on-surface">
@@ -618,22 +650,10 @@ export default function ProductsPage() {
                         )}
                       </div>
 
-                      <div className="mt-0.5 flex items-center gap-2">
-                        {(() => {
-                          const status = statusFor(product);
-                          const badge = STATUS_BADGE_STYLES[status] ?? DEFAULT_STATUS_BADGE;
-                          return (
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.badge}`}
-                            >
-                              <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} aria-hidden />
-                              <span>{stockTextFor(product)}</span>
-                            </span>
-                          );
-                        })()}
+                      <div className="flex items-center gap-2">
                         {result?.bestSellerIds.has(product.id) && (
-                          <span className="inline-flex items-center rounded-full bg-surface-container text-on-surface-muted border border-border/40 px-2 py-0.5 text-[11px] font-semibold">
-                            Fast seller
+                          <span className="text-[11px] font-medium text-on-surface-muted">
+                            Top seller
                           </span>
                         )}
                         {filter === "expiring" && product.expiryDate && (
@@ -654,7 +674,7 @@ export default function ProductsPage() {
                     >
                       <RippleLink
                         href={`/pos?add=${product.id}`}
-                        className="flex min-h-[var(--touch-target-min)] min-w-[52px] items-center justify-center gap-1.5 rounded-full bg-surface-container text-on-surface border border-border/60 hover:bg-surface-container-high active:scale-95 px-3.5 text-xs font-bold transition-all shadow-xs"
+                        className="flex min-h-[var(--touch-target-min)] min-w-[52px] items-center justify-center gap-1.5 rounded-full bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 px-3.5 text-xs font-semibold transition-all"
                         aria-label={`Sell ${product.name}`}
                       >
                         <Plus size={15} aria-hidden />
@@ -674,18 +694,27 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {canEditProducts &&
-        filtered.length > 0 &&
-        result.products.length < PRODUCT_CAP &&
+      {canViewProducts &&
         !deleteMode &&
         !scanning &&
         !menuOpen &&
         !showBulkConfirm &&
         !isKeyboardVisible &&
         !isSearchActive && (
-          <FAB href="/products/new" label="Add product" id="products-add-fab" size="md" autoHideOnScroll>
-            <Plus size={24} aria-hidden />
-          </FAB>
+          <ExpandableActionMenu
+            id="product-actions-speed-dial"
+            label="Product actions"
+            autoHideOnScroll
+            actions={[
+              ...(canEditProducts && result.products.length < PRODUCT_CAP ? [{ label: "Add product", icon: Plus, href: "/products/new" }] : []),
+              ...(canViewProducts ? [{ label: "Scan", icon: Camera, onSelect: () => {
+                if (hasCapability(user, "RECEIVE_STOCK")) setScanModeOpen(true);
+                else setScanning(true);
+              } }] : []),
+              ...(canEditProducts && result.products.length < PRODUCT_CAP ? [{ label: "Import products", icon: Upload, href: "/products/import" }] : []),
+              ...(hasCapability(user, "RECEIVE_STOCK") ? [{ label: "Restocks", icon: Truck, href: "/purchases" }] : []),
+            ]}
+          />
         )}
 
       {/* Batch archive/restore floating action bar with Select All */}

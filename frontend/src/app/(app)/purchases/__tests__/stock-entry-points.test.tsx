@@ -21,6 +21,6 @@ it.each([false, true])("shows one receive link and gates stock count (count perm
   render(<PurchasesPage />);
   expect(await screen.findByRole("link", { name: "Receive delivery" })).toHaveAttribute("href", "/purchases/new");
   expect(screen.getAllByRole("link", { name: "Receive delivery" })).toHaveLength(1);
-  if (canCount) expect(screen.getByRole("link", { name: "Count stock" })).toHaveAttribute("href", "/stock-count");
-  else expect(screen.queryByRole("link", { name: "Count stock" })).not.toBeInTheDocument();
+  if (canCount) expect(screen.getByRole("link", { name: "Stock count" })).toHaveAttribute("href", "/stock-count");
+  else expect(screen.queryByRole("link", { name: "Stock count" })).not.toBeInTheDocument();
 });

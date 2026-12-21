@@ -19,6 +19,7 @@ import { SelectInput } from "@/components/ui/SelectInput";
 import { TextInput } from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
+import { StockWorkspaceTabs } from "@/components/ui/StockWorkspaceTabs";
 import { useNavigation } from "@/components/ui/NavigationContext";
 import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
@@ -102,6 +103,7 @@ export default function StockCountPage() {
     return (
       <div>
         <ScreenHeader title="Stock count" />
+        <StockWorkspaceTabs selected="count" />
         <Skeleton className="h-40" />
       </div>
     );
@@ -112,6 +114,7 @@ export default function StockCountPage() {
       return (
         <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
           <ScreenHeader title="Stock count" />
+          <StockWorkspaceTabs selected="count" />
           <EmptyState
             scene="shop"
             title="No branches yet"
@@ -124,6 +127,7 @@ export default function StockCountPage() {
     return (
       <div>
         <ScreenHeader title="Stock count" />
+        <StockWorkspaceTabs selected="count" />
         <div className="flex flex-col gap-2">
           <p className="text-[length:var(--font-size-label)] text-on-surface-muted">Which branch?</p>
           {branches.map((branch) => (
@@ -194,6 +198,7 @@ export default function StockCountPage() {
     return (
       <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
         <ScreenHeader title="Stock count" />
+        <StockWorkspaceTabs selected="count" />
         <EmptyState
           scene="shelf"
           title="No products yet"
@@ -207,6 +212,7 @@ export default function StockCountPage() {
   return (
     <div className="flex flex-col gap-4 pb-24">
       <ScreenHeader title="Stock count" />
+      <StockWorkspaceTabs selected="count" />
 
       {hasAccountType(user, ["BUSINESS_OWNER", "ADMIN"]) && (
         <Link

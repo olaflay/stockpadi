@@ -15,6 +15,17 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/ui/BarcodeScanner", () => ({ BarcodeScanner: () => null }));
 
+vi.mock("@/components/ui/DrawerContext", () => ({
+  useSideDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), isOpen: false }),
+}));
+vi.mock("@/components/ui/SyncIndicator", () => ({
+  SyncIndicator: () => <div data-testid="sync-indicator" />,
+}));
+vi.mock("@/features/alerts/use-alert-center", () => ({
+  useAlertBadgeCount: () => 0,
+}));
+
+const { TopStoreHeader } = await import("@/components/ui/TopStoreHeader");
 const { default: ProductsPage } = await import("@/app/(app)/products/page");
 
 const OWNER: CurrentUser = {
@@ -53,37 +64,47 @@ describe("product page action hierarchy", () => {
 
   afterEach(cleanup);
 
-  it("keeps one primary Add product FAB and secondary actions in the management menu", async () => {
+  it("keeps secondary actions in the expandable action menu and archive selection in the management menu", async () => {
     render(
       <CurrentUserContext.Provider value={OWNER}>
-        <ToastProvider><ProductsPage /></ToastProvider>
+        <ToastProvider>
+          <TopStoreHeader />
+          <ProductsPage />
+        </ToastProvider>
       </CurrentUserContext.Provider>,
     );
 
     expect(await screen.findByText("Sample product")).toBeInTheDocument();
-    const search = screen.getByRole("searchbox", { name: "Search by name, SKU, or barcode" });
+    const searches = screen.getAllByRole("searchbox");
+    expect(searches).toHaveLength(1);
+    const search = screen.getByRole("searchbox", { name: "Search products by name, SKU, or barcode" });
     const searchContainer = search.parentElement;
-    const scanButton = screen.getByRole("button", { name: "Scan barcode to search" });
     const manageButton = screen.getByRole("button", { name: "Manage products" });
     expect(searchContainer).toHaveClass("h-12", "min-h-12");
-    expect(scanButton).toHaveClass("h-12", "min-h-12");
-    expect(manageButton).toHaveClass("h-12", "min-h-12");
+    expect(manageButton).toHaveClass("h-10", "min-h-10");
     expect(searchContainer?.className).not.toContain("border");
-    expect(scanButton.className).not.toContain("border");
     expect(manageButton.className).not.toContain("border");
-    expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", "/products/new");
-    expect(screen.queryByRole("menuitem", { name: "Import products" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Manage products" }));
-    expect(screen.getByRole("menuitem", { name: "Import products" })).toHaveAttribute("href", "/products/import");
-    expect(screen.queryByRole("menuitem", { name: "Add product" })).not.toBeInTheDocument();
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("menu", { name: "Product actions" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Manage products" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Select products to archive" }));
     expect(screen.queryByRole("link", { name: "Add product" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Import products" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Product actions" }));
+    expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", "/products/new");
+    expect(screen.getByRole("link", { name: "Import products" })).toHaveAttribute("href", "/products/import");
+    expect(screen.getByRole("link", { name: "Restocks" })).toHaveAttribute("href", "/purchases");
+
+    fireEvent.click(screen.getByRole("button", { name: "Scan" }));
+    expect(screen.getByRole("dialog", { name: "Choose what to scan" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /update from a receipt/i }));
+    expect(screen.getByRole("dialog", { name: "Scan a receipt" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Enter delivery manually" })).toHaveAttribute("href", "/purchases/new");
+    fireEvent.click(screen.getByRole("button", { name: "Close receipt scan" }));
+    expect(screen.queryByRole("dialog", { name: "Scan a receipt" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage products" }));
+    expect(screen.queryByRole("menuitem", { name: "Add product" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Import products" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Select products to archive" }));
+    expect(screen.queryByRole("button", { name: "Product actions" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Select all" })).toBeInTheDocument();
   });
 });

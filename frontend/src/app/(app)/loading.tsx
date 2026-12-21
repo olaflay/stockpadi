@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
  */
 export default function AppLoading() {
   return (
-    <div className="flex flex-col gap-4 animate-step-in w-full pb-16">
+    <div className="flex flex-col gap-4 w-full pb-16">
       {/* Header Skeleton */}
       <div className="flex items-center justify-between py-1">
         <Skeleton className="h-8 w-36 rounded-xl" />

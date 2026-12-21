@@ -15,6 +15,7 @@ import { NavigationProvider, useNavigation } from "@/components/ui/NavigationCon
 import { TooltipProvider } from "@/components/ui/TooltipContext";
 import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
+import { PageCrossfade } from "@/components/ui/PageCrossfade";
 
 function AppShellBody({ children }: { children: React.ReactNode }) {
   const { isNavVisible } = useNavigation();
@@ -33,7 +34,7 @@ function AppShellBody({ children }: { children: React.ReactNode }) {
           isNavVisible ? "pb-18 sm:pb-20" : "pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))]"
         }`}
       >
-        {children}
+        <PageCrossfade>{children}</PageCrossfade>
       </main>
       {/* Global safe-area bottom blanket: guarantees every subpage, form, and wizard blankets the curved chin */}
       <div

@@ -11,7 +11,7 @@ describe("FAB", () => {
     render(<FAB onClick={onClick} label="Add contact"><span aria-hidden>+</span></FAB>);
 
     const action = screen.getByRole("button", { name: "Add contact" });
-    expect(action).toHaveClass("rounded-2xl");
+    expect(action).toHaveClass("rounded-[var(--radius-control)]");
     expect(action).not.toHaveClass("rounded-full");
     fireEvent.click(action);
     expect(onClick).toHaveBeenCalledOnce();

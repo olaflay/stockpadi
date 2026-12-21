@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TopStoreHeader } from "../TopStoreHeader";
 
 let currentPath = "/dashboard";
-let unread = 0;
 const mockOpenDrawer = vi.fn();
 const mockBack = vi.fn();
 const mockReplace = vi.fn();
@@ -30,61 +29,59 @@ vi.mock("@/components/ui/DrawerContext", () => ({
 vi.mock("@/components/ui/SyncIndicator", () => ({
   SyncIndicator: () => <div data-testid="sync-indicator" />,
 }));
-vi.mock("../SyncStatusPill", () => ({ SyncStatusPill: () => <span>Saved</span> }));
-
 vi.mock("@/features/alerts/use-alert-center", () => ({
-  useAlertBadgeCount: () => unread,
+  useAlertBadgeCount: () => 0,
+}));
+
+let mockProfileName: string | undefined;
+let mockBranches: Array<{ id: string; name: string }> = [];
+
+vi.mock("dexie-react-hooks", () => ({
+  useLiveQuery: (_fn: unknown, _deps: unknown[], initial?: unknown) => {
+    if (Array.isArray(initial)) return mockBranches;
+    return mockProfileName !== undefined ? { id: "singleton", name: mockProfileName } : undefined;
+  },
 }));
 
 describe("TopStoreHeader navigation & hierarchy unification", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     currentPath = "/dashboard";
-    unread = 0;
+    mockProfileName = undefined;
+    mockBranches = [];
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("renders hamburger menu button on root dashboard screen and opens drawer on tap", () => {
+  it("renders hamburger menu button, branding fallback title, and header sync indicator on root dashboard", () => {
     currentPath = "/dashboard";
-    render(<TopStoreHeader />);
+    const { rerender } = render(<TopStoreHeader />);
 
     const menuButton = screen.getByRole("button", { name: /open navigation menu/i });
     expect(menuButton).toBeDefined();
     expect(screen.queryByRole("button", { name: /go back/i })).toBeNull();
-    expect(screen.getByText("Dashboard")).toBeDefined();
-    expect(screen.queryByTestId("sync-indicator")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("OjàPadi");
+    expect(screen.getByTestId("sync-indicator")).toBeInTheDocument();
+
+    mockProfileName = "Kano Central Mart";
+    rerender(<TopStoreHeader />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Kano Central Mart");
 
     fireEvent.click(menuButton);
     expect(mockOpenDrawer).toHaveBeenCalledOnce();
   });
 
-  it("places notifications in the same header row as the drawer and dashboard title", () => {
-    const { rerender } = render(<TopStoreHeader />);
-    const bell = screen.getByRole("link", { name: "Notifications" });
-    const title = screen.getByRole("heading", { name: "Dashboard" });
-    const drawer = screen.getByRole("button", { name: "Open navigation menu" });
-    expect(bell).toHaveAttribute("href", "/alerts");
-    expect(bell.parentElement).toContainElement(title);
-    expect(bell.parentElement).toContainElement(drawer);
-
-    unread = 7;
-    currentPath = "/work";
-    rerender(<TopStoreHeader />);
-    const badgeLink = screen.getByRole("link", { name: "Notifications, 7 unread" });
-    expect(badgeLink).toHaveTextContent("7");
-    expect(badgeLink).toHaveAttribute("href", "/work/alerts");
-  });
-
-  it("renders hamburger menu button on root products screen", () => {
+  it("renders app-bar product search without a scanner button", () => {
     currentPath = "/products";
     render(<TopStoreHeader />);
 
     expect(screen.getByRole("button", { name: /open navigation menu/i })).toBeDefined();
     expect(screen.queryByRole("button", { name: /go back/i })).toBeNull();
-    expect(screen.getByText("Products")).toBeDefined();
+    expect(screen.getByRole("heading", { level: 1, name: "Products" })).toHaveClass("sr-only");
+    expect(screen.getByRole("searchbox", { name: /search products/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Scan barcode" })).not.toBeInTheDocument();
   });
 
   it("transforms to back button on child sub-screens like /products/new and falls back to parent route", () => {

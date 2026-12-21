@@ -352,6 +352,20 @@ html {
   animation: step-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
 }
 
+@keyframes page-crossfade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-page-crossfade {
+  animation: page-crossfade var(--motion-duration-medium) var(--easing-standard) both;
+}
+
 /* Number "recount" pop — reaffirms a register change on the quantity badge,
    line total, or cart total (POS tap, scan, or stepper press). Reuses the
    motion tokens; transform-only so it stays on the compositor thread and
@@ -442,6 +456,15 @@ html {
 .animate-sheet-up {
   animation: sheet-up var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
   will-change: transform, opacity;
+}
+
+@keyframes nav-icon-morph {
+  from { opacity: 0; transform: scale(0.72) rotate(-18deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+.animate-nav-icon-morph {
+  animation: nav-icon-morph var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
 }
 
 /* M3 Interactive State Layer */
@@ -545,7 +568,11 @@ button:focus-visible,
     transform: translateX(100%);
   }
 
-  .animate-step-in {
+  .animate-step-in,
+  .animate-page-crossfade,
+  .animate-nav-icon-morph,
+  .animate-modal-scrim-in,
+  .animate-sheet-up {
     animation: none;
   }
 }

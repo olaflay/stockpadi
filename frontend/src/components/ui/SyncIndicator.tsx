@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, CircleCheck, CloudAlert, LoaderCircle, RefreshCw, WifiOff } from "lucide-react";
 import { useFailedSyncCount, usePendingSyncCount } from "@/lib/use-pending-sync-count";
 import { retryFailedOutboxItems } from "@/features/sync/drain-outbox";
 import { useToast } from "@/components/ui/Toast";
@@ -28,9 +28,11 @@ let lastManualSyncSuccessAt = 0;
 export function SyncIndicator({
   compact = false,
   variant = "default",
+  iconOnly = false,
 }: {
   compact?: boolean;
   variant?: "default" | "contrast";
+  iconOnly?: boolean;
 } = {}) {
   const pendingCount = usePendingSyncCount();
   const failedCount = useFailedSyncCount();
@@ -150,7 +152,7 @@ export function SyncIndicator({
   });
 
   useEffect(() => {
-    if (!compact || !isContrast) return;
+    if (!compact || !isContrast || iconOnly) return;
     if (!isOnline) {
       reconnectPending.current = true;
       return;
@@ -161,7 +163,41 @@ export function SyncIndicator({
     // Give the existing reconnect sync time to drain the queue first.
     const timer = window.setTimeout(offerSaveAfterReconnect, 5000);
     return () => window.clearTimeout(timer);
-  }, [compact, isContrast, isOnline, pendingCount, failedCount, runtimePhase, isSyncing]);
+  }, [compact, isContrast, iconOnly, isOnline, pendingCount, failedCount, runtimePhase, isSyncing]);
+
+  if (iconOnly) {
+    const offline = !isOnline;
+    const hasProblem = failedCount > 0 || syncSafety.required;
+    const isSaving = pendingCount > 0 || runtimePhase !== "idle" || isSyncing;
+    const label = offline
+      ? pendingCount > 0 ? "Offline. Changes are saved on this device and waiting to upload." : "Offline. Saved on this device."
+      : hasProblem
+        ? "Changes need attention"
+        : isSaving
+          ? pendingCount > 0
+            ? `${pendingCount} ${pendingCount === 1 ? "change" : "changes"} waiting to save`
+            : `${phaseLabel}…`
+          : "Saved";
+    const Icon = offline ? WifiOff : hasProblem ? CloudAlert : isSaving ? LoaderCircle : CircleCheck;
+    const tone = offline || hasProblem
+      ? "bg-danger-container text-on-danger-container"
+      : isSaving
+        ? "bg-warning-container text-on-warning-container"
+        : "text-white/65";
+
+    return (
+      <button
+        type="button"
+        onClick={openDiagnostics}
+        role="status"
+        title={label}
+        aria-label={label}
+        className={`touch-hitbox relative flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${tone}`}
+      >
+        <Icon size={17} aria-hidden className={isSaving && !offline && !hasProblem ? "animate-spin" : ""} />
+      </button>
+    );
+  }
 
   // High-risk write safety backpressure (100+ unsaved mutations older than 48h)
   if (failedCount === 0 && syncSafety.required) {

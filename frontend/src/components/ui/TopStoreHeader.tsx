@@ -1,14 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Menu, ChevronLeft } from "lucide-react";
+import { Menu, ChevronLeft, Bell } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useSideDrawer } from "@/components/ui/DrawerContext";
 import { useAlertBadgeCount } from "@/features/alerts/use-alert-center";
+import { SyncIndicator } from "@/components/ui/SyncIndicator";
+import { BUSINESS_PROFILE_SINGLETON_ID, db } from "@/lib/db";
+import { getBrandingConfig } from "@/config/branding";
+import { tenantArray } from "@/lib/local-tenant";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { hasAppBackHistory } from "@/lib/app-history";
 import { useAppScreenHeader } from "./ScreenHeaderContext";
-import { SyncStatusPill } from "./SyncStatusPill";
 
 const TITLE_PATTERNS: readonly [string, string][] = [
   ["/pos", "Sell"],
@@ -60,13 +65,13 @@ const PARENT_FALLBACKS: readonly [string, string][] = [
 
 export function getPageTitle(pathname: string): string {
   if (!pathname || pathname === "/" || pathname === "/dashboard" || pathname === "/business" || pathname === "/work") {
-    return "Dashboard";
+    return "Home";
   }
   const match = TITLE_PATTERNS.find(([pattern]) => pathname.includes(pattern));
   if (match) return match[1];
 
   const clean = pathname.replace(/^\/(business|work)\//, "").replace(/^\//, "").split("/")[0];
-  if (!clean) return "Dashboard";
+  if (!clean) return "Home";
   return clean.charAt(0).toUpperCase() + clean.slice(1).replace(/-/g, " ");
 }
 
@@ -97,9 +102,48 @@ export function TopStoreHeader() {
   const router = useRouter();
   const alertCount = useAlertBadgeCount();
   const screen = useAppScreenHeader(pathname);
-  const pageTitle = screen?.title ?? getPageTitle(pathname);
   const shellPrefix = pathname.match(/^\/(business|work)(?=\/|$)/)?.[0] ?? "";
   const route = pathname.slice(shellPrefix.length) || "/dashboard";
+  const isDashboard = route === "/dashboard" || route === "/";
+  const isProductList = route === "/products";
+  const isSalesList = route === "/sales";
+  const [productSearchValue, setProductSearchValue] = useState("");
+  const [salesSearchValue, setSalesSearchValue] = useState("");
+  const [selectedDashboardBranchId, setSelectedDashboardBranchId] = useState<string | null>(null);
+  useEffect(() => {
+    const onBranchChange = (event: Event) => {
+      setSelectedDashboardBranchId((event as CustomEvent<string | null>).detail ?? null);
+    };
+    window.addEventListener("dashboard-branch-change", onBranchChange);
+    return () => window.removeEventListener("dashboard-branch-change", onBranchChange);
+  }, []);
+  useEffect(() => {
+    const onSearchDisplay = (event: Event) => {
+      setSalesSearchValue((event as CustomEvent<string>).detail ?? "");
+    };
+    window.addEventListener("sales-search-display", onSearchDisplay);
+    return () => window.removeEventListener("sales-search-display", onSearchDisplay);
+  }, []);
+  useEffect(() => {
+    const onSearchDisplay = (event: Event) => {
+      setProductSearchValue((event as CustomEvent<string>).detail ?? "");
+    };
+    window.addEventListener("products-search-display", onSearchDisplay);
+    return () => window.removeEventListener("products-search-display", onSearchDisplay);
+  }, []);
+  const businessProfile = useLiveQuery(
+    async () => isDashboard ? db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID) : undefined,
+    [isDashboard],
+  );
+  const dashboardBranches = useLiveQuery(
+    () => isDashboard ? tenantArray(db.branches) : Promise.resolve([]),
+    [isDashboard],
+    [],
+  );
+  const selectedBranchName = dashboardBranches?.find((branch) => branch.id === selectedDashboardBranchId)?.name;
+  const pageTitle = screen?.title ?? (isDashboard
+    ? selectedBranchName?.trim() || businessProfile?.name?.trim() || getBrandingConfig().businessName
+    : getPageTitle(pathname));
   const showBack = isSubPage(route) || Boolean(screen?.onBack);
 
   const handleBack = () => {
@@ -118,19 +162,24 @@ export function TopStoreHeader() {
 
   return (
     <header
-      className="safe-area-top relative z-40 flex w-full flex-col select-none bg-surface-container-low text-on-surface"
+      className="sticky top-0 left-0 right-0 z-40 flex w-full flex-col shadow-sm select-none gpu-layer before:content-[''] before:absolute before:bottom-full before:inset-x-0 before:h-32 before:bg-[var(--brand-accent-configured,var(--color-brand-accent,#0a6e4d))] before:pointer-events-none"
+      style={{
+        backgroundColor: "var(--brand-accent-configured, var(--color-brand-accent, #0a6e4d))",
+        color: "var(--color-brand-accent-contrast, #ffffff)",
+        paddingTop: "env(safe-area-inset-top, 0px)",
+      }}
       role="banner"
       aria-label="Application header"
     >
-      <div className="mx-auto flex min-h-[var(--touch-target-min)] w-full max-w-xl items-center gap-1 px-4 sm:px-6 md:max-w-2xl">
+      <div className={`w-full flex ${isProductList || isSalesList ? "h-14" : "h-11 sm:h-12"} items-center justify-between gap-2 px-4 sm:px-6 max-w-xl md:max-w-2xl mx-auto`}>
         {/* Left: Navigation Affordance (Back Chevron on subpages, Hamburger Drawer on root tabs) + Page Name */}
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {showBack ? (
             <button
               type="button"
               onClick={handleBack}
               aria-label="Go back"
-              className="flex size-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="touch-hitbox flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <ChevronLeft size={22} aria-hidden />
             </button>
@@ -139,32 +188,64 @@ export function TopStoreHeader() {
               type="button"
               onClick={openDrawer}
               aria-label="Open navigation menu"
-              className="flex size-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high active:scale-95 focus-visible:outline-2 focus-visible:-outline-offset-2"
+              className="touch-hitbox flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
             >
               <Menu size={20} aria-hidden />
             </button>
           )}
 
-          <h1
-            className="min-w-0 wrap-anywhere text-base font-semibold leading-tight tracking-tight sm:text-lg"
-            title={pageTitle}
-          >
-            {pageTitle}
-          </h1>
-        </div>
-        <SyncStatusPill />
-        <Link
-          href={`${shellPrefix}/alerts`}
-          aria-label={alertCount > 0 ? `Notifications, ${alertCount} unread` : "Notifications"}
-          className="relative flex size-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full hover:bg-surface-container-high focus-visible:outline-2 focus-visible:-outline-offset-2"
-        >
-          <Bell size={21} aria-hidden />
-          {alertCount > 0 && (
-            <span aria-hidden className="pointer-events-none absolute end-0 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-container px-1 text-[length:var(--font-size-caption)] font-bold leading-none text-on-danger-container">
-              {alertCount > 99 ? "99+" : alertCount}
-            </span>
+          {isProductList || isSalesList ? (
+            <div className="min-w-0 flex-1">
+              <h1 className="sr-only">{pageTitle}</h1>
+              <SearchBar
+                value={isProductList ? productSearchValue : salesSearchValue}
+                onChange={(value) => {
+                  if (isProductList) {
+                    setProductSearchValue(value);
+                    window.dispatchEvent(new CustomEvent("products-search-input", { detail: value }));
+                    window.dispatchEvent(new CustomEvent("products-search-focus", { detail: Boolean(value.trim()) }));
+                  } else {
+                    setSalesSearchValue(value);
+                    window.dispatchEvent(new CustomEvent("sales-search-input", { detail: value }));
+                    window.dispatchEvent(new CustomEvent("sales-search-focus", { detail: Boolean(value.trim()) }));
+                  }
+                }}
+                onFocus={() => window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : "sales-search-focus", { detail: true }))}
+                onBlur={() => {
+                  const activeValue = isProductList ? productSearchValue : salesSearchValue;
+                  if (!activeValue.trim()) window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : "sales-search-focus", { detail: false }));
+                }}
+                placeholder={isProductList ? "Search products" : "Search sales"}
+                ariaLabel={isProductList ? "Search products by name, SKU, or barcode" : "Search sales by receipt, product, or cashier"}
+                shape="standalone"
+              />
+            </div>
+          ) : (
+            <h1
+              className="truncate text-base sm:text-lg font-bold tracking-tight text-white leading-tight"
+              title={pageTitle}
+            >
+              {pageTitle}
+            </h1>
           )}
-        </Link>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <SyncIndicator compact iconOnly variant="contrast" />
+          <Link
+            href={`${shellPrefix}/alerts`}
+            aria-label={alertCount > 0 ? `${alertCount} unread alerts` : "No unread alerts"}
+            className="touch-hitbox relative flex h-7.5 w-7.5 items-center justify-center rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <Bell size={16} aria-hidden />
+            {alertCount > 0 && (
+              <span
+                className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--color-stock-alert)] ring-1.5 ring-[var(--brand-accent-configured,#0a6e4d)]"
+                aria-hidden
+              />
+            )}
+          </Link>
+        </div>
       </div>
     </header>
   );

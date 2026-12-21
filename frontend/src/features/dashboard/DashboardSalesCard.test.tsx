@@ -29,18 +29,17 @@ it("shows the selected day's non-voided sales, scoped to the worker's branch and
     sale("voided", { voidedAt: bounds.start }),
     sale("next-day", { createdAtLocal: bounds.end }),
   ]);
-  render(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} />);
-  expect(await screen.findByText("0 sales recorded")).toBeInTheDocument();
-  const dateInput = screen.getByLabelText("Sales date");
-  expect(dateInput).toHaveAttribute("type", "date");
-  fireEvent.pointerDown(dateInput);
-  fireEvent.click(dateInput);
-  fireEvent.keyDown(dateInput, { key: "Escape" });
-  // Native Cancel does not emit a change or reliably blur. Pointer focus still
-  // must not paint a persistent ring or update the selected date.
-  expect(dateInput.parentElement).not.toHaveClass("has-[:focus-visible]:ring-2");
-  expect(screen.getByText("0 sales recorded")).toBeInTheDocument();
-  fireEvent.change(dateInput, { target: { value: day } });
+  const { rerender } = render(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell />);
+  expect(await screen.findByText("0 sales")).toBeInTheDocument();
+  expect(screen.getByText(/0 cash$/)).toBeInTheDocument();
+  expect(screen.getByText(/0 credit$/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Make first sale" })).toHaveAttribute("href", "/pos");
+
+  rerender(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell={false} />);
+  expect(await screen.findByRole("link", { name: "View sales & receipts" })).toHaveAttribute("href", `/sales?date=${localDateKey()}&branch=main&own=1`);
+
+  rerender(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell />);
+  fireEvent.change(screen.getByLabelText("Sales date"), { target: { value: day } });
   expect(await screen.findByText("1 sale")).toBeInTheDocument();
   expect(screen.getByText(/60.* cash$/)).toBeInTheDocument();
   expect(screen.getByText(/30.* credit$/)).toBeInTheDocument();

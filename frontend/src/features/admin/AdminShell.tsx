@@ -7,6 +7,7 @@ import { signOut } from "@/features/auth/logout";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { RippleButton } from "@/components/ui/Ripple";
 import { getBrandingConfig } from "@/config/branding";
+import { PageCrossfade } from "@/components/ui/PageCrossfade";
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -116,7 +117,7 @@ export function AdminShell({ children }: AdminShellProps) {
 
       {/* Main Content Viewport */}
       <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6">
-        {children}
+        <PageCrossfade>{children}</PageCrossfade>
       </main>
     </div>
   );

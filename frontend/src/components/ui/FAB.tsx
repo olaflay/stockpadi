@@ -37,14 +37,14 @@ export function FAB({ href, onClick, label, id, size = "md", extended = false, a
     return () => scrollRegion.removeEventListener("scroll", onScroll);
   }, [autoHideOnScroll]);
   const sizeClasses = {
-    sm: "h-10 w-10",
-    md: "h-14 w-14",
+    sm: "h-12 w-12",
+    md: "h-12 w-12 sm:h-14 sm:w-14",
     lg: "h-20 w-20",
   }[size];
 
   const commonClass = extended
     ? `fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] flex h-14 min-w-[5rem] touch-manipulation items-center justify-center gap-2.5 rounded-2xl bg-brand-accent px-5 text-brand-accent-contrast shadow-[var(--shadow-elevation-3)] transition-[transform,opacity,box-shadow,filter] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none active:scale-[0.98] active:brightness-95 active:shadow-[var(--shadow-elevation-1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`
-    : `fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] flex ${sizeClasses} touch-manipulation items-center justify-center rounded-2xl bg-brand-accent text-brand-accent-contrast shadow-[var(--shadow-elevation-3)] transition-[transform,opacity,box-shadow,filter] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none active:scale-[0.98] active:brightness-95 active:shadow-[var(--shadow-elevation-1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`;
+    : `fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] flex ${sizeClasses} touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-brand-accent text-brand-accent-contrast shadow-[var(--shadow-elevation-2)] transition-[transform,opacity,box-shadow,filter] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none active:scale-[0.98] active:brightness-95 active:shadow-[var(--shadow-elevation-1)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`;
 
   const content = (
     <>

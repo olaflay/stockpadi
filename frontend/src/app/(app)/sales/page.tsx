@@ -1,10 +1,11 @@
 "use client";
 
 import { Suspense, useState, useEffect, useRef, useMemo } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Receipt, Plus, BarChart3, ArrowDownLeft, XCircle, Smartphone, CreditCard, Layers } from "lucide-react";
+import { Receipt, Camera, BarChart3, ArrowDownLeft, XCircle, Smartphone, CreditCard, Layers } from "lucide-react";
+import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -12,7 +13,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { FilterDropdownBar, type FilterGroup } from "@/components/ui/FilterDropdownBar";
-import { SearchBar } from "@/components/ui/SearchBar";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { MonthGroupHeader } from "@/components/ui/MonthGroupHeader";
 import { TransactionItemRow, type TransactionStatus } from "@/components/ui/TransactionItemRow";
@@ -22,6 +22,11 @@ import { useCurrentUser } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
 import type { PaymentMethod, Sale } from "@/types/sale";
 import { tenantArray } from "@/lib/local-tenant";
+import { useNavigation } from "@/components/ui/NavigationContext";
+import { ScannerModePicker, type ScannerMode } from "@/components/ui/ScannerModePicker";
+import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
+
+const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").then((module) => module.BarcodeScanner), { ssr: false });
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -47,12 +52,35 @@ function SalesHistory() {
 }
 
 function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; branch: string | null; ownOnly: boolean }) {
+  const router = useRouter();
   const user = useCurrentUser();
   const dayBounds = localDayBounds(date);
   const dayLabel = dayBounds?.date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const [period, setPeriod] = useState<SalesPeriod>(dayBounds ? "day" : "month");
   const [paymentFilter, setPaymentFilter] = useState<SalesPaymentFilter>("all");
   const [query, setQuery] = useState("");
+  const [scanning, setScanning] = useState(false);
+  const [scanModeOpen, setScanModeOpen] = useState(false);
+  const [receiptCaptureOpen, setReceiptCaptureOpen] = useState(false);
+  const [receiptCaptureMode, setReceiptCaptureMode] = useState<"receipt" | "purchase-document">("receipt");
+  const { setSearchActive } = useNavigation();
+
+  useEffect(() => {
+    const onSearchInput = (event: Event) => setQuery((event as CustomEvent<string>).detail ?? "");
+    const onSearchFocus = (event: Event) => setSearchActive(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener("sales-search-input", onSearchInput);
+    window.addEventListener("sales-search-focus", onSearchFocus);
+    return () => {
+      window.removeEventListener("sales-search-input", onSearchInput);
+      window.removeEventListener("sales-search-focus", onSearchFocus);
+      window.dispatchEvent(new CustomEvent("sales-search-display", { detail: "" }));
+      setSearchActive(false);
+    };
+  }, [setSearchActive]);
+
+  useEffect(() => {
+    if (query.trim()) setSearchActive(true);
+  }, [query, setSearchActive]);
 
   const result = useLiveQuery(async () => {
     try {
@@ -113,14 +141,19 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
     );
   }, [result?.sales, user.accountType, user.id, user.branchIds, paymentFilter, canViewBranchSales, query, branch, ownOnly]);
 
-  const [visibleLimit, setVisibleLimit] = useState(50);
+  const filterKey = `${query}\0${period}\0${paymentFilter}`;
+  const [visibleState, setVisibleState] = useState({ key: filterKey, limit: 50 });
+  const visibleLimit = visibleState.key === filterKey ? visibleState.limit : 50;
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && visibleLimit < visibleSales.length) {
-          setVisibleLimit((prev) => prev + 50);
+          setVisibleState((prev) => ({
+            key: filterKey,
+            limit: (prev.key === filterKey ? prev.limit : 50) + 50,
+          }));
         }
       },
       { threshold: 0.1 }
@@ -132,7 +165,7 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
     return () => {
       if (el) observer.unobserve(el);
     };
-  }, [visibleLimit, visibleSales.length]);
+  }, [filterKey, visibleLimit, visibleSales.length]);
 
   // Group sales by Month (YYYY-MM)
   const groupedSales = useMemo(() => {
@@ -213,7 +246,7 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
   if (result === undefined) {
     return (
       <div className="flex flex-col gap-4">
-        <ScreenHeader title="Sales history" action={reportsAction} />
+        <ScreenHeader title="Sales history" hideBack action={reportsAction} />
         <div className="flex flex-col gap-2">
           <Skeleton className="h-12 rounded-2xl" />
           <Skeleton className="h-16 rounded-2xl" />
@@ -227,7 +260,7 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
   if (result.error) {
     return (
       <div>
-        <ScreenHeader title="Sales history" action={reportsAction} />
+        <ScreenHeader title="Sales history" hideBack action={reportsAction} />
         <ErrorState message="Couldn't load sales." onRetry={() => window.location.reload()} />
       </div>
     );
@@ -235,16 +268,9 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
 
   return (
     <div className="financial-surfaces flex flex-col gap-3 pb-12">
-      <ScreenHeader title="Sales history" action={reportsAction} />
+      <ScreenHeader title="Sales history" hideBack action={reportsAction} />
 
-      <div className="sticky top-0 z-20 -mx-gutter border-b border-border/30 bg-surface/95 px-gutter pb-2.5 pt-1 sm:-mx-gutter-lg sm:px-gutter-lg supports-[backdrop-filter:blur(1px)]:backdrop-blur-sm">
-        <SearchBar
-          value={query}
-          onChange={setQuery}
-          placeholder="Search receipts or products"
-          ariaLabel="Search sales by receipt, product, or cashier"
-          shape="standalone"
-        />
+      <div className="sticky top-0 z-20 -mx-gutter bg-surface/95 px-gutter pb-2.5 pt-1 sm:-mx-gutter-lg sm:px-gutter-lg supports-[backdrop-filter:blur(1px)]:backdrop-blur-sm">
         <FilterDropdownBar
           filters={filterGroups}
           ariaLabel="Filter sales by date and payment method"
@@ -252,10 +278,49 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
         />
       </div>
 
+      {scanning && (
+        <BarcodeScanner
+          backLabel="Back to sales"
+          onCancel={() => setScanning(false)}
+          onResult={(barcode) => {
+            setScanning(false);
+            void tenantArray(db.products).then((products) => {
+              const product = products.find((item) => item.barcode?.trim() === barcode.trim());
+              if (product) {
+                router.push(`/pos?add=${encodeURIComponent(product.id)}`);
+              } else {
+                setQuery(barcode);
+                window.dispatchEvent(new CustomEvent("sales-search-display", { detail: barcode }));
+              }
+            });
+          }}
+        />
+      )}
+
+      {scanModeOpen && (
+        <ScannerModePicker
+          allowDocuments={hasCapability(user, "RECEIVE_STOCK")}
+          onClose={() => setScanModeOpen(false)}
+          onSelect={(mode: ScannerMode) => {
+            setScanModeOpen(false);
+            if (mode === "code") setScanning(true);
+            else {
+              setReceiptCaptureMode(mode);
+              setReceiptCaptureOpen(true);
+            }
+          }}
+        />
+      )}
+      {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
+
       {visibleSales.length === 0 ? (
         <div className="py-12">
           {query.trim() ? (
-            <NoResultsState query={query.trim()} entityLabel="sales" onClear={() => setQuery("")} />
+            <NoResultsState query={query.trim()} entityLabel="sales" onClear={() => {
+              setQuery("");
+              setSearchActive(false);
+              window.dispatchEvent(new CustomEvent("sales-search-display", { detail: "" }));
+            }} />
           ) : (
             <EmptyState
               scene="records"
@@ -350,8 +415,15 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
       )}
 
       {hasCapability(user, "POS_SELL") && (
-        <FAB href="/pos" label="New sale">
-          <Plus size={26} aria-hidden />
+        <FAB
+          label="Scan product barcode or QR code"
+          onClick={() => {
+            if (hasCapability(user, "RECEIVE_STOCK")) setScanModeOpen(true);
+            else setScanning(true);
+          }}
+          autoHideOnScroll
+        >
+          <Camera size={22} aria-hidden />
         </FAB>
       )}
     </div>

@@ -163,24 +163,13 @@ export default function MorePage() {
           Inventory tools
         </h2>
         <div className="flex flex-col divide-y divide-border/20 rounded-2xl bg-surface-container overflow-hidden">
-          {hasCapability(user, "RECEIVE_STOCK") && (
+          {(hasCapability(user, "RECEIVE_STOCK") || hasCapability(user, "SUBMIT_STOCK_COUNT")) && (
             <SettingsRow
-              icon={Truck}
+              icon={hasCapability(user, "RECEIVE_STOCK") ? Truck : ClipboardCheck}
               tone="neutral"
-              label="Restock history"
-              description="Record new inventory received from suppliers"
-              href="/purchases"
-              prefetch={false}
-            />
-          )}
-
-          {hasCapability(user, "SUBMIT_STOCK_COUNT") && (
-            <SettingsRow
-              icon={ClipboardCheck}
-              tone="neutral"
-              label="Stock count"
-              description="Count the stock on your shelves and compare it with your records"
-              href="/stock-count"
+              label="Stock"
+              description="Receive deliveries and count stock on your shelves"
+              href={hasCapability(user, "RECEIVE_STOCK") ? "/purchases" : "/stock-count"}
               prefetch={false}
             />
           )}

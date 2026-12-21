@@ -249,6 +249,7 @@
 
    /* Touch target floor, non-negotiable per PRD Section 8 */
    --touch-target-min: 3rem;
+   --control-compact-height: 3.125rem;
    /* 48px — Samsung One UI & WCAG AAA touch target floor */
 
    /* State layers: an opacity applied over a component's base color on
@@ -260,13 +261,15 @@
    --state-opacity-disabled-container: 0.12;
    --state-opacity-disabled-content: 0.38;
 
-   /* Motion: M3 authentic easing and duration standards */
-   --motion-duration-short: 100ms;
-   /* state-layer/color changes */
-   --motion-duration-medium: 200ms;
-   /* toast, chip toggle, shimmer */
-   --motion-duration-long: 300ms;
-   /* sheets, dialogs, full page steps */
+   /* Motion hierarchy: small feedback is immediate; entrances get time to
+      settle; exits clear the user's next task faster than entrances. */
+   --motion-duration-short: 160ms;
+   --motion-duration-medium: 240ms;
+   --motion-duration-long: 360ms;
+   --motion-duration-enter: 280ms;
+   --motion-duration-exit: 180ms;
+   --nav-dock-height: 4.25rem;
+   --nav-rail-width: 5.25rem;
    /* Stacking context & Z-Index tokens */
    --z-sticky: 20;
    --z-bottom-nav: 40;
@@ -286,7 +289,37 @@
       --motion-duration-short: 0ms;
       --motion-duration-medium: 0ms;
       --motion-duration-long: 0ms;
+      --motion-duration-enter: 0ms;
+      --motion-duration-exit: 0ms;
    }
+}
+
+/* Runtime degradation ladder. It changes presentation cost only; controls,
+   content, and capabilities remain identical in every profile. */
+:root[data-experience="lean"] {
+   --motion-duration-short: 120ms;
+   --motion-duration-medium: 180ms;
+   --motion-duration-long: 240ms;
+   --motion-duration-enter: 200ms;
+   --motion-duration-exit: 140ms;
+   --elevation-3: var(--elevation-2);
+   --elevation-4: var(--elevation-2);
+   --elevation-5: var(--elevation-2);
+}
+
+:root[data-experience="reduced"] {
+   --motion-duration-short: 0ms;
+   --motion-duration-medium: 0ms;
+   --motion-duration-long: 0ms;
+   --motion-duration-enter: 0ms;
+   --motion-duration-exit: 0ms;
+}
+
+:root[data-experience="lean"] [data-adaptive-navigation],
+:root[data-experience="lean"] #more-navigation-menu,
+:root[data-experience="reduced"] [data-adaptive-navigation],
+:root[data-experience="reduced"] #more-navigation-menu {
+   backdrop-filter: none;
 }
 
 /* Dark values shared by two triggers: the OS preference (system default,

@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
+
+vi.mock("@/features/sync/SyncCoordinator", () => ({ triggerSync: vi.fn() }));
 import { getCurrentStock } from "@/features/inventory/stock";
 import { writeNewProductOffline, writeProductEditOffline } from "@/features/inventory/product-offline-write";
 import type { Product } from "@/types/product";

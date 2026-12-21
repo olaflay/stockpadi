@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ClipboardCheck, Truck } from "lucide-react";
+import { Truck } from "lucide-react";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -11,6 +11,8 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleLink } from "@/components/ui/Ripple";
 import { FilterDropdownBar } from "@/components/ui/FilterDropdownBar";
+import { FAB } from "@/components/ui/FAB";
+import { StockWorkspaceTabs } from "@/components/ui/StockWorkspaceTabs";
 import { formatCurrency } from "@/lib/format";
 import { getPeriodStartIso } from "@/lib/date";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -22,6 +24,7 @@ type RestockPeriod = "all" | "month" | "week";
 
 export default function PurchasesPage() {
   const user = useCurrentUser();
+  const canAdd = hasCapability(user, "RECEIVE_STOCK");
   const [period, setPeriod] = useState<RestockPeriod>("all");
   const [visibleLimit, setVisibleLimit] = useState(50);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -60,7 +63,8 @@ export default function PurchasesPage() {
   if (!hasCapability(user, "RECEIVE_STOCK")) {
     return (
       <div>
-        <ScreenHeader title="Restock history" fallbackHref="/dashboard" />
+        <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <PermissionDenied requiredCapabilities={["RECEIVE_STOCK"]} />
       </div>
     );
@@ -69,7 +73,8 @@ export default function PurchasesPage() {
   if (result === undefined) {
     return (
       <div>
-        <ScreenHeader title="Restock history" fallbackHref="/dashboard" />
+        <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <div className="flex flex-col gap-2">
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
@@ -82,24 +87,12 @@ export default function PurchasesPage() {
   if (result.error) {
     return (
       <div>
-        <ScreenHeader title="Restock history" fallbackHref="/dashboard" />
+        <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <ErrorState message="Couldn't load your restock history." onRetry={() => window.location.reload()} />
       </div>
     );
   }
-
-  const stockActions = (
-    <div className="mb-3 flex flex-wrap items-center gap-2" aria-label="Stock actions" role="group">
-      <RippleLink href="/purchases/new" className="inline-flex min-h-[var(--touch-target-min)] items-center gap-2 rounded-xl bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast">
-        <Truck size={17} aria-hidden />Receive delivery
-      </RippleLink>
-      {hasCapability(user, "SUBMIT_STOCK_COUNT") && (
-        <RippleLink href="/stock-count" className="inline-flex min-h-[var(--touch-target-min)] items-center gap-2 rounded-xl bg-surface-container px-4 text-sm font-semibold text-on-surface">
-          <ClipboardCheck size={17} aria-hidden />Count stock
-        </RippleLink>
-      )}
-    </div>
-  );
 
   const periodStart = period === "all" ? "" : getPeriodStartIso(period);
   const suppliersById = new Map(result.suppliers.map((supplier) => [supplier.id, supplier]));
@@ -109,22 +102,27 @@ export default function PurchasesPage() {
 
   if (result.purchases.length === 0) {
     return (
-      <div className="flex flex-col flex-1 min-h-0">
-        <ScreenHeader title="Restock history" fallbackHref="/dashboard" />
-        {stockActions}
+      <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
+        <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <EmptyState
           scene="shelf"
           title="No deliveries recorded"
           description="Receive stock from a supplier so what's on the shelf matches the app."
         />
+        {canAdd && (
+          <FAB href="/purchases/new" label="Receive delivery" id="purchases-add-fab" size="md">
+            <Truck size={22} aria-hidden />
+          </FAB>
+        )}
       </div>
     );
   }
 
   return (
     <div>
-      <ScreenHeader title="Restock history" fallbackHref="/dashboard" />
-      {stockActions}
+      <ScreenHeader title="Stock" backHref="/products" />
+      <StockWorkspaceTabs selected="restocks" />
 
       <div className="mb-3 flex flex-col gap-2.5">
         <FilterDropdownBar
@@ -199,6 +197,11 @@ export default function PurchasesPage() {
         )}
       </div>
 
+      {canAdd && (
+        <FAB href="/purchases/new" label="Receive delivery" id="purchases-add-fab" size="md">
+          <Truck size={22} aria-hidden />
+        </FAB>
+      )}
     </div>
   );
 }
