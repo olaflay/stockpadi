@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { localDayBounds } from "@/lib/date";
+import { localDateKey, localDayBounds } from "@/lib/date";
 import type { Sale } from "@/types/sale";
 import { DashboardSalesCard } from "./DashboardSalesCard";
 
@@ -27,8 +27,16 @@ it("shows the selected day's non-voided sales, scoped to the worker's branch and
     sale("voided", { voidedAt: bounds.start }),
     sale("next-day", { createdAtLocal: bounds.end }),
   ]);
-  render(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} />);
-  expect(await screen.findByText("No sales recorded")).toBeInTheDocument();
+  const { rerender } = render(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell />);
+  expect(await screen.findByText("0 sales")).toBeInTheDocument();
+  expect(screen.getByText(/0 cash$/)).toBeInTheDocument();
+  expect(screen.getByText(/0 credit$/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Make first sale" })).toHaveAttribute("href", "/pos");
+
+  rerender(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell={false} />);
+  expect(await screen.findByRole("link", { name: "View sales & receipts" })).toHaveAttribute("href", `/sales?date=${localDateKey()}&branch=main&own=1`);
+
+  rerender(<DashboardSalesCard branchId="main" viewerId="cashier" branchIds={["main"]} canSell />);
   fireEvent.change(screen.getByLabelText("Sales date"), { target: { value: day } });
   expect(await screen.findByText("1 sale")).toBeInTheDocument();
   expect(screen.getByText(/60.* cash$/)).toBeInTheDocument();

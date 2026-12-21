@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SyncIndicator } from "../SyncIndicator";
 import { TECHNICAL_LEAK_WORDS } from "@/features/sync/statusMessages";
 
@@ -16,11 +16,12 @@ const mockState = vi.hoisted(() => ({
   queueCount: 0,
   accountType: "WORKER" as "WORKER" | "BUSINESS_OWNER",
   showToast: vi.fn(),
+  push: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: mockState.push,
     replace: vi.fn(),
   }),
 }));
@@ -251,5 +252,34 @@ describe("SyncIndicator - Zero-Jargon & Ambient Demotion Verification", () => {
       expect(html).not.toMatch(/title="[^"]*\b(sync|cloud|refresh|outbox|drain|stream)\b/i);
       expect(html).not.toMatch(/aria-label="[^"]*\b(sync|cloud|refresh|outbox|drain|stream)\b/i);
     }
+  });
+
+  it("renders accessible header iconOnly states and opens sync diagnostics on click", () => {
+    mockState.push.mockClear();
+
+    const { rerender } = render(<SyncIndicator iconOnly variant="contrast" />);
+    const savedBtn = screen.getByRole("status", { name: "Saved" });
+    expect(savedBtn).toHaveClass("text-white/65");
+    fireEvent.click(savedBtn);
+    expect(mockState.push).toHaveBeenCalledWith("/settings/sync-health");
+
+    mockState.pendingCount = 3;
+    rerender(<SyncIndicator iconOnly variant="contrast" />);
+    expect(screen.getByRole("status", { name: "3 changes waiting to save" })).toHaveClass("bg-warning-container");
+
+    mockState.pendingCount = 0;
+    mockState.runtimePhase = "uploading";
+    rerender(<SyncIndicator iconOnly variant="contrast" />);
+    expect(screen.getByRole("status", { name: "Saving…" })).toHaveClass("bg-warning-container");
+
+    mockState.runtimePhase = "idle";
+    mockState.online = false;
+    rerender(<SyncIndicator iconOnly variant="contrast" />);
+    expect(screen.getByRole("status", { name: "Offline. Saved on this device." })).toHaveClass("bg-danger-container");
+
+    mockState.online = true;
+    mockState.failedCount = 1;
+    rerender(<SyncIndicator iconOnly variant="contrast" />);
+    expect(screen.getByRole("status", { name: "Changes need attention" })).toHaveClass("bg-danger-container");
   });
 });

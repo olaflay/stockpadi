@@ -15,6 +15,7 @@ const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").th
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { RippleButton } from "@/components/ui/Ripple";
 import { SearchBar } from "@/components/ui/SearchBar";
+import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
 import { formatCurrency } from "@/lib/format";
 import { getRecentCategoryIds, markCategoryUsed } from "@/lib/last-used-category";
 import { cartLineKey } from "@/features/pos/use-cart";
@@ -431,7 +432,7 @@ export function BrowseStep(props: {
                         </span>
                       )}
                       {isOutOfStock && (
-                        <span className="rounded-full bg-danger-container px-1.5 py-0.5 text-[length:var(--font-size-caption)] font-semibold text-on-danger-container">
+                        <span className="text-[length:var(--font-size-caption)] font-semibold text-danger">
                           Out
                         </span>
                       )}
@@ -487,17 +488,19 @@ export function BrowseStep(props: {
                   className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-surface-container-high px-4 py-3 transition-colors"
                 >
                   {/* Top row: full-width product name and stock status */}
-                  <div className="flex items-start justify-between gap-2 w-full min-w-0">
-                    <span className="text-[length:var(--font-size-body-lg)] font-medium text-on-surface leading-snug break-words">
-                      {product.name}
-                    </span>
-                    <div className="shrink-0 flex items-center gap-1.5 pt-0.5">
+                  <div className="flex items-start gap-3 w-full min-w-0">
+                    <ProductImagePlaceholder name={product.name} />
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[length:var(--font-size-body-lg)] font-medium text-on-surface leading-snug break-words">
+                        {product.name}
+                      </span>
+                    <div className="flex items-center gap-1.5 pt-0.5">
                       {isOutOfStock ? (
-                        <span className="shrink-0 rounded-full bg-danger-container/80 text-on-danger-container px-2 py-0.5 text-[11px] font-semibold border border-danger/25">
+                        <span className="shrink-0 text-[11px] font-semibold text-danger">
                           Out of stock
                         </span>
                       ) : isLowStock ? (
-                        <span className="shrink-0 rounded-full bg-warning-container/80 text-on-warning-container px-2 py-0.5 text-[11px] font-semibold tabular-nums font-number border border-warning/25">
+                        <span className="shrink-0 text-[11px] font-semibold tabular-nums font-number text-warning">
                           Low · {stock} left
                         </span>
                       ) : isUntracked ? (
@@ -509,6 +512,7 @@ export function BrowseStep(props: {
                           {stock} on shelf
                         </span>
                       )}
+                    </div>
                     </div>
                   </div>
 
@@ -610,8 +614,9 @@ export function BrowseStep(props: {
                 baseQty > 0 ? (
                   <div
                     id={idx === 0 ? "tour-pos-item" : undefined}
-                    className="flex min-h-[var(--touch-target-min)] w-full items-center justify-between gap-3 rounded-[var(--radius-card)] border border-brand-accent/40 bg-brand-accent/5 px-4 py-3"
+                    className="flex min-h-[var(--touch-target-min)] w-full items-center justify-between gap-3 rounded-[var(--radius-card)] bg-brand-accent/5 px-3 py-3"
                   >
+                    <ProductImagePlaceholder name={product.name} />
                     <span className="min-w-0 flex-1 truncate text-[length:var(--font-size-body-lg)] text-on-surface">
                       {product.name}
                     </span>
@@ -647,16 +652,17 @@ export function BrowseStep(props: {
                       isOutOfStock ? "bg-danger-container text-on-danger-container" : "bg-surface-container-high hover:bg-surface-container-highest"
                     }`}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <ProductImagePlaceholder name={product.name} />
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                       <span className="truncate text-[length:var(--font-size-body-lg)] text-on-surface">
                         {product.name}
                       </span>
                       {isOutOfStock ? (
-                        <span className="shrink-0 rounded-full bg-danger-container px-2 py-0.5 text-xs font-semibold text-on-danger-container">
+                        <span className="shrink-0 text-xs font-semibold text-danger">
                           Out of stock
                         </span>
                       ) : isLowStock ? (
-                        <span className="shrink-0 rounded-full bg-warning-container px-2 py-0.5 text-xs font-semibold tabular-nums font-number text-on-warning-container">
+                        <span className="shrink-0 text-xs font-semibold tabular-nums font-number text-warning">
                           {stock} left
                         </span>
                       ) : isUntracked ? (

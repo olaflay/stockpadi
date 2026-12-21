@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -11,12 +11,9 @@ import {
   Plus,
   CalendarCheck,
   Receipt,
-  Package,
-  Users,
-  AlertTriangle,
   ClipboardCheck,
 } from "lucide-react";
-import { db } from "@/lib/db";
+import { BUSINESS_PROFILE_SINGLETON_ID, db } from "@/lib/db";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -34,53 +31,41 @@ import { hasCapability } from "@/features/auth/authorization";
 import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
 import { useAlertBadgeCount } from "@/features/alerts/use-alert-center";
 import { AddExpenseSheet } from "@/features/expenses/components/AddExpenseSheet";
+import { DashboardMiniArt } from "@/features/dashboard/DashboardMiniArt";
+import { getBrandingConfig } from "@/config/branding";
 
 /**
- * One KPI tile: label up top, big number + caption below, and optional actionable prompt.
- * Pure typography and tonal surface matching Samsung One UI / M3 design tokens.
+ * Compact One UI metric tile with a small, data-lite vector illustration.
  */
 function KpiCard({
   label,
   value,
   sub,
-  actionLabel,
-  icon: Icon,
-  iconTone = "bg-brand-container text-on-brand-container",
+  art,
   valueClassName = "text-on-surface",
   href,
-  onClick,
 }: {
   label: string;
   value: string;
   sub: string;
-  actionLabel?: string;
-  icon: typeof Receipt;
-  iconTone?: string;
+  art: "cash" | "box" | "people" | "warning";
   valueClassName?: string;
   href?: string;
-  onClick?: () => void;
 }) {
   const content = (
-    <div className="flex min-w-0 items-start gap-2">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${iconTone}`}>
-        <Icon size={17} aria-hidden />
-      </span>
+    <div className="flex min-w-0 items-center justify-between gap-1.5">
       <div className="min-w-0">
-        <p className="text-xs font-semibold leading-tight text-on-surface">{label}</p>
+        <p className="truncate text-xs font-semibold leading-tight text-on-surface">{label}</p>
         <p className={`mt-1 wrap-anywhere font-number text-[clamp(15px,4.2vw,18px)] font-bold leading-snug tracking-tight tabular-nums ${valueClassName}`}>
           {value}
         </p>
-        <p className="mt-0.5 text-xs leading-tight text-on-surface-muted">{sub}</p>
-        {actionLabel && (
-          <span className="mt-2 block text-[length:var(--font-size-caption)] font-semibold text-brand-accent">
-            {actionLabel}
-          </span>
-        )}
+        <p className="mt-0.5 truncate text-xs leading-tight text-on-surface-muted">{sub}</p>
       </div>
+      <DashboardMiniArt kind={art} className="h-12 w-[3.375rem] shrink-0 sm:h-14 sm:w-16" />
     </div>
   );
 
-  const className = "flex min-h-[var(--touch-target-min)] min-w-0 flex-col rounded-2xl border border-border/30 bg-surface-container p-3 text-left shadow-elevation-1 sm:p-4 hover:bg-surface-container-high transition-colors";
+  const className = "flex min-h-[5.5rem] min-w-0 items-center rounded-[var(--radius-card)] bg-surface-container-low p-3 text-left shadow-elevation-1 transition-colors hover:bg-surface-container sm:min-h-24 sm:p-3.5";
 
   if (href) {
     return (
@@ -90,11 +75,7 @@ function KpiCard({
     );
   }
 
-  return (
-    <RippleButton type="button" onClick={onClick} className={className}>
-      {content}
-    </RippleButton>
-  );
+  return <div className={className}>{content}</div>;
 }
 
 export default function DashboardPage() {
@@ -103,6 +84,13 @@ export default function DashboardPage() {
   const [branchId, setBranchId] = useState<string | null>(null);
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
+  const businessProfile = useLiveQuery(() => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID), []);
+  const dashboardTitle = branches?.find((branch) => branch.id === branchId)?.name?.trim()
+    || businessProfile?.name?.trim()
+    || getBrandingConfig().businessName;
+  useEffect(() => () => {
+    window.dispatchEvent(new CustomEvent("dashboard-branch-change", { detail: null }));
+  }, []);
   
   // Scoped permissions:
   // - Cashiers/workers with VIEW_OWN_SALES see their own sales total for the day
@@ -186,10 +174,10 @@ export default function DashboardPage() {
     const expectedKpiCount = isWorker ? (canSeeCustomers ? 2 : 1) : 4;
     return (
       <div className="flex flex-col gap-3 pb-6 sm:pb-8">
-        <ScreenHeader title="Dashboard" hideBack={true} />
+        <ScreenHeader title={dashboardTitle} hideBack={true} />
 
         {/* Hero Focus Card Placeholder */}
-        <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-32 sm:h-34 bg-surface-container/60 border border-outline-variant/20 shadow-xs">
+        <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-32 sm:h-34 bg-surface-container/60 shadow-xs">
           <div className="flex items-center justify-between">
             <Skeleton className="h-4 w-28 rounded" />
             <Skeleton className="h-5 w-16 rounded-full" />
@@ -213,7 +201,7 @@ export default function DashboardPage() {
           {Array.from({ length: expectedKpiCount }).map((_, i) => (
             <div
               key={i}
-              className="h-24 sm:h-26 rounded-2xl p-3 bg-surface-container/60 border border-outline-variant/20 flex flex-col justify-between"
+              className="h-24 sm:h-26 rounded-2xl p-3 bg-surface-container/60 flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
                 <Skeleton className="h-3.5 w-16 rounded" />
@@ -226,7 +214,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recent Activity Rows filling down the screen */}
-        <div className="rounded-2xl p-3 bg-surface-container/60 border border-outline-variant/20 flex flex-col gap-2.5 mt-1">
+        <div className="rounded-2xl p-3 bg-surface-container/60 flex flex-col gap-2.5 mt-1">
           <div className="flex items-center justify-between">
             <Skeleton className="h-3.5 w-28 rounded" />
             <Skeleton className="h-3.5 w-12 rounded" />
@@ -241,9 +229,9 @@ export default function DashboardPage() {
   if (metrics.error) {
     return (
       <div>
-        <ScreenHeader title="Dashboard" hideBack={true} />
+        <ScreenHeader title={dashboardTitle} hideBack={true} />
         <ErrorState
-          message="Couldn't load your dashboard data from this device."
+          message="Couldn't load your home data from this device."
           onRetry={() => window.location.reload()}
         />
       </div>
@@ -253,7 +241,7 @@ export default function DashboardPage() {
   if (!metrics.hasAnyProducts) {
     return (
       <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
-        <ScreenHeader title="Dashboard" hideBack={true} />
+        <ScreenHeader title={dashboardTitle} hideBack={true} />
         <EmptyState
           icon={Store}
           title="Let's get your shop set up"
@@ -269,7 +257,7 @@ export default function DashboardPage() {
 
   return (
     <div className="financial-surfaces pb-6 sm:pb-8">
-      <ScreenHeader title="Dashboard" hideBack={true} />
+      <ScreenHeader title={dashboardTitle} hideBack={true} />
 
       {/* Email verification banner — shown only to owner until email confirmed */}
       {showVerificationBanner && (
@@ -283,7 +271,11 @@ export default function DashboardPage() {
         <div className="mb-4">
           <SelectInput
             value={branchId ?? "all"}
-            onChange={(event) => setBranchId(event.target.value === "all" ? null : event.target.value)}
+            onChange={(event) => {
+              const nextBranchId = event.target.value === "all" ? null : event.target.value;
+              setBranchId(nextBranchId);
+              window.dispatchEvent(new CustomEvent("dashboard-branch-change", { detail: nextBranchId }));
+            }}
           >
             <option value="all">All branches (consolidated)</option>
             {branches.map((branch) => (
@@ -309,43 +301,36 @@ export default function DashboardPage() {
       )}
 
       {canSeeOwnSales && (
-        <DashboardSalesCard branchId={branchId} viewerId={viewerId} branchIds={user.branchIds} />
+        <DashboardSalesCard branchId={branchId} viewerId={viewerId} branchIds={user.branchIds} canSell={hasCapability(user, "POS_SELL")} />
       )}
 
-      {/* QUICK ACTIONS DOCK: Anchored directly below hero in the primary thumb arc */}
+      {/* Quick actions stay in the thumb zone; the tiny local vectors replace larger image assets. */}
       {quickActions.length > 0 && (
         <section aria-labelledby="dashboard-actions-title" className="mb-4">
-          <h2 id="dashboard-actions-title" className="mb-2 text-lg font-bold text-on-surface">Quick actions</h2>
-        <div
-          className={`grid gap-2 sm:gap-3 ${
-            quickActions.length === 2
-              ? "grid-cols-2"
-              : quickActions.length === 3
-              ? "grid-cols-3"
-              : "grid-cols-4"
-          }`}
-        >
+          <h2 id="dashboard-actions-title" className="mb-2 text-[length:var(--font-size-title)] font-bold text-on-surface">Quick actions</h2>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
           {quickActions.map((action) => {
             const Icon = action.icon;
+            const art = action.key === "sell" ? "sale" : action.key === "restock" ? "restock" : action.key === "expense" ? "expense" : "box";
+            const contents = (
+              <>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${action.isPrimary ? "bg-brand-accent text-brand-accent-contrast" : "bg-surface-container-highest text-brand-accent"}`}>
+                  <Icon size={19} strokeWidth={2.2} aria-hidden />
+                </span>
+                <span className={`min-w-0 flex-1 truncate text-left text-[length:var(--font-size-body)] font-semibold ${action.isPrimary ? "text-brand-accent" : "text-on-surface"}`}>
+                  {action.label}
+                </span>
+                <DashboardMiniArt kind={art} className="h-10 w-12 shrink-0" />
+              </>
+            );
             if ("href" in action && action.href) {
               return (
                 <RippleLink
                   key={action.key}
                   href={action.href}
-                  className="group flex flex-col items-center justify-center rounded-2xl bg-surface-container px-1 py-2.5 text-center shadow-elevation-1 min-w-0 active:scale-95 transition-transform"
+                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-card)] bg-surface-container-low px-2.5 py-2 shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
                 >
-                  <div
-                    className={`flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl shadow-xs transition-all ${
-                      action.isPrimary
-                        ? "bg-brand-accent text-brand-accent-contrast shadow-sm group-hover:brightness-105"
-                        : "bg-surface-container-highest text-brand-accent group-hover:bg-brand-container/40 group-hover:text-brand-accent"
-                    }`}
-                  >
-                    <Icon size={22} strokeWidth={2.4} aria-hidden />
-                  </div>
-                  <span className={`mt-2 text-xs sm:text-[13px] text-on-surface group-hover:text-brand-accent text-center leading-tight truncate w-full transition-colors ${action.isPrimary ? "font-semibold" : "font-medium"}`}>
-                    {action.label}
-                  </span>
+                  {contents}
                 </RippleLink>
               );
             }
@@ -354,20 +339,9 @@ export default function DashboardPage() {
                 key={action.key}
                 type="button"
                 onClick={action.onClick}
-                className="group flex flex-col items-center justify-center rounded-2xl bg-surface-container px-1 py-2.5 text-center shadow-elevation-1 min-w-0 active:scale-95 transition-transform"
+                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-card)] bg-surface-container-low px-2.5 py-2 text-left shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
               >
-                <div
-                  className={`flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl shadow-xs transition-all ${
-                    action.isPrimary
-                      ? "bg-brand-accent text-brand-accent-contrast shadow-sm group-hover:brightness-105"
-                      : "bg-surface-container-highest text-brand-accent group-hover:bg-brand-container/40 group-hover:text-brand-accent"
-                  }`}
-                >
-                  <Icon size={22} strokeWidth={2.4} aria-hidden />
-                </div>
-                <span className={`mt-2 text-xs sm:text-[13px] text-on-surface group-hover:text-brand-accent text-center leading-tight truncate w-full transition-colors ${action.isPrimary ? "font-semibold" : "font-medium"}`}>
-                  {action.label}
-                </span>
+                  {contents}
               </RippleButton>
             );
           })}
@@ -380,10 +354,9 @@ export default function DashboardPage() {
         {canSeeStoreMoney && (
           <KpiCard
             label="Net cash"
-            icon={Wallet}
+            art="cash"
             value={formatCurrency(netCashFlow)}
             sub="After expenses"
-            actionLabel="Reports"
             valueClassName={netCashFlow >= 0 ? "text-success" : "text-danger"}
             href="/reports"
           />
@@ -392,10 +365,9 @@ export default function DashboardPage() {
         {canSeeStoreMoney && (
           <KpiCard
             label="Inventory"
-            icon={Package}
+            art="box"
             value={formatCurrency(metrics.inventoryValue)}
             sub={`${metrics.stockedProductCount} products`}
-            actionLabel="Stock"
             href="/products"
           />
         )}
@@ -403,11 +375,9 @@ export default function DashboardPage() {
         {canSeeCustomers && (
           <KpiCard
             label="Owed to you"
-            icon={Users}
-            iconTone="bg-credit-container text-on-credit-container"
+            art="people"
             value={customersOwingData !== undefined ? formatCurrency(customersOwingData.totalOwed) : "…"}
             sub={customersOwingData?.debtorCount ? `${customersOwingData.debtorCount} ${customersOwingData.debtorCount === 1 ? "debtor" : "debtors"}` : "Cleared"}
-            actionLabel="Debtors"
             valueClassName={customersOwingData && customersOwingData.totalOwed > 0 ? "text-credit" : "text-on-surface"}
             href="/contacts?tab=debtors"
           />
@@ -415,11 +385,9 @@ export default function DashboardPage() {
 
         <KpiCard
           label="Low stock"
-            icon={AlertTriangle}
-            iconTone="bg-warning-container text-on-warning-container"
+          art="warning"
           value={String(metrics.lowStockCount)}
           sub={metrics.lowStockCount > 0 ? `${metrics.lowStockCount} items low` : "All healthy"}
-          actionLabel={metrics.lowStockCount > 0 ? "View low stock →" : undefined}
           valueClassName={metrics.lowStockCount > 0 ? "text-warning" : "text-on-surface"}
           href="/products?filter=low-stock"
         />
@@ -452,7 +420,7 @@ export default function DashboardPage() {
             {metrics.topProducts.map((p) => (
               <div
                 key={p.id}
-                className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/30 bg-surface-container px-4 py-2.5 text-left shadow-elevation-1"
+                className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container px-4 py-2.5 text-left shadow-elevation-1"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[length:var(--font-size-body)] font-semibold text-on-surface">{p.name}</p>

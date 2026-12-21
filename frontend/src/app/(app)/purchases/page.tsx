@@ -13,6 +13,7 @@ import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleLink } from "@/components/ui/Ripple";
 import { FilterDropdownBar } from "@/components/ui/FilterDropdownBar";
 import { FAB } from "@/components/ui/FAB";
+import { StockWorkspaceTabs } from "@/components/ui/StockWorkspaceTabs";
 import { formatCurrency } from "@/lib/format";
 import { getPeriodStartIso } from "@/lib/date";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -66,6 +67,7 @@ export default function PurchasesPage() {
     return (
       <div>
         <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <PermissionDenied requiredCapabilities={["RECEIVE_STOCK"]} />
       </div>
     );
@@ -75,6 +77,7 @@ export default function PurchasesPage() {
     return (
       <div>
         <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <div className="flex flex-col gap-2">
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
@@ -88,6 +91,7 @@ export default function PurchasesPage() {
     return (
       <div>
         <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <ErrorState message="Couldn't load your restock history." onRetry={() => window.location.reload()} />
       </div>
     );
@@ -104,6 +108,7 @@ export default function PurchasesPage() {
     return (
       <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
         <ScreenHeader title="Stock" backHref="/products" />
+        <StockWorkspaceTabs selected="restocks" />
         <EmptyState
           icon={Truck}
           title="No deliveries recorded"
@@ -121,6 +126,7 @@ export default function PurchasesPage() {
   return (
     <div>
       <ScreenHeader title="Stock" backHref="/products" />
+      <StockWorkspaceTabs selected="restocks" />
 
       <div className="mb-3 flex flex-col gap-2.5">
         <FilterDropdownBar

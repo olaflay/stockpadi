@@ -111,20 +111,15 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
       label: "Sales",
       icon: ReceiptText,
     },
-    hasCapability(user, "RECEIVE_STOCK") && {
-      href: "/purchases",
+    (hasCapability(user, "RECEIVE_STOCK") || hasCapability(user, "SUBMIT_STOCK_COUNT")) && {
+      href: hasCapability(user, "RECEIVE_STOCK") ? "/purchases" : "/stock-count",
       label: "Stock",
-      icon: ShoppingCart,
+      icon: hasCapability(user, "RECEIVE_STOCK") ? ShoppingCart : ClipboardCheck,
     },
     hasCapability(user, "VIEW_CUSTOMERS") && {
       href: "/contacts",
       label: "Contacts",
       icon: Users,
-    },
-    hasCapability(user, "SUBMIT_STOCK_COUNT") && {
-      href: "/stock-count",
-      label: "Stock count",
-      icon: ClipboardCheck,
     },
     hasCapability(user, "SUBMIT_RECONCILIATION") && {
       href: "/close-day",

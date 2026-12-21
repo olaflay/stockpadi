@@ -44,11 +44,10 @@ describe("BannerStrip connection status", () => {
     expect(screen.getByText("Online · Waiting for confirmation")).toBeInTheDocument();
   });
 
-  it("shows green only for a completed update", () => {
+  it("hides the connection banner once a completed update is saved", () => {
     state.pull = { lastUpdated: "2026-11-26T12:00:00Z", failed: false };
     render(<BannerStrip />);
-    expect(screen.getByText("All saved")).toBeInTheDocument();
-    expect(screen.getByTestId("connection-status-dot")).toHaveClass("bg-success");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows yellow while saving", () => {

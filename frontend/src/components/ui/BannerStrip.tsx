@@ -52,8 +52,6 @@ export function BannerStrip() {
             : statusDetails?.lastUpdated
               ? { label: "All saved", tone: "bg-success", surface: "bg-success-container text-on-success-container", action: false }
               : { label: "Online · Waiting for confirmation", tone: "bg-on-surface-muted", surface: neutral, action: false };
-  const lastUpdated = statusDetails?.lastUpdated ? new Date(statusDetails.lastUpdated) : null;
-
   return (
     <div className="flex w-full flex-col">
       {showUnverified && (
@@ -62,18 +60,17 @@ export function BannerStrip() {
         </div>
       )}
 
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-current/10 px-gutter py-2 text-[length:var(--font-size-caption)] sm:px-gutter-lg ${status.surface}`}>
-        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span aria-hidden data-testid="connection-status-dot" className={`h-2 w-2 shrink-0 rounded-full ${status.tone}`} />
-          <span className="font-semibold">{status.label}</span>
-          {status.label === "All saved" && lastUpdated && Number.isFinite(lastUpdated.getTime()) && (
-            <time dateTime={lastUpdated.toISOString()}>Last updated {lastUpdated.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>
+      {status.label !== "All saved" && (
+        <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-current/10 px-gutter py-2 text-[length:var(--font-size-caption)] sm:px-gutter-lg ${status.surface}`}>
+          <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span aria-hidden data-testid="connection-status-dot" className={`h-2 w-2 shrink-0 rounded-full ${status.tone}`} />
+            <span className="font-semibold">{status.label}</span>
+          </div>
+          {status.action && (
+            <Link href="/settings/sync-health" className="ml-auto inline-flex min-h-[var(--touch-target-min)] items-center font-semibold underline underline-offset-2">View details</Link>
           )}
         </div>
-        {status.action && (
-          <Link href="/settings/sync-health" className="ml-auto inline-flex min-h-[var(--touch-target-min)] items-center font-semibold underline underline-offset-2">View details</Link>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -76,6 +76,13 @@ Procedural playbooks for recurring build tasks. Read the relevant one before sta
 | `fork-for-new-client.md` | Standing up a second client deployment from this codebase |
 | `vercel-deploy-and-backup-check.md` | Deploying to or verifying the health of the Vercel/Supabase Cloud hosting |
 
+## Task inbox cleanup (`work/antigravity/`)
+
+When executing task briefs from `work/antigravity/`:
+- **Clear only finished briefs:** Once all work and required verification/reporting for a brief file in `work/antigravity/` are complete, delete that completed file.
+- **Protect unfinished or new work:** Never delete briefs that are incomplete, blocked, or added after you began unless finished in the same turn.
+- **Keep the folder intact:** Leave the `work/antigravity/` directory in place for future task drops, and name cleared files in your final response.
+
 ## If something isn't covered here
 
 Declare the gap out loud rather than guessing. State what's missing, propose the smallest reasonable rule to cover it, and confirm before treating that proposal as locked. This mirrors the standing rule already governing every Olaflay build: evidence-based, not invented from confidence.

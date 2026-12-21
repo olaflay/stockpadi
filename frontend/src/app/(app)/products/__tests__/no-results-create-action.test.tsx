@@ -52,6 +52,17 @@ vi.mock("@/components/ui/BarcodeScanner", () => ({
   ),
 }));
 
+vi.mock("@/components/ui/DrawerContext", () => ({
+  useSideDrawer: () => ({ openDrawer: vi.fn(), closeDrawer: vi.fn(), isOpen: false }),
+}));
+vi.mock("@/components/ui/SyncIndicator", () => ({
+  SyncIndicator: () => <div data-testid="sync-indicator" />,
+}));
+vi.mock("@/features/alerts/use-alert-center", () => ({
+  useAlertBadgeCount: () => 0,
+}));
+
+const { TopStoreHeader } = await import("@/components/ui/TopStoreHeader");
 const { default: ProductsPage } = await import("@/app/(app)/products/page");
 
 const OWNER: CurrentUser = {
@@ -64,6 +75,7 @@ function renderPage(user: CurrentUser = OWNER) {
   return render(
     <CurrentUserContext.Provider value={user}>
       <ToastProvider>
+        <TopStoreHeader />
         <ProductsPage />
       </ToastProvider>
     </CurrentUserContext.Provider>
@@ -102,7 +114,7 @@ describe("Products no-results create action", () => {
   it("offers a create action that prefills the product name from the search", async () => {
     renderPage();
 
-    const searchInput = await screen.findByLabelText(/search by name, sku, or barcode/i);
+    const searchInput = await screen.findByLabelText(/search products by name, sku, or barcode/i);
     fireEvent.change(searchInput, { target: { value: "zzz-no-such-product" } });
 
     const createLink = await screen.findByRole(
@@ -119,7 +131,7 @@ describe("Products no-results create action", () => {
   it("encodes special characters in typed search queries", async () => {
     renderPage();
 
-    const searchInput = await screen.findByLabelText(/search by name, sku, or barcode/i);
+    const searchInput = await screen.findByLabelText(/search products by name, sku, or barcode/i);
     fireEvent.change(searchInput, { target: { value: "Milk & Honey #1 + 20%" } });
 
     const createLink = await screen.findByRole(
@@ -136,8 +148,9 @@ describe("Products no-results create action", () => {
   it("offers a create action that prefills barcode when scanned from camera", async () => {
     renderPage();
 
-    const scanBtn = await screen.findByRole("button", { name: /scan barcode to search/i });
-    fireEvent.click(scanBtn);
+    fireEvent.click(await screen.findByRole("button", { name: /product actions/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^scan$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /barcode or qr code/i }));
 
     const simulateScanBtn = await screen.findByRole("button", { name: /simulate scan/i });
     fireEvent.click(simulateScanBtn);
@@ -156,8 +169,9 @@ describe("Products no-results create action", () => {
   it("encodes special characters in scanned barcode query parameter", async () => {
     renderPage();
 
-    const scanBtn = await screen.findByRole("button", { name: /scan barcode to search/i });
-    fireEvent.click(scanBtn);
+    fireEvent.click(await screen.findByRole("button", { name: /product actions/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^scan$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /barcode or qr code/i }));
 
     const simulateSpecialScanBtn = await screen.findByRole("button", { name: /simulate special barcode scan/i });
     fireEvent.click(simulateSpecialScanBtn);
@@ -177,8 +191,9 @@ describe("Products no-results create action", () => {
     renderPage();
 
     // 1. Scan barcode
-    const scanBtn = await screen.findByRole("button", { name: /scan barcode to search/i });
-    fireEvent.click(scanBtn);
+    fireEvent.click(await screen.findByRole("button", { name: /product actions/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^scan$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /barcode or qr code/i }));
 
     const simulateScanBtn = await screen.findByRole("button", { name: /simulate scan/i });
     fireEvent.click(simulateScanBtn);
@@ -186,7 +201,7 @@ describe("Products no-results create action", () => {
     expect(await screen.findByRole("link", { name: /create product with barcode/i })).toBeInTheDocument();
 
     // 2. User edits the search box manually
-    const searchInput = screen.getByLabelText(/search by name, sku, or barcode/i);
+    const searchInput = screen.getByLabelText(/search products by name, sku, or barcode/i);
     fireEvent.change(searchInput, { target: { value: "Manually Typed Name" } });
 
     // 3. Action switches to name-based create once debounce settles
@@ -202,7 +217,7 @@ describe("Products no-results create action", () => {
   it("restores the product list and clears search when clear button is clicked", async () => {
     renderPage();
 
-    const searchInput = await screen.findByLabelText(/search by name, sku, or barcode/i);
+    const searchInput = await screen.findByLabelText(/search products by name, sku, or barcode/i);
     fireEvent.change(searchInput, { target: { value: "zzz-non-existent" } });
 
     const clearBtn = await screen.findByRole("button", { name: /clear search filter/i }, { timeout: 5000 });
@@ -211,6 +226,7 @@ describe("Products no-results create action", () => {
     await waitFor(() => {
       expect(screen.queryByText(/no results for/i)).not.toBeInTheDocument();
       expect(screen.getByText("Milo")).toBeInTheDocument();
+      expect(searchInput).toHaveValue("");
     });
   });
 
@@ -223,7 +239,7 @@ describe("Products no-results create action", () => {
     };
     renderPage(worker);
 
-    const searchInput = await screen.findByLabelText(/search by name, sku, or barcode/i);
+    const searchInput = await screen.findByLabelText(/search products by name, sku, or barcode/i);
     fireEvent.change(searchInput, { target: { value: "zzz-no-such-product" } });
 
     await waitFor(() => {
