@@ -23,4 +23,17 @@ describe("overlay scroll locking", () => {
     releaseSecond();
     expect(document.body.style.overflow).toBe("");
   });
+  it("locks and restores the actual app scroll region across nested overlays", () => {
+    const main = document.createElement("main");
+    main.style.overflowY = "auto";
+    document.body.appendChild(main);
+    const releaseOne = acquireOverlayScrollLock();
+    const releaseTwo = acquireOverlayScrollLock();
+    expect(main.style.overflowY).toBe("hidden");
+    releaseOne();
+    expect(main.style.overflowY).toBe("hidden");
+    releaseTwo();
+    expect(main.style.overflowY).toBe("auto");
+    main.remove();
+  });
 });

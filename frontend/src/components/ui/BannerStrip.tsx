@@ -60,7 +60,7 @@ export function BannerStrip() {
         </div>
       )}
 
-      {status.label !== "All saved" && (
+      {(failedCount > 0 || !isOnline || safety?.required || (syncPhase === "idle" && statusDetails?.failed)) && (
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-current/10 px-gutter py-2 text-[length:var(--font-size-caption)] sm:px-gutter-lg ${status.surface}`}>
           <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span aria-hidden data-testid="connection-status-dot" className={`h-2 w-2 shrink-0 rounded-full ${status.tone}`} />

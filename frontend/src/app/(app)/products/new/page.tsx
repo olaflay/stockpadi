@@ -53,6 +53,8 @@ function NewProductContent() {
     handleAddAnotherFromModal,
     setValue,
     watch,
+    productImageFile,
+    setProductImageFile,
   } = useNewProductForm({ prefillName, prefillBarcode });
 
   if (!hasCapability(user, "MANAGE_PRODUCTS")) {
@@ -98,6 +100,8 @@ function NewProductContent() {
         register={register}
         setValue={setValue}
         watch={watch}
+        productImageFile={productImageFile}
+        onProductImageSelect={setProductImageFile}
         errors={errors}
         control={control}
         categories={categories}

@@ -16,7 +16,7 @@ import { handlePurchase, handlePurchaseList } from "./modules/purchases/purchase
 import { purchaseRoutes } from "./modules/purchases/purchase.routes.js";
 import { handleExpense, handleExpenseList } from "./modules/expenses/expense.controller.js";
 import { expenseRoutes } from "./modules/expenses/expense.routes.js";
-import { handleCategoryList, handleInventoryList, handleProduct, handleProductList, handleStockAdjustment, handleStockCount } from "./modules/inventory/inventory.controller.js";
+import { handleCategoryList, handleInventoryList, handleProduct, handleProductImageDelete, handleProductImageUpload, handleProductList, handleStockAdjustment, handleStockCount } from "./modules/inventory/inventory.controller.js";
 import { inventoryRoutes } from "./modules/inventory/inventory.routes.js";
 import { handleReportSummary, handleReportSummaryGet } from "./modules/reports/report.controller.js";
 import { reportRoutes } from "./modules/reports/report.routes.js";
@@ -117,6 +117,7 @@ function allowedMethods(pathname: string): readonly string[] | null {
   const methods = EXACT_ROUTE_METHODS.get(pathname);
   if (methods) return methods;
   if (/^\/api\/businesses\/branches\/[^/]+$/.test(pathname)) return ["PATCH", "DELETE"];
+  if (/^\/api\/products\/[0-9a-f-]{36}\/image$/i.test(pathname)) return ["PUT", "DELETE"];
   if (/^\/api\/workers\/[^/]+\/action$/.test(pathname)) return ["POST"];
   if (pathname.startsWith(customerRoutes.detailPrefix)) return ["GET"];
   if (pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path) return ["GET"];
@@ -224,6 +225,7 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
   const pathname = pathnameOverride ?? new URL(request.url).pathname;
   const workerActionMatch = pathname.match(/^\/api\/workers\/([^/]+)\/action$/);
   const branchDetailMatch = pathname.match(/^\/api\/businesses\/branches\/([^/]+)$/);
+  const productImageMatch = pathname.match(/^\/api\/products\/([0-9a-f-]{36})\/image$/i);
   const requestOrigin = request.headers.get("origin") ?? undefined;
   logger.info("request started", { method: request.method, path: pathname });
 
@@ -272,6 +274,13 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
       const body = request.method === "PATCH" ? await readBody(request) : {};
       return jsonResponse(200, await handleBranchMutation(request, decodeURIComponent(branchDetailMatch[1]), body), requestOrigin);
     }
+    if (productImageMatch && (request.method === "PUT" || request.method === "DELETE")) {
+      const body = request.method === "PUT" ? await readBody(request) : {};
+      const productId = decodeURIComponent(productImageMatch[1]!);
+      return jsonResponse(200, request.method === "PUT"
+        ? await handleProductImageUpload(request, productId, body)
+        : await handleProductImageDelete(request, productId), requestOrigin);
+    }
     if (request.method === "GET" && pathname === syncRoutes.pull) return jsonResponse(200, await handleSyncPull(request), requestOrigin);
     if (request.method === "GET" && pathname === syncRoutes.health) return jsonResponse(200, await handleSyncHealth(request), requestOrigin);
     if (request.method === "GET" && pathname === purchaseRoutes.list) return jsonResponse(200, await handlePurchaseList(request), requestOrigin);
@@ -281,7 +290,7 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
     if (request.method === "GET" && pathname.startsWith(customerRoutes.detailPrefix) && pathname !== customerRoutes.list) return jsonResponse(200, await handleCustomerDetail(request, pathname.slice(customerRoutes.detailPrefix.length)), requestOrigin);
     if (request.method === "GET" && pathname === workerRoutes.audit.path) return jsonResponse(200, await handleWorkerAudit(request), requestOrigin);
     if (request.method === "GET" && pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path) return jsonResponse(200, await handleWorkerMember(request, pathname.split("/").pop()!), requestOrigin);
-    if (request.method !== "POST" && request.method !== "GET" && request.method !== "PATCH") return jsonResponse(404, { error: { code: "NOT_FOUND", message: "Route not found" } }, requestOrigin);
+    if (request.method !== "POST" && request.method !== "GET" && request.method !== "PATCH" && request.method !== "PUT" && request.method !== "DELETE") return jsonResponse(404, { error: { code: "NOT_FOUND", message: "Route not found" } }, requestOrigin);
 
     const body = await readBody(request);
     if (pathname === emailVerificationRoutes.send) return jsonResponse(200, await handleSendVerification(request), requestOrigin);

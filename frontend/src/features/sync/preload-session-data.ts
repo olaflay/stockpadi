@@ -687,8 +687,23 @@ async function applyProducts(records: unknown[], businessId: string): Promise<nu
     categoryId: (product.category_id as string) || null, brandId: (product.brand_id as string) || null, costPrice: Number(product.cost_price ?? 0), sellPrice: Number(product.sell_price ?? 0),
     lowStockThreshold: product.low_stock_threshold == null ? null : Number(product.low_stock_threshold), unitLabel: (product.unit_label as string) || "piece",
     altUnitLabel: (product.alt_unit_label as string) || null, altUnitConversionFactor: product.alt_unit_conversion_factor == null ? null : Number(product.alt_unit_conversion_factor), altUnitSellPrice: product.alt_unit_sell_price == null ? null : Number(product.alt_unit_sell_price),
-    expiryTracking: (product.expiry_tracking as Product["expiryTracking"]) || "off", expiryDate: (product.expiry_date as string) || null, archived: Boolean(product.archived), version: Number(product.version ?? 1), updatedAt: (product.updated_at as string) || new Date().toISOString(),
+    expiryTracking: (product.expiry_tracking as Product["expiryTracking"]) || "off", expiryDate: (product.expiry_date as string) || null, archived: Boolean(product.archived), imagePath: (product.image_path as string) || null, imageUrl: (product.image_url as string) || null, imagePending: false, version: Number(product.version ?? 1), updatedAt: (product.updated_at as string) || new Date().toISOString(),
   } as Product));
+  const imageCache = await db.productImages.bulkGet(products.map((product) => product.id));
+  for (const [index, cached] of imageCache.entries()) {
+    if (!cached) continue;
+    const product = products[index]!;
+    if (cached.status === "pending") {
+      product.imagePending = true;
+      product.imageUrl = null;
+    } else if (cached.status === "remove-pending") {
+      product.imagePending = true;
+      product.imagePath = null;
+      product.imageUrl = null;
+    } else if (cached.imagePath && cached.imagePath === product.imagePath && cached.blob) {
+      product.imageUrl = cached.imageUrl;
+    }
+  }
   await db.products.bulkPut(products);
   return products.length;
 }

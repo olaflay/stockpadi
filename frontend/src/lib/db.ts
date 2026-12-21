@@ -28,6 +28,18 @@ export interface LocalBranch {
   isPrimary?: boolean;
 }
 
+export interface LocalProductImage {
+  productId: string;
+  businessId: string;
+  blob: Blob | null;
+  mimeType: string | null;
+  imagePath: string | null;
+  imageUrl: string | null;
+  status: "pending" | "synced" | "remove-pending";
+  updatedAt: string;
+  lastError: string | null;
+}
+
 export const BUSINESS_PROFILE_SINGLETON_ID = "singleton";
 
 export interface LocalBusinessProfile {
@@ -249,6 +261,7 @@ class StockPadiDB extends Dexie {
   inventoryStock!: EntityTable<LocalInventoryStock, "id">;
   syncPullState!: EntityTable<SyncPullState, "id">;
   syncLeases!: EntityTable<SyncLease, "id">;
+  productImages!: EntityTable<LocalProductImage, "productId">;
 
   constructor() {
     super("stockpadi");
@@ -447,6 +460,12 @@ class StockPadiDB extends Dexie {
           if (!Number.isInteger(item.payloadVersion) || item.payloadVersion < 1) item.payloadVersion = 1;
         });
       });
+
+    // Product photo bytes are kept separately from the JSON mutation outbox.
+    // This avoids large sync payloads and makes offline upload retry durable.
+    this.version(19).stores({
+      productImages: "productId, businessId, status, updatedAt",
+    });
   }
 }
 

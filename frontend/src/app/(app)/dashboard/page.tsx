@@ -53,7 +53,7 @@ function KpiCard({
   href?: string;
 }) {
   const content = (
-    <div className="flex min-w-0 items-center justify-between gap-1.5">
+    <div className="relative flex min-w-0 w-full flex-col items-start pb-12">
       <div className="min-w-0">
         <p className="truncate text-xs font-semibold leading-tight text-on-surface">{label}</p>
         <p className={`mt-1 wrap-anywhere font-number text-[clamp(15px,4.2vw,18px)] font-bold leading-snug tracking-tight tabular-nums ${valueClassName}`}>
@@ -61,11 +61,11 @@ function KpiCard({
         </p>
         <p className="mt-0.5 truncate text-xs leading-tight text-on-surface-muted">{sub}</p>
       </div>
-      <DashboardMiniArt kind={art} className="h-12 w-[3.375rem] shrink-0 sm:h-14 sm:w-16" />
+      <DashboardMiniArt kind={art} className="absolute bottom-0 right-0 h-16 w-20" />
     </div>
   );
 
-  const className = "flex min-h-[5.5rem] min-w-0 items-center rounded-[var(--radius-card)] bg-surface-container-low p-3 text-left shadow-elevation-1 transition-colors hover:bg-surface-container sm:min-h-24 sm:p-3.5";
+  const className = "flex min-h-36 min-w-0 items-start rounded-[var(--radius-card)] bg-surface-container-low p-3 text-left shadow-elevation-1 transition-colors hover:bg-surface-container sm:min-h-36 sm:p-3.5";
 
   if (href) {
     return (
@@ -311,16 +311,16 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-2 sm:gap-3">
           {quickActions.map((action) => {
             const Icon = action.icon;
-            const art = action.key === "sell" ? "sale" : action.key === "restock" ? "restock" : action.key === "expense" ? "expense" : "box";
+
             const contents = (
               <>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${action.isPrimary ? "bg-brand-accent text-brand-accent-contrast" : "bg-surface-container-highest text-brand-accent"}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${action.isPrimary ? "bg-brand-accent text-brand-accent-contrast" : action.key === "expense" ? "bg-tertiary-container text-on-tertiary-container" : "bg-secondary-container text-on-secondary-container"}`}>
                   <Icon size={19} strokeWidth={2.2} aria-hidden />
                 </span>
                 <span className={`min-w-0 flex-1 truncate text-left text-[length:var(--font-size-body)] font-semibold ${action.isPrimary ? "text-brand-accent" : "text-on-surface"}`}>
                   {action.label}
                 </span>
-                <DashboardMiniArt kind={art} className="h-10 w-12 shrink-0" />
+
               </>
             );
             if ("href" in action && action.href) {
@@ -328,7 +328,7 @@ export default function DashboardPage() {
                 <RippleLink
                   key={action.key}
                   href={action.href}
-                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-card)] bg-surface-container-low px-2.5 py-2 shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
+                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-action)] bg-surface-container-low px-2.5 py-2 shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
                 >
                   {contents}
                 </RippleLink>
@@ -339,7 +339,7 @@ export default function DashboardPage() {
                 key={action.key}
                 type="button"
                 onClick={action.onClick}
-                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-card)] bg-surface-container-low px-2.5 py-2 text-left shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
+                  className="group flex min-h-[var(--touch-target-min)] min-w-0 items-center gap-2 rounded-[var(--radius-action)] bg-surface-container-low px-2.5 py-2 text-left shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
               >
                   {contents}
               </RippleButton>
@@ -413,7 +413,7 @@ export default function DashboardPage() {
               Quick sell
             </h2>
             <RippleLink href="/products" className="text-xs font-semibold text-brand-accent hover:underline">
-              All products →
+              All products
             </RippleLink>
           </div>
           <div className="flex flex-col gap-2">

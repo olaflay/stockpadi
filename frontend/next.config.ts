@@ -20,6 +20,8 @@ const frontendIdentity = getEnvironmentIdentity(process.env, "frontend");
 const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname, ".."),
+    // Node ESM contracts keep .js specifiers; resolve their TS source in dev.
+    resolveAlias: { "./ai.js": "../packages/contracts/src/ai.ts" },
   },
   allowedDevOrigins: ["localhost:3000", ...configuredDevOrigins],
   experimental: {

@@ -83,6 +83,7 @@ describe("TopStoreHeader navigation & hierarchy unification", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Products" })).toHaveClass("sr-only");
     expect(screen.getByRole("searchbox", { name: /search products/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Scan barcode" })).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search for products")).toBeInTheDocument();
   });
 
   it("transforms to back button on child sub-screens like /products/new and falls back to parent route", () => {
@@ -126,5 +127,17 @@ describe("TopStoreHeader navigation & hierarchy unification", () => {
 
     fireEvent.click(backButton);
     expect(mockReplace).toHaveBeenCalledWith("/dashboard");
+  });
+  it.each(["/business/products", "/work/products", "/business/pos", "/work/pos", "/business/reports"])("keeps root navigation on %s", (path) => {
+    currentPath = path;
+    render(<TopStoreHeader />);
+    expect(screen.getByRole("button", { name: /open navigation menu/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /go back/i })).not.toBeInTheDocument();
+  });
+  it("keeps the parent fallback inside the active shell", () => {
+    currentPath = "/business/products/new";
+    render(<TopStoreHeader />);
+    fireEvent.click(screen.getByRole("button", { name: /go back/i }));
+    expect(mockReplace).toHaveBeenCalledWith("/business/products");
   });
 });

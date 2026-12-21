@@ -39,6 +39,10 @@ export async function bootDatabase(): Promise<{ pg: PGlite; tenant: Tenant }> {
   const pg = new PGlite({ extensions: { pgcrypto } });
 
   await pg.exec(`create schema if not exists auth;`);
+  // Supabase Storage's bucket metadata is managed by the platform. Provide
+  // the subset its migrations use so PGlite applies the production migration
+  // chain faithfully without stubbing the product-photo schema change.
+  await pg.exec(`create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text not null, public boolean not null default false, file_size_limit bigint, allowed_mime_types text[]);`);
   await pg.exec(
     `create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}'::jsonb);`
   );

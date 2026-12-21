@@ -16,8 +16,8 @@ describe("SearchBar component", () => {
     );
 
     const root = container.firstElementChild as HTMLElement;
-    expect(root.className).toContain("h-12");
-    expect(root.className).toContain("min-h-12");
+    expect(root.className).toContain("h-[var(--search-height)]");
+    expect(root.className).toContain("min-h-[var(--search-height)]");
     expect(root.className).toContain("rounded-[var(--radius-control)]");
 
     const input = screen.getByPlaceholderText("Search products...");
@@ -109,6 +109,6 @@ describe("SearchBar component", () => {
         shape="standalone"
       />
     );
-    expect((standaloneContainer.firstElementChild as HTMLElement).className).toContain("rounded-[var(--radius-control)]");
+    expect((standaloneContainer.firstElementChild as HTMLElement).className).toContain("rounded-full");
   });
 });

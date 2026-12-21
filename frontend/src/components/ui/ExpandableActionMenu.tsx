@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { Plus, X, type LucideIcon } from "lucide-react";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
 
@@ -17,11 +18,15 @@ export function ExpandableActionMenu({
   label,
   id,
   autoHideOnScroll = false,
+  triggerIcon: TriggerIcon = Plus,
+  singleAction = false,
 }: {
   actions: ExpandableAction[];
   label: string;
   id: string;
   autoHideOnScroll?: boolean;
+  triggerIcon?: LucideIcon;
+  singleAction?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -53,6 +58,13 @@ export function ExpandableActionMenu({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
+      if (event.key === "Tab") {
+        const items = rootRef.current?.querySelectorAll<HTMLElement>('a[tabindex="0"],button:not([tabindex="-1"])');
+        if (!items?.length) return;
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -62,8 +74,19 @@ export function ExpandableActionMenu({
     };
   }, [open]);
 
-  return (
-    <div ref={rootRef} className={`fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] flex flex-col items-end gap-2 transition-[transform,opacity] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} aria-hidden={autoHideOnScroll && !visible}>
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const main = document.querySelector("main");
+    main?.setAttribute("inert", "");
+    rootRef.current?.querySelector<HTMLElement>("a,button")?.focus();
+    return () => { main?.removeAttribute("inert"); previous?.focus(); };
+  }, [open]);
+
+  if (typeof document === "undefined") return null;
+  return createPortal(<>
+    {open && <button aria-label="Close product actions" tabIndex={-1} onClick={() => setOpen(false)} className="fixed inset-0 z-[var(--z-fab)] bg-black/20 backdrop-blur-[var(--overlay-blur)] animate-modal-scrim-in" />}
+    <div ref={rootRef} className={`fixed bottom-[calc(var(--nav-dock-height)+1rem+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] flex flex-col items-end gap-2 transition-[transform,opacity] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} aria-hidden={autoHideOnScroll && !visible}>
       <div
         id={id}
         aria-hidden={!open}
@@ -71,7 +94,7 @@ export function ExpandableActionMenu({
       >
         {actions.map((action, index) => {
           const Icon = action.icon;
-          const classes = `flex min-h-[var(--touch-target-min)] items-center gap-3 rounded-full bg-surface-container-high px-4 text-sm font-medium text-on-surface shadow-[var(--shadow-elevation-2)] transition-[opacity,transform,background-color] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:bg-surface-container-highest motion-reduce:transition-none ${open ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`;
+          const classes = `flex min-h-[var(--touch-target-min)] items-center gap-3 rounded-full bg-[var(--color-action-secondary)] px-5 text-sm font-medium text-[var(--color-on-action-secondary)] shadow-[var(--shadow-elevation-2)] transition-[opacity,transform,background-color] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:bg-surface-container-highest motion-reduce:transition-none ${open ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`;
           const style = { transitionDelay: open ? `${index * 20}ms` : "0ms" } satisfies CSSProperties;
           return action.href ? (
             <RippleLink key={action.label} href={action.href} onClick={() => setOpen(false)} aria-hidden={!open} tabIndex={open ? 0 : -1} style={style} className={classes}>
@@ -92,13 +115,13 @@ export function ExpandableActionMenu({
         aria-expanded={open}
         aria-controls={id}
         tabIndex={autoHideOnScroll && !visible ? -1 : undefined}
-        onClick={() => setOpen((current) => !current)}
-        className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent text-brand-accent-contrast shadow-[var(--shadow-elevation-2)] transition-[transform,box-shadow] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:shadow-[var(--shadow-elevation-3)] active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 sm:h-14 sm:w-14"
+        onClick={() => singleAction ? actions[0]?.onSelect?.() : setOpen((current) => !current)}
+        className="flex h-[var(--fab-size)] w-[var(--fab-size)] items-center justify-center rounded-[var(--radius-action)] bg-[var(--color-action-secondary)] text-[var(--color-on-action-secondary)] shadow-[var(--shadow-elevation-2)] transition-[transform,box-shadow] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:shadow-[var(--shadow-elevation-3)] active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
       >
         <span className={`transition-transform duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none ${open ? "rotate-90" : "rotate-0"}`}>
-          {open ? <X size={20} aria-hidden /> : <Plus size={22} aria-hidden />}
+          {open ? <X size={20} aria-hidden /> : <TriggerIcon size={24} aria-hidden />}
         </span>
       </RippleButton>
     </div>
-  );
+  </>, document.body);
 }

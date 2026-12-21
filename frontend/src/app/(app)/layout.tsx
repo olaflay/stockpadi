@@ -10,14 +10,13 @@ import { AuthProvider } from "@/features/auth/AuthProvider";
 import { GuidedTour } from "@/features/onboarding/components/GuidedTour";
 import { LegacyShellGuard } from "@/features/shells/LegacyShellGuard";
 import { KeyboardScrollHandler } from "@/components/ui/KeyboardScrollHandler";
-import { NavigationProvider, useNavigation } from "@/components/ui/NavigationContext";
+import { NavigationProvider } from "@/components/ui/NavigationContext";
 import { TooltipProvider } from "@/components/ui/TooltipContext";
 import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
 import { PageCrossfade } from "@/components/ui/PageCrossfade";
 
 function AppShellBody({ children }: { children: React.ReactNode }) {
-  const { isNavVisible } = useNavigation();
 
   return (
     <div className="flex h-dvh max-h-dvh w-full max-w-full flex-col overflow-hidden bg-surface">
@@ -29,9 +28,7 @@ function AppShellBody({ children }: { children: React.ReactNode }) {
       <BroadcastBanner />
       <SideDrawer />
       <main
-        className={`relative z-20 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-2 sm:pt-2.5 w-full max-w-xl md:max-w-2xl mx-auto transition-[padding] duration-200 ${
-          isNavVisible ? "pb-18 sm:pb-20" : "pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))]"
-        }`}
+        className={`relative z-20 min-h-0 min-w-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-2 sm:pt-2.5 w-full max-w-xl md:max-w-2xl mx-auto pb-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom)+6rem)]`}
       >
         <PageCrossfade>{children}</PageCrossfade>
       </main>

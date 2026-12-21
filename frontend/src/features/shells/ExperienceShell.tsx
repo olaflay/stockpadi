@@ -18,6 +18,7 @@ import { TooltipProvider } from "@/components/ui/TooltipContext";
 import { KeyboardScrollHandler } from "@/components/ui/KeyboardScrollHandler";
 import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
+import { flushProductImageQueue } from "@/features/inventory/product-image-queue";
 
 type Shell = "business" | "work";
 
@@ -32,6 +33,17 @@ function ShellContent({ shell, children }: { shell: Shell; children: React.React
   const router = useRouter();
   const user = useCurrentUser();
   const accountType = user.accountType ?? "WORKER";
+
+  useEffect(() => {
+    const flush = () => { void flushProductImageQueue().catch(() => undefined); };
+    flush();
+    const timer = window.setInterval(flush, 20_000);
+    window.addEventListener("online", flush);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", flush);
+    };
+  }, []);
 
   useEffect(() => {
     if (shell === "business" && accountType === "WORKER") router.replace("/work");
@@ -49,7 +61,7 @@ function ShellContent({ shell, children }: { shell: Shell; children: React.React
         <OfflineNavigationGuard />
         <BroadcastBanner />
         <SideDrawer />
-        <main className={`min-h-0 min-w-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-5 w-full max-w-xl md:max-w-5xl md:pl-[calc(var(--nav-rail-width)+var(--space-10))] xl:max-w-7xl mx-auto ${isNavVisible ? "pb-32 md:pb-8" : "pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))]"}`}>
+        <main className={`min-h-0 min-w-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-5 w-full max-w-xl md:max-w-5xl md:pl-[calc(var(--nav-rail-width)+var(--space-10))] xl:max-w-7xl mx-auto pb-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom)+6rem)] md:pb-8`}>
           <PageCrossfade>{children}</PageCrossfade>
         </main>
         {isNavVisible ? <AdaptiveNavigation shell={shell} /> : null}

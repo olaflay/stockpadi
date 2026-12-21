@@ -1,8 +1,8 @@
 .crop {
-  --storefront-size: clamp(4.25rem, 23vw, 8.5rem);
+  --storefront-size: 5rem;
   flex: none;
   overflow: hidden;
-  inline-size: calc(var(--storefront-size) * 0.65);
+  inline-size: var(--storefront-size);
 }
 
 .storefront {

@@ -97,7 +97,15 @@ export async function enqueueOutboxWrite(
   const existing = await db.outbox.get(clientId);
   const lastSequence = (await db.outbox.orderBy("sequence").last())?.sequence ?? 0;
   const canonicalPayload = type === "product" && isRecord(payload)
-    ? { ...payload, archived: typeof payload.archived === "boolean" ? payload.archived : false }
+    ? (() => {
+        const productPayload: Record<string, unknown> = { ...payload, archived: typeof payload.archived === "boolean" ? payload.archived : false };
+        // Photo bytes and signed URLs use the separate image queue/API. Keep
+        // expiring access URLs and local-only image state out of product sync.
+        delete productPayload.imageUrl;
+        delete productPayload.imagePath;
+        delete productPayload.imagePending;
+        return productPayload;
+      })()
     : payload;
   const entityId = options.entityId ?? (isRecord(canonicalPayload) && typeof canonicalPayload.id === "string" ? canonicalPayload.id : clientId);
   const mutable = MUTABLE_ENTITY_TYPES.includes(type);

@@ -165,3 +165,6 @@ export function serverPut<T>(path: string, body: unknown, options?: { timeoutMs?
 export function serverPatch<T>(path: string, body: unknown, options?: { timeoutMs?: number }): Promise<T> {
   return request<T>("PATCH", path, body, false, false, options?.timeoutMs ?? REQUEST_TIMEOUT_MS);
 }
+export function serverDelete<T>(path: string, options?: { timeoutMs?: number }): Promise<T> {
+  return request<T>("DELETE", path, undefined, false, false, options?.timeoutMs ?? REQUEST_TIMEOUT_MS);
+}

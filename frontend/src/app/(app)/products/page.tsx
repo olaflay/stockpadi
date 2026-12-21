@@ -26,6 +26,7 @@ import { RippleLink } from "@/components/ui/Ripple";
 import { RippleButton } from "@/components/ui/Ripple";
 import { FilterDropdownBar } from "@/components/ui/FilterDropdownBar";
 import { useToast } from "@/components/ui/Toast";
+import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ExpandableActionMenu } from "@/components/ui/ExpandableActionMenu";
 import { ScannerModePicker, type ScannerMode } from "@/components/ui/ScannerModePicker";
@@ -52,6 +53,7 @@ const FILTER_LABELS: Record<ProductFilter, string> = {
 
 export default function ProductsPage() {
   const searchParams = useSearchParams();
+  const [actionProduct, setActionProduct] = useState<Product | null>(null);
   const [query, setQuery] = useState("");
   const { isKeyboardVisible, isSearchActive, setSearchActive } = useNavigation();
 
@@ -401,36 +403,7 @@ export default function ProductsPage() {
       <ScreenHeader title="Products" hideBack={true} />
 
       {/* Product search lives in the app bar, leaving the catalogue top clear. */}
-      <div className="mb-2.5 flex min-h-10 justify-end">
-          {canEditProducts && (
-            <div ref={menuRef} className="relative h-10 min-h-10 w-10 min-w-10 shrink-0">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                aria-controls="product-actions-menu"
-                aria-label="Manage products"
-                className="flex h-10 w-10 min-h-10 min-w-10 touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-              >
-                <MoreVertical size={20} aria-hidden />
-              </button>
-              {menuOpen && (
-                <div
-                  id="product-actions-menu"
-                  role="menu"
-                  aria-label="Product actions"
-                  className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-high py-1 shadow-[var(--shadow-elevation-2)] animate-step-in"
-                >
-                  <button type="button" role="menuitem" onClick={() => { setDeleteMode(true); setMenuOpen(false); }} className="flex min-h-[var(--touch-target-min)] w-full items-center gap-2 px-4 text-[length:var(--font-size-body)] font-medium text-danger hover:bg-danger/5 transition-colors">
-                    <Archive size={16} aria-hidden />
-                    Select products to archive
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-      </div>
+
 
       {scanning && (
         <BarcodeScanner
@@ -462,8 +435,10 @@ export default function ProductsPage() {
       )}
       {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
 
+      <div className="mb-3 flex items-start gap-2">
       <FilterDropdownBar
-        className="mb-2"
+        className="min-w-0 flex-1"
+        size="compact"
         ariaLabel="Filter products"
         filters={[
           {
@@ -489,6 +464,35 @@ export default function ProductsPage() {
           },
         ]}
       />
+          {canEditProducts && (
+            <div ref={menuRef} className="relative h-[var(--control-compact-height)] w-[var(--control-compact-height)] shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-controls="product-actions-menu"
+                aria-label="Manage products"
+                className="flex h-[var(--control-compact-height)] w-[var(--control-compact-height)] touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+              >
+                <MoreVertical size={20} aria-hidden />
+              </button>
+              {menuOpen && (
+                <div
+                  id="product-actions-menu"
+                  role="menu"
+                  aria-label="Product actions"
+                  className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-high py-1 shadow-[var(--shadow-elevation-2)] animate-step-in"
+                >
+                  <button type="button" role="menuitem" onClick={() => { setDeleteMode(true); setMenuOpen(false); }} className="flex min-h-[var(--touch-target-min)] w-full items-center gap-2 px-4 text-[length:var(--font-size-body)] font-medium text-danger hover:bg-danger/5 transition-colors">
+                    <Archive size={16} aria-hidden />
+                    Select products to archive
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+      </div>
 
       {/* Catalog Capacity Metadata Caption */}
       <div className="mb-2.5 flex items-center justify-between px-0.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
@@ -585,7 +589,7 @@ export default function ProductsPage() {
                       className="h-5 w-5 shrink-0 accent-[var(--color-brand-accent)]"
                       aria-label={`Select ${product.name}`}
                     />
-                    <ProductImagePlaceholder name={product.name} />
+                    <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[length:var(--font-size-body-lg)] font-medium text-on-surface">{product.name}</p>
                       <p className="truncate text-[length:var(--font-size-caption)] text-on-surface-muted">
@@ -610,76 +614,25 @@ export default function ProductsPage() {
                     onPointerCancel={cancelLongPress}
                     onPointerLeave={cancelLongPress}
                     title="Long press to select for archive"
-                    className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-3 transition-colors"
                   >
-                    <ProductImagePlaceholder name={product.name} />
+                    <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <RippleLink
                       href={`/products/${product.id}`}
                       onClick={suppressLongPressNavigation}
                       className="min-w-0 flex-1 flex flex-col gap-0.5 text-left"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <p className="truncate text-[length:var(--font-size-body-lg)] font-bold text-on-surface">
-                          {product.name}
-                        </p>
-                        {product.categoryId && categoryMap.get(product.categoryId) && (
-                          <span className="shrink-0 text-[length:var(--font-size-caption)] text-on-surface-muted font-medium">
-                            {categoryMap.get(product.categoryId)}
-                          </span>
-                        )}
-                      </div>
-
-                      <span className={`text-[length:var(--font-size-caption)] font-medium ${stockToneFor(product)}`}>
-                        {stockTextFor(product)}
-                      </span>
-
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-number font-bold text-[length:var(--font-size-body)] tabular-nums text-on-surface">
-                          {formatCurrency(product.sellPrice)}
-                        </span>
-                        {isOwner && product.costPrice > 0 && (
-                          <span className="text-xs text-on-surface-muted font-number tabular-nums">
-                            Cost {formatCurrency(product.costPrice)}{" "}
-                            {product.sellPrice > product.costPrice ? (
-                              <span className="text-success font-medium">
-                                (+{formatCurrency(product.sellPrice - product.costPrice)})
-                              </span>
-                            ) : null}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {result?.bestSellerIds.has(product.id) && (
-                          <span className="text-[11px] font-medium text-on-surface-muted">
-                            Top seller
-                          </span>
-                        )}
-                        {filter === "expiring" && product.expiryDate && (
-                          <span className="text-[11px] text-danger font-medium">
-                            Expires {product.expiryDate}
-                          </span>
-                        )}
-                      </div>
+                      <p className="truncate text-[length:var(--font-size-body)] font-medium text-on-surface">{product.name}</p>
+                      <p className="truncate text-[length:var(--font-size-caption)] text-on-surface-muted">
+                        <span className={stockToneFor(product)}>{stockTextFor(product)}</span>
+                        {isOwner && product.costPrice > 0 && <span> · Cost {formatCurrency(product.costPrice)}</span>}
+                      </p>
                     </RippleLink>
 
-                    <div
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        cancelLongPress();
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="shrink-0 flex items-center justify-center pl-1"
-                    >
-                      <RippleLink
-                        href={`/pos?add=${product.id}`}
-                        className="flex min-h-[var(--touch-target-min)] min-w-[52px] items-center justify-center gap-1.5 rounded-full bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 px-3.5 text-xs font-semibold transition-all"
-                        aria-label={`Sell ${product.name}`}
-                      >
-                        <Plus size={15} aria-hidden />
-                        <span>Sell</span>
-                      </RippleLink>
-                    </div>
+                    <p className="shrink-0 font-number text-sm font-semibold tabular-nums text-on-surface">{formatCurrency(product.sellPrice)}</p>
+                    <RippleButton type="button" onPointerDown={(e) => { e.stopPropagation(); cancelLongPress(); }} onClick={() => setActionProduct(product)} aria-label={`Actions for ${product.name}`} className="flex size-12 shrink-0 items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-container-high">
+                      <MoreVertical size={20} aria-hidden />
+                    </RippleButton>
                   </div>
                 )}
               </li>
@@ -754,6 +707,14 @@ export default function ProductsPage() {
           </RippleButton>
         </div>
       )}
+
+      <Modal isOpen={Boolean(actionProduct)} onClose={() => setActionProduct(null)} title={actionProduct?.name ?? "Product actions"}>
+        {actionProduct && <div className="flex flex-col gap-1 p-2">
+          <RippleLink href={`/products/${actionProduct.id}`} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 hover:bg-surface-container">{canEditProducts ? "View or edit product" : "View product"}</RippleLink>
+          {hasCapability(user, "RECEIVE_STOCK") && <RippleLink href="/purchases/new" className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 hover:bg-surface-container">Receive stock</RippleLink>}
+          {canEditProducts && <RippleButton onClick={() => { setSelectedIds(new Set([actionProduct.id])); setDeleteMode(true); setActionProduct(null); }} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 text-danger hover:bg-danger-container">Select for {actionProduct.archived ? "restore" : "archive"}</RippleButton>}
+        </div>}
+      </Modal>
 
       <ConfirmDialog
         isOpen={showBulkConfirm}

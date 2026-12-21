@@ -2,6 +2,14 @@
 @import "../styles/tokens.css";
 
 @theme inline {
+  --color-secondary: var(--color-secondary);
+  --color-on-secondary: var(--color-on-secondary);
+  --color-secondary-container: var(--color-secondary-container);
+  --color-on-secondary-container: var(--color-on-secondary-container);
+  --color-tertiary: var(--color-tertiary);
+  --color-on-tertiary: var(--color-on-tertiary);
+  --color-tertiary-container: var(--color-tertiary-container);
+  --color-on-tertiary-container: var(--color-on-tertiary-container);
   --color-brand-accent: var(--color-brand-accent);
   --color-brand-accent-contrast: var(--color-brand-accent-contrast);
   --color-on-brand: var(--color-on-brand);
@@ -643,4 +651,19 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 .contain-list-item {
   content-visibility: auto;
   contain-intrinsic-size: 0 68px;
+}
+
+/* Search never competes for a narrow row with three independent utilities. */
+.app-search-header {
+  display: grid;
+  grid-template-columns: var(--touch-target-min) minmax(0, 1fr) auto;
+  gap: var(--header-search-gap);
+  padding-block: var(--space-2) var(--space-3);
+}
+.app-search-header .app-header-leading { display: contents; }
+.app-search-header .app-header-leading > button { grid-column: 1; grid-row: 1; }
+.app-search-header .app-header-utilities { grid-column: 3; grid-row: 1; }
+.app-search-header .app-header-search { grid-column: 1 / -1; grid-row: 2; }
+@media (min-width: 36rem) {
+  .app-search-header .app-header-search { grid-column: 2; grid-row: 1; }
 }
