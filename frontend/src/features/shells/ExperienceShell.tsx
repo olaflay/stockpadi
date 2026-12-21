@@ -11,6 +11,7 @@ import { TopStoreHeader } from "@/components/ui/TopStoreHeader";
 import { SideDrawer } from "@/components/ui/SideDrawer";
 import { AdaptiveNavigation } from "@/components/ui/AdaptiveNavigation";
 import { AdaptiveExperience } from "@/components/ui/AdaptiveExperience";
+import { PageCrossfade } from "@/components/ui/PageCrossfade";
 
 import { NavigationProvider, useNavigation } from "@/components/ui/NavigationContext";
 import { TooltipProvider } from "@/components/ui/TooltipContext";
@@ -49,7 +50,7 @@ function ShellContent({ shell, children }: { shell: Shell; children: React.React
         <BroadcastBanner />
         <SideDrawer />
         <main className={`min-h-0 min-w-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-5 w-full max-w-xl md:max-w-5xl md:pl-[calc(var(--nav-rail-width)+var(--space-10))] xl:max-w-7xl mx-auto ${isNavVisible ? "pb-32 md:pb-8" : "pb-[max(1.25rem,env(safe-area-inset-bottom,1.25rem))]"}`}>
-          {children}
+          <PageCrossfade>{children}</PageCrossfade>
         </main>
         {isNavVisible ? <AdaptiveNavigation shell={shell} /> : null}
       </div>
