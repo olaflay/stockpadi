@@ -90,7 +90,7 @@ export function FilterDropdownBar({
               aria-haspopup="listbox"
               className={`${size === "compact" ? "h-[var(--control-compact-height)] min-h-[var(--control-compact-height)] px-2.5" : "h-12 min-h-12 px-3.5"} flex items-center gap-1.5 rounded-[var(--radius-control)] text-xs font-medium transition-all duration-150 shrink-0 ${
                 isOpen || isNonDefault
-                  ? "bg-brand-accent/10 text-brand-accent-active font-semibold"
+                  ? "bg-secondary-container text-on-secondary-container font-semibold"
                   : "bg-surface-container text-on-surface hover:bg-surface-container-high"
               }`}
             >
@@ -128,7 +128,7 @@ export function FilterDropdownBar({
                   }}
                   className={`min-h-[34px] px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-150 ${
                     isSelected
-                      ? "bg-brand-accent text-brand-accent-contrast font-semibold shadow-xs"
+                      ? "bg-secondary text-on-secondary font-semibold shadow-xs"
                       : "bg-surface-container text-on-surface hover:bg-surface-container-high active:scale-[0.98]"
                   }`}
                 >

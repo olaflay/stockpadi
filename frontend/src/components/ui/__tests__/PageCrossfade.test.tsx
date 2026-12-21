@@ -24,7 +24,7 @@ describe("PageCrossfade", () => {
     );
 
     const initialWrapper = screen.getByText("Home page").parentElement;
-    expect(initialWrapper).toHaveClass("animate-page-crossfade", "flex", "min-h-0", "flex-1", "flex-col");
+    expect(initialWrapper).toHaveClass("animate-page-crossfade", "flex", "shrink-0", "flex-col");
 
     // Re-rendering on the same route preserves the node without re-triggering the fade.
     rerender(

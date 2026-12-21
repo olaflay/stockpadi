@@ -89,11 +89,13 @@ const ROOT_DESTINATIONS = new Set([
 
 function isSubPage(pathname: string): boolean {
   if (!pathname) return false;
-  return !ROOT_DESTINATIONS.has(pathname);
+  const canonicalPath = pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
+  return !ROOT_DESTINATIONS.has(canonicalPath);
 }
 
 /**
- * The app shell owns the page title and navigation action.
+ * TopStoreHeader — Shared neutral top app bar.
+ * Houses navigation, the page title, and a compact save/connection indicator.
  * Unifies mobile navigation hierarchy and eliminates redundant secondary headers.
  */
 export function TopStoreHeader() {
@@ -106,6 +108,7 @@ export function TopStoreHeader() {
   const route = pathname.slice(shellPrefix.length) || "/dashboard";
   const isDashboard = route === "/dashboard" || route === "/";
   const isProductList = route === "/products";
+  const isSell = route === "/pos";
   const isSalesList = route === "/sales";
   const [productSearchValue, setProductSearchValue] = useState("");
   const [salesSearchValue, setSalesSearchValue] = useState("");
@@ -122,7 +125,8 @@ export function TopStoreHeader() {
       setSalesSearchValue((event as CustomEvent<string>).detail ?? "");
     };
     window.addEventListener("sales-search-display", onSearchDisplay);
-    return () => window.removeEventListener("sales-search-display", onSearchDisplay);
+    window.addEventListener("sell-search-display", onSearchDisplay);
+    return () => { window.removeEventListener("sales-search-display", onSearchDisplay); window.removeEventListener("sell-search-display", onSearchDisplay); };
   }, []);
   useEffect(() => {
     const onSearchDisplay = (event: Event) => {
@@ -157,29 +161,25 @@ export function TopStoreHeader() {
     }
     const match = PARENT_FALLBACKS.find(([prefix]) => route.startsWith(prefix));
     const destination = screen?.fallbackHref ?? match?.[1] ?? "/dashboard";
-    router.replace(shellPrefix && destination === "/dashboard" ? shellPrefix : destination);
+    router.replace(shellPrefix && destination.startsWith("/") ? (destination === "/dashboard" ? shellPrefix : `${shellPrefix}${destination}`) : destination);
   };
 
   return (
     <header
-      className="sticky top-0 left-0 right-0 z-40 flex w-full flex-col shadow-sm select-none gpu-layer before:content-[''] before:absolute before:bottom-full before:inset-x-0 before:h-32 before:bg-[var(--brand-accent-configured,var(--color-brand-accent,#0a6e4d))] before:pointer-events-none"
-      style={{
-        backgroundColor: "var(--brand-accent-configured, var(--color-brand-accent, #0a6e4d))",
-        color: "var(--color-brand-accent-contrast, #ffffff)",
-        paddingTop: "env(safe-area-inset-top, 0px)",
-      }}
+      className="sticky top-0 z-40 flex w-full flex-col bg-[var(--color-app-header)] text-[var(--color-on-app-header)] select-none"
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       role="banner"
       aria-label="Application header"
     >
-      <div className={`w-full flex ${isProductList || isSalesList ? "h-14" : "h-11 sm:h-12"} items-center justify-between gap-2 px-4 sm:px-6 max-w-xl md:max-w-2xl mx-auto`}>
+      <div className={`w-full flex ${isProductList || isSalesList || isSell ? "app-search-header" : "min-h-16"} items-center justify-between gap-3 px-4 sm:px-6 max-w-xl md:max-w-2xl mx-auto`}>
         {/* Left: Navigation Affordance (Back Chevron on subpages, Hamburger Drawer on root tabs) + Page Name */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="app-header-leading flex items-center gap-3 min-w-0 flex-1">
           {showBack ? (
             <button
               type="button"
               onClick={handleBack}
               aria-label="Go back"
-              className="touch-hitbox flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <ChevronLeft size={22} aria-hidden />
             </button>
@@ -188,14 +188,14 @@ export function TopStoreHeader() {
               type="button"
               onClick={openDrawer}
               aria-label="Open navigation menu"
-              className="touch-hitbox flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <Menu size={20} aria-hidden />
             </button>
           )}
 
-          {isProductList || isSalesList ? (
-            <div className="min-w-0 flex-1">
+          {isProductList || isSalesList || isSell ? (
+            <div className="app-header-search min-w-0 flex-1">
               <h1 className="sr-only">{pageTitle}</h1>
               <SearchBar
                 value={isProductList ? productSearchValue : salesSearchValue}
@@ -206,23 +206,23 @@ export function TopStoreHeader() {
                     window.dispatchEvent(new CustomEvent("products-search-focus", { detail: Boolean(value.trim()) }));
                   } else {
                     setSalesSearchValue(value);
-                    window.dispatchEvent(new CustomEvent("sales-search-input", { detail: value }));
-                    window.dispatchEvent(new CustomEvent("sales-search-focus", { detail: Boolean(value.trim()) }));
+                    window.dispatchEvent(new CustomEvent(isSell ? "sell-search-input" : "sales-search-input", { detail: value }));
+                    window.dispatchEvent(new CustomEvent(isSell ? "sell-search-focus" : "sales-search-focus", { detail: Boolean(value.trim()) }));
                   }
                 }}
-                onFocus={() => window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : "sales-search-focus", { detail: true }))}
+                onFocus={() => window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : isSell ? "sell-search-focus" : "sales-search-focus", { detail: true }))}
                 onBlur={() => {
                   const activeValue = isProductList ? productSearchValue : salesSearchValue;
-                  if (!activeValue.trim()) window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : "sales-search-focus", { detail: false }));
+                  if (!activeValue.trim()) window.dispatchEvent(new CustomEvent(isProductList ? "products-search-focus" : isSell ? "sell-search-focus" : "sales-search-focus", { detail: false }));
                 }}
-                placeholder={isProductList ? "Search products" : "Search sales"}
-                ariaLabel={isProductList ? "Search products by name, SKU, or barcode" : "Search sales by receipt, product, or cashier"}
+                placeholder={isProductList || isSell ? "Search for products" : "Search sales"}
+                ariaLabel={isProductList || isSell ? "Search products by name, SKU, or barcode" : "Search sales by receipt, product, or cashier"}
                 shape="standalone"
               />
             </div>
           ) : (
             <h1
-              className="truncate text-base sm:text-lg font-bold tracking-tight text-white leading-tight"
+              className="truncate text-base sm:text-lg font-bold tracking-tight text-on-surface leading-tight"
               title={pageTitle}
             >
               {pageTitle}
@@ -230,17 +230,17 @@ export function TopStoreHeader() {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <SyncIndicator compact iconOnly variant="contrast" />
+        <div className="app-header-utilities flex items-center gap-1 shrink-0">
+          <SyncIndicator compact iconOnly />
           <Link
             href={`${shellPrefix}/alerts`}
             aria-label={alertCount > 0 ? `${alertCount} unread alerts` : "No unread alerts"}
-            className="touch-hitbox relative flex h-7.5 w-7.5 items-center justify-center rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="touch-hitbox relative flex h-12 w-12 items-center justify-center rounded-full text-on-surface-muted hover:text-on-surface hover:bg-secondary-container transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
-            <Bell size={16} aria-hidden />
+            <Bell size={20} aria-hidden />
             {alertCount > 0 && (
               <span
-                className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--color-stock-alert)] ring-1.5 ring-[var(--brand-accent-configured,#0a6e4d)]"
+                className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--color-stock-alert)] ring-1.5 ring-surface"
                 aria-hidden
               />
             )}

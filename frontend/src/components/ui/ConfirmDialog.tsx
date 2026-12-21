@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Trash2, HelpCircle } from "lucide-react";
+import { acquireOverlayScrollLock } from "./overlay-scroll-lock";
 import { RippleButton } from "./Ripple";
 
 export interface ConfirmDialogProps {
@@ -41,27 +42,31 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const confirmBtnRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(isBusy);
+  useEffect(() => { onCloseRef.current = onClose; busyRef.current = isBusy; }, [onClose, isBusy]);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // Auto-focus the cancel or confirm button on mount
+    const previous = document.activeElement as HTMLElement | null;
+    const release = acquireOverlayScrollLock();
     const timer = setTimeout(() => {
-      confirmBtnRef.current?.focus();
-    }, 50);
-
+      const first = dialogRef.current?.querySelector<HTMLElement>("button:not(:disabled)");
+      (first ?? dialogRef.current)?.focus();
+    }, 0);
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isBusy) {
-        onClose();
-      }
+      if (e.key === "Escape" && !busyRef.current) onCloseRef.current();
+      if (e.key !== "Tab") return;
+      const items = dialogRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), [href], [tabindex='0']");
+      if (!items?.length) { e.preventDefault(); dialogRef.current?.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (!dialogRef.current?.contains(document.activeElement) || (e.shiftKey && document.activeElement === first)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
-
     window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, isBusy, onClose]);
+    return () => { clearTimeout(timer); window.removeEventListener("keydown", handleKeyDown); release(); previous?.focus(); };
+  }, [isOpen]);
 
   if (!isOpen || typeof document === "undefined") return null;
 
@@ -90,7 +95,7 @@ export function ConfirmDialog({
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-desc"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-modal-scrim-in"
     >
       {/* Scrim / Backdrop */}
       <div
@@ -102,7 +107,8 @@ export function ConfirmDialog({
       {/* Modal Surface */}
       <div
         ref={dialogRef}
-        className="relative z-10 w-full sm:max-w-md rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 shadow-elevation-3 border border-border/40 transition-all select-none"
+        tabIndex={-1}
+        className="relative z-10 max-h-[90dvh] overflow-y-auto overscroll-contain animate-sheet-up w-full sm:max-w-md rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 shadow-elevation-3 border border-border/40 transition-all select-none"
       >
         <div className="flex items-start gap-3.5 mb-3">
           <div

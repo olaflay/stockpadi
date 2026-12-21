@@ -1,48 +1,115 @@
-.summary {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-block-size: clamp(6.5rem, 25vw, 8.25rem);
-  margin-block-end: 0.625rem;
-}
-
-.figures {
-  position: relative;
-  inline-size: 64%;
-  min-inline-size: 0;
-  padding-block: 0.625rem;
-}
-
 .crop {
-  position: absolute;
-  inset: 0 -1rem 0 auto;
-  inline-size: clamp(9rem, 55%, 22rem);
+  --storefront-size: 5rem;
+  flex: none;
   overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(to right, transparent 4%, black 41%);
+  inline-size: var(--storefront-size);
 }
 
 .storefront {
   --ink: var(--color-on-brand-container);
-  --paper: var(--color-brand-container);
-  position: absolute;
-  inset: 0 0.25rem auto auto;
-  inline-size: 106%;
-  block-size: 100%;
+  --wall: color-mix(in srgb, var(--ink) 12%, var(--color-brand-container));
+  --trim: color-mix(in srgb, var(--ink) 29%, var(--color-brand-container));
+  --glass: color-mix(in srgb, var(--ink) 37%, var(--color-brand-container));
+  --stripe: color-mix(in srgb, var(--ink) 44%, var(--color-brand-container));
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+  flex: none;
+  inline-size: var(--storefront-size);
+  aspect-ratio: 1.63;
 }
 
-.backdrop { fill: color-mix(in srgb, var(--ink) 8%, var(--paper)); }
-.ground { fill: color-mix(in srgb, var(--ink) 12%, var(--paper)); }
-.wall { fill: color-mix(in srgb, var(--ink) 15%, var(--paper)); }
-.trim { fill: color-mix(in srgb, var(--ink) 22%, var(--paper)); }
-.glass { fill: color-mix(in srgb, var(--ink) 27%, var(--paper)); }
-.highlight { fill: color-mix(in srgb, var(--ink) 14%, var(--paper)); }
-.awning { fill: color-mix(in srgb, var(--ink) 20%, var(--paper)); }
-.detail { fill: color-mix(in srgb, var(--ink) 36%, var(--paper)); }
-.stripe { fill: color-mix(in srgb, var(--ink) 43%, var(--paper)); }
+.storefront > span {
+  position: absolute;
+}
 
-@media (min-width: 640px) {
-  .crop { inset-inline-end: -1.25rem; }
+.ground {
+  inset: auto 1% 3%;
+  block-size: 8%;
+  border-radius: 50%;
+  background: var(--trim);
+}
+
+.building {
+  inset: 21% 7% 8% 20%;
+  border: 1px solid var(--trim);
+  border-radius: 7% 7% 4% 4%;
+  background: var(--wall);
+}
+
+.sign {
+  inset: 9% 29% auto 42%;
+  block-size: 13%;
+  border: 1px solid var(--trim);
+  border-radius: 999px;
+  background: var(--wall);
+}
+
+.awning {
+  inset: 25% 2% auto 15%;
+  block-size: 28%;
+  display: flex;
+  clip-path: polygon(11% 0, 89% 0, 100% 65%, 100% 100%, 0 100%, 0 65%);
+}
+
+.awning > span {
+  flex: 1;
+  border-radius: 0 0 55% 55% / 0 0 35% 35%;
+  background: var(--stripe);
+}
+
+.awning > span:nth-child(even) {
+  background: var(--trim);
+}
+
+.window {
+  inset: 60% 45% auto 28%;
+  block-size: 20%;
+  border: 1px solid var(--trim);
+  border-radius: 9%;
+  background: linear-gradient(90deg, var(--glass) 47%, var(--wall) 47% 53%, var(--glass) 53%);
+  box-shadow: 0 0.14rem 0 var(--trim);
+}
+
+.door {
+  inset: 59% 14% 8% 63%;
+  border: 1px solid var(--trim);
+  border-radius: 12% 12% 0 0;
+  background: linear-gradient(var(--glass) 0 58%, var(--trim) 58%);
+}
+
+.door::after {
+  content: "";
+  position: absolute;
+  inset: 65% 17% auto auto;
+  inline-size: 15%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.plant {
+  inset: auto auto 8% 5%;
+  inline-size: 15%;
+  block-size: 15%;
+  border-radius: 0 0 30% 30%;
+  background: var(--trim);
+}
+
+.plant::before,
+.plant::after {
+  content: "";
+  position: absolute;
+  inset: auto auto 93% 10%;
+  inline-size: 63%;
+  aspect-ratio: 1;
+  border-radius: 25% 90% 25% 90%;
+  background: var(--stripe);
+}
+
+.plant::after {
+  inset: auto 3% 93% auto;
+  transform: scaleX(-1);
 }
 
 @media (forced-colors: active) {

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CircleCheck, CloudAlert, LoaderCircle, RefreshCw, WifiOff } from "lucide-react";
+import { AlertTriangle, Cloud, CloudCheck, CloudAlert, RefreshCw, WifiOff } from "lucide-react";
 import { useFailedSyncCount, usePendingSyncCount } from "@/lib/use-pending-sync-count";
 import { retryFailedOutboxItems } from "@/features/sync/drain-outbox";
 import { useToast } from "@/components/ui/Toast";
@@ -178,12 +178,12 @@ export function SyncIndicator({
             ? `${pendingCount} ${pendingCount === 1 ? "change" : "changes"} waiting to save`
             : `${phaseLabel}…`
           : "Saved";
-    const Icon = offline ? WifiOff : hasProblem ? CloudAlert : isSaving ? LoaderCircle : CircleCheck;
+    const Icon = offline ? WifiOff : hasProblem ? CloudAlert : isSaving ? Cloud : cloudHealthy ? CloudCheck : Cloud;
     const tone = offline || hasProblem
       ? "bg-danger-container text-on-danger-container"
       : isSaving
         ? "bg-warning-container text-on-warning-container"
-        : "text-white/65";
+        : isContrast ? "text-white/65" : "text-on-surface-muted";
 
     return (
       <button
@@ -192,9 +192,10 @@ export function SyncIndicator({
         role="status"
         title={label}
         aria-label={label}
-        className={`touch-hitbox relative flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${tone}`}
+        className={`touch-hitbox relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${tone}`}
       >
-        <Icon size={17} aria-hidden className={isSaving && !offline && !hasProblem ? "animate-spin" : ""} />
+        <Icon size={21} aria-hidden />
+        {isSaving && !offline && !hasProblem && <span aria-hidden className="absolute inset-0 rounded-full border-2 border-current/20 border-t-current animate-spin motion-reduce:animate-none" />}
       </button>
     );
   }

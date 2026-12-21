@@ -14,13 +14,12 @@ const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").th
 });
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { RippleButton } from "@/components/ui/Ripple";
-import { SearchBar } from "@/components/ui/SearchBar";
+import { ExpandableActionMenu } from "@/components/ui/ExpandableActionMenu";
 import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
 import { formatCurrency } from "@/lib/format";
 import { getRecentCategoryIds, markCategoryUsed } from "@/lib/last-used-category";
 import { cartLineKey } from "@/features/pos/use-cart";
 import { resolveStockStatus } from "@/features/inventory/product-insights";
-import { parsePosQuery } from "@/lib/parse-pos-query";
 import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
 import type { LocalCategory } from "@/lib/db";
@@ -82,6 +81,17 @@ export function BrowseStep(props: {
       setSearchActive(true);
     }
   }, [query, setSearchActive]);
+
+  useEffect(() => {
+    const handleSearch = (event: Event) => onQueryChange((event as CustomEvent<string>).detail ?? "");
+    const handleFocus = (event: Event) => setSearchActive(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener("sell-search-input", handleSearch);
+    window.addEventListener("sell-search-focus", handleFocus);
+    return () => { window.removeEventListener("sell-search-input", handleSearch); window.removeEventListener("sell-search-focus", handleFocus); };
+  }, [onQueryChange, setSearchActive]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("sell-search-display", { detail: query }));
+  }, [query]);
 
   function handleOutOfStockAttempt(product: Product) {
     feedbackError();
@@ -174,49 +184,7 @@ export function BrowseStep(props: {
     <div key="browse" className="flex flex-col gap-4 animate-step-in">
       <h1 className="sr-only">Sell</h1>
 
-      <div className="sticky top-0 z-20 -mx-gutter sm:-mx-gutter-lg mb-1 bg-surface px-gutter sm:px-gutter-lg pb-3 pt-1">
-        <div className="flex items-center gap-2">
-          <div className="flex h-12 items-stretch gap-2 flex-1 min-w-0">
-            <div className="h-12 min-w-0 flex-1">
-              <SearchBar
-                value={query}
-                onChange={(val) => {
-                  onQueryChange(val);
-                  setSearchActive(Boolean(val.trim()));
-                }}
-                onFocus={() => setSearchActive(true)}
-                onBlur={() => {
-                  if (!query.trim()) setSearchActive(false);
-                }}
-                onKeyDown={(e) => {
-                  // Enter → immediately add the first visible single-unit result.
-                  // Dual-unit products are skipped: the cashier must still pick
-                  // a unit, so Enter would guess wrong. H7: expert accelerator.
-                  if (e.key === "Enter" && filteredProducts.length > 0) {
-                    const first = filteredProducts[0];
-                    if (!first.altUnitLabel) {
-                      const { qty } = parsePosQuery(query);
-                      handleFreshAdd(first.id, first.sellPrice, first.unitLabel, 1, qty);
-                      e.preventDefault();
-                    }
-                  }
-                }}
-                placeholder="Search shop..."
-                ariaLabel="Search products"
-                shape="standalone"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => setScanning(true)}
-              aria-label="Scan barcode"
-              title="Scan barcode"
-              className="flex h-12 w-12 min-h-12 min-w-12 self-stretch shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-brand-container text-on-brand-container hover:bg-brand-container/80 active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
-            >
-              <Camera size={19} aria-hidden />
-            </button>
-          </div>
-
+      <div className="flex justify-end">
           {parkedSalesCount > 0 && (
             <button
               type="button"
@@ -230,8 +198,9 @@ export function BrowseStep(props: {
               <span className="font-bold">{parkedSalesCount}</span>
             </button>
           )}
-        </div>
       </div>
+
+      {!scanning && !isKeyboardOpen && <ExpandableActionMenu id="sell-camera" label="Scan barcode or QR code" autoHideOnScroll singleAction triggerIcon={Camera} actions={[{ label: "Scan barcode", icon: Camera, onSelect: () => setScanning(true) }]} />}
 
       {scanning && (
         <BarcodeScanner
@@ -489,7 +458,7 @@ export function BrowseStep(props: {
                 >
                   {/* Top row: full-width product name and stock status */}
                   <div className="flex items-start gap-3 w-full min-w-0">
-                    <ProductImagePlaceholder name={product.name} />
+                    <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <div className="min-w-0 flex-1">
                       <span className="block text-[length:var(--font-size-body-lg)] font-medium text-on-surface leading-snug break-words">
                         {product.name}
@@ -616,7 +585,7 @@ export function BrowseStep(props: {
                     id={idx === 0 ? "tour-pos-item" : undefined}
                     className="flex min-h-[var(--touch-target-min)] w-full items-center justify-between gap-3 rounded-[var(--radius-card)] bg-brand-accent/5 px-3 py-3"
                   >
-                    <ProductImagePlaceholder name={product.name} />
+                    <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <span className="min-w-0 flex-1 truncate text-[length:var(--font-size-body-lg)] text-on-surface">
                       {product.name}
                     </span>
@@ -652,7 +621,7 @@ export function BrowseStep(props: {
                       isOutOfStock ? "bg-danger-container text-on-danger-container" : "bg-surface-container-high hover:bg-surface-container-highest"
                     }`}
                   >
-                    <ProductImagePlaceholder name={product.name} />
+                    <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
                       <span className="truncate text-[length:var(--font-size-body-lg)] text-on-surface">
                         {product.name}

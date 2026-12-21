@@ -15,13 +15,9 @@
  * override (via src/config/branding.ts), everything else is fixed structure
  * shared by every deployment of this codebase.
  *
- * Deliberately NOT implemented from the M3 spec, to stay light and because
- * this product has no product need for them: secondary/tertiary tonal
- * color roles and dynamic (Material You) color generation — this product
- * has one brand accent, not a multi-hue theming system; the full 15-role
- * Display/Headline/Title/Body/Label type scale — collapsed to the 7 sizes
- * One UI's screens actually use; the full 16-token motion duration scale —
- * collapsed to 3 steps that map to real state changes in this product.
+ * Expressive color roles are shared across controls. Brand primary remains
+ * configurable; secondary supports selection/actions, tertiary highlights
+ * supporting content. Status/payment roles retain their distinct meaning.
  */
 
 :root {
@@ -39,12 +35,14 @@
    --color-brand-accent-active: var(--color-brand-accent);
 
    /* Surface / text, light mode. Crisp high-contrast neutral scale (WCAG AAA compliant). */
-   --color-surface: #ffffff;
+   --color-surface: #f8f9ff;
+   --color-app-header: var(--color-surface);
+   --color-on-app-header: var(--color-on-surface);
    --color-surface-container-lowest: #ffffff;
-   --color-surface-container-low: #f7f9fa;
-   --color-surface-container: #eff2f3;
-   --color-surface-container-high: #e3e7e8;
-   --color-surface-container-highest: #d6dcde;
+   --color-surface-container-low: #f0f2fa;
+   --color-surface-container: #eceef7;
+   --color-surface-container-high: #e2e6f0;
+   --color-surface-container-highest: #d7ddea;
    --color-on-surface: #14181a;
    --color-on-surface-muted: #495357;
    /* Sales and reports use a green-tinted ink on neutral and tonal surfaces. */
@@ -269,6 +267,21 @@
    --motion-duration-enter: 280ms;
    --motion-duration-exit: 180ms;
    --nav-dock-height: 4.25rem;
+   --fab-size: 3.5rem;
+   --search-height: 3.5rem;
+   --header-search-gap: 0.75rem;
+   --color-secondary: #415d92;
+   --color-on-secondary: #ffffff;
+   --color-secondary-container: #dce5ff;
+   --color-on-secondary-container: #182e55;
+   --color-tertiary: #80543a;
+   --color-on-tertiary: #ffffff;
+   --color-tertiary-container: #ffdcc5;
+   --color-on-tertiary-container: #432b1c;
+   --radius-action: 1.25rem;
+   --color-action-secondary: var(--color-secondary-container);
+   --color-on-action-secondary: var(--color-on-secondary-container);
+   --overlay-blur: 5px;
    --nav-rail-width: 5.25rem;
    /* Stacking context & Z-Index tokens */
    --z-sticky: 20;
@@ -329,6 +342,15 @@
 @media (prefers-color-scheme: dark) {
    :root:not([data-theme="light"]) {
       color-scheme: dark;
+      --color-secondary: #afc6ff;
+      --color-on-secondary: #102e61;
+      --color-secondary-container: #2b426b;
+      --color-on-secondary-container: #dce5ff;
+      --color-tertiary: #f0b991;
+      --color-on-tertiary: #482b17;
+      --color-tertiary-container: #62402a;
+      --color-on-tertiary-container: #ffdcc5;
+
       --color-surface: #121516;
       --color-surface-container-lowest: #0d1011;
       --color-surface-container-low: #171b1c;
@@ -414,6 +436,15 @@
 
 :root[data-theme="dark"] {
    color-scheme: dark;
+      --color-secondary: #afc6ff;
+      --color-on-secondary: #102e61;
+      --color-secondary-container: #2b426b;
+      --color-on-secondary-container: #dce5ff;
+      --color-tertiary: #f0b991;
+      --color-on-tertiary: #482b17;
+      --color-tertiary-container: #62402a;
+      --color-on-tertiary-container: #ffdcc5;
+
    --color-surface: #121516;
    --color-surface-container-lowest: #0d1011;
    --color-surface-container-low: #171b1c;

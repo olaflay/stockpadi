@@ -16,6 +16,7 @@ import { TextInput } from "@/components/ui/TextInput";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { formatCurrency } from "@/lib/format";
 import type { AddedProductSummary } from "@/features/inventory/use-new-product-form";
+import { ProductImageField } from "@/features/inventory/components/ProductImageField";
 
 export function NewProductForm({
   onSubmit,
@@ -48,6 +49,8 @@ export function NewProductForm({
   onSaveAndAddAnother,
   lastAddedProduct,
   onDismissLastAddedProduct,
+  productImageFile,
+  onProductImageSelect,
 }: {
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
@@ -79,6 +82,8 @@ export function NewProductForm({
   onInitialStockBranchChange: (branchId: string | null) => void;
   onNameChange?: (value: string) => void;
   onSkuChange?: (value: string) => void;
+  productImageFile: File | null;
+  onProductImageSelect: (file: File | null) => void;
 }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 pb-72 md:pb-36 scroll-pb-64">
@@ -127,6 +132,8 @@ export function NewProductForm({
         onNameChange={onNameChange}
         onSkuChange={onSkuChange}
       />
+
+      <ProductImageField name={watch?.("name") || "Product"} selectedFile={productImageFile} onSelect={(file) => onProductImageSelect(file)} onRemove={() => onProductImageSelect(null)} />
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex min-w-0 flex-col gap-1">

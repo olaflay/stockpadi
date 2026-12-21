@@ -2,7 +2,7 @@
 
 This file names the specific choices for this product. The reasoning behind every rule here lives in `.agents/rules/zero-ai-slop-design.md`, read that first if anything here seems arbitrary, it isn't, it's derived from that skill's product-shape table.
 
-## Lead system: Samsung One UI
+## Ergonomics: Samsung One UI; visual language: Material 3 Expressive
 
 This product is a mobile-first PWA for a cost- and data-sensitive market, used mostly one-handed by a cashier who is also holding a phone or handling stock in the other hand. That is exactly the shape One UI is built for. Concretely, this means:
 
@@ -35,8 +35,8 @@ Every primary screen (Dashboard, Products, POS, Reports) must explicitly handle:
 
 Two different visual treatments for "this one is selected" both exist on purpose:
 
-- **Chips/segmented controls** (POS category filters, Products filter chips, ThemeToggle) use a solid `bg-brand-accent` fill — these are single-choice pickers where the selected option needs to read instantly at a glance.
-- **BottomNav's active tab** uses a light `bg-brand-accent/10` pill behind the icon (M3's Navigation Bar "active indicator") — persistent chrome you look at constantly shouldn't shout as loud as a one-off choice.
+- **Chips/segmented controls** use secondary tonal selection (`bg-secondary-container` and `text-on-secondary-container`); compact option trays use solid secondary for the selected item. Primary brand fill is reserved for the main committing action. Legacy pickers awaiting migration may still use a solid `bg-brand-accent` fill — these are single-choice pickers where the selected option needs to read instantly at a glance.
+- **BottomNav's active tab** uses a secondary-container pill behind the icon (M3's Navigation Bar "active indicator") — persistent chrome you look at constantly shouldn't shout as loud as a one-off choice.
 
 Icon color: see `src/components/ui/icon-tone.ts`. Every icon outside BottomNav carries a tone (brand/success/warning/danger/neutral) tied to real meaning, never assigned for variety. Currently wired into SettingsRow and Reports; extend new icon-bearing rows through the same file rather than hardcoding a color.
 
@@ -71,3 +71,22 @@ All user-facing copy follows **UN Plain Language Guidelines** and **Microsoft St
 ## Before shipping any screen
 
 Run the twelve-point checklist in Section 6 of `zero-ai-slop-design.md`. Name the lead system in the PR description or a code comment. Three or more hits against that skill's ban list means stop and redesign, not polish further.
+
+## Material 3 Expressive visual roles (owner approved)
+
+Retain One UI reach and data-lite constraints. Use Material 3 Expressive for visual hierarchy, tonal containment, rounded standalone search, meaningful shape variation, and state-driven motion.
+
+- Primary brand: main committing action. Never recolor business branding to imitate a reference.
+- Secondary/on-secondary and secondary-container/on-secondary-container: selected navigation, filters, tonal buttons and floating action menus. Default palette is a soft periwinkle with dark blue ink, matching the supplied Drive references.
+- Tertiary/on-tertiary and tertiary-container/on-tertiary-container: warm supporting emphasis, used sparingly. Never substitute these for stock, payment, success, warning or error roles.
+- Surfaces: cool tonal levels separate content without decorative outlines. Search uses surface-container-high against surface; at least two tonal levels separate them.
+- Header: surface background and on-surface icons. Search is 56px high with a full radius. On widths below 36rem, search gets its own full-width row; navigation, save state and alerts retain their touch targets above it. At wider widths these share one grid row. Product lookup placeholder is exactly “Search for products”.
+- Text and icons always use their paired on-color role. New pairs require measured contrast, including explicit dark mode and system dark mode.
+- Shape: fully rounded standalone search and selectable chips; rounded rectangle action buttons; larger focus blocks. Do not make every surface the same radius.
+- Motion communicates opening, selection and progress. Respect reduced-motion and lean-device modes; avoid decorative continuous motion.
+
+Sources: https://m3.material.io/components/search/guidelines , https://m3.material.io/styles/color/the-color-system/ , https://design.google/library/expressive-material-design-google-research .
+
+Verification serves TRUST promise 9: shared control behavior tests, header lookup tests, TypeScript checking and measured color-pair contrast. Rendered device measurements remain unverified when the development preview cannot run.
+
+Header surface is explicitly neutral: `--color-app-header` / `--color-on-app-header` follow the light/dark surface pair. Brand accent must never be used as the shared app-header background. This applies to Dashboard, Products, Sell and secondary pages.

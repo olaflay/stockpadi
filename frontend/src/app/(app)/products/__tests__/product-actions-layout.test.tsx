@@ -80,8 +80,8 @@ describe("product page action hierarchy", () => {
     const search = screen.getByRole("searchbox", { name: "Search products by name, SKU, or barcode" });
     const searchContainer = search.parentElement;
     const manageButton = screen.getByRole("button", { name: "Manage products" });
-    expect(searchContainer).toHaveClass("h-12", "min-h-12");
-    expect(manageButton).toHaveClass("h-10", "min-h-10");
+    expect(searchContainer).toHaveClass("h-[var(--search-height)]", "min-h-[var(--search-height)]", "rounded-full");
+    expect(manageButton).toHaveClass("h-[var(--control-compact-height)]", "w-[var(--control-compact-height)]");
     expect(searchContainer?.className).not.toContain("border");
     expect(manageButton.className).not.toContain("border");
     expect(screen.queryByRole("link", { name: "Add product" })).not.toBeInTheDocument();

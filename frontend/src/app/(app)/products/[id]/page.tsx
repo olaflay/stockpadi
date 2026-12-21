@@ -47,6 +47,10 @@ export default function EditProductPage({ params }: PageProps) {
     handleDelete,
     setValue,
     watch,
+    productImageFile,
+    setProductImageFile,
+    imageRemoved,
+    removeProductImage,
   } = useEditProductForm(id);
 
   const canViewProducts = hasCapability(user, "VIEW_PRODUCTS");
@@ -179,6 +183,12 @@ export default function EditProductPage({ params }: PageProps) {
         isSubmitting={isSubmitting}
         onDelete={() => handleDelete(prod)}
         watch={watch}
+        productId={id}
+        currentImageUrl={product.imageUrl}
+        productImageFile={productImageFile}
+        onProductImageSelect={setProductImageFile}
+        imageRemoved={imageRemoved}
+        onRemoveProductImage={removeProductImage}
       />
       {canViewMovements && renderStockMovements()}
     </div>

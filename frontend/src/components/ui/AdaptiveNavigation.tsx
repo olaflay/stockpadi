@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { acquireOverlayScrollLock } from "@/components/ui/overlay-scroll-lock";
 import { AlertBadge } from "@/components/ui/AlertBadge";
 
 type Shell = "business" | "work";
@@ -53,8 +54,8 @@ const SECONDARY_PATHS: Record<Shell, NavItem[]> = {
 function primaryItems(shell: Shell): NavItem[] {
   const root = `/${shell}`;
   return [
-    { href: root, label: "home", icon: House, badge: true },
-    { href: `${root}/pos`, label: "register", icon: Receipt },
+    { href: root, label: "Home", icon: House, badge: true },
+    { href: `${root}/pos`, label: "Sell", icon: Receipt },
     { href: `${root}/products`, label: "products", icon: Package },
     ...(shell === "business"
       ? [{ href: `${root}/reports`, label: "reports", icon: BarChart3 }]
@@ -72,20 +73,26 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const root = `/${shell}`;
   const primary = useMemo(() => primaryItems(shell), [shell]);
-  const secondary = SECONDARY_PATHS[shell];
+  const secondary = SECONDARY_PATHS[shell].filter((item) => !primary.some((tab) => tab.href === item.href));
   const selectedSecondary = secondary.find((item) => pathMatches(pathname, item.href, root));
-  const MoreIcon = isMoreOpen ? X : selectedSecondary?.icon ?? Menu;
+  const MoreIcon = isMoreOpen ? X : Menu;
 
   useEffect(() => {
     if (!isMoreOpen) return;
+    const returnFocusTo = moreButtonRef.current;
+    const release = acquireOverlayScrollLock();
+    const main = document.querySelector("main");
+    const wasInert = main?.hasAttribute("inert");
+    main?.setAttribute("inert", "");
+    document.querySelector<HTMLElement>("#more-navigation-menu a")?.focus();
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsMoreOpen(false);
-        moreButtonRef.current?.focus();
+        returnFocusTo?.focus();
       }
     };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    return () => { window.removeEventListener("keydown", close); release(); if (!wasInert) main?.removeAttribute("inert"); returnFocusTo?.focus(); };
   }, [isMoreOpen]);
 
   return (
@@ -126,9 +133,9 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
                 prefetch={false}
                 onClick={() => setIsMoreOpen(false)}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] px-2 py-3 text-center transition-[background-color,color,transform] duration-[var(--motion-duration-short)] active:scale-[0.96] ${
+                className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] px-2 py-3 text-center transition-[background-color,color,transform] duration-[var(--motion-duration-short)] active:scale-[0.96] ${
                   active
-                    ? "bg-brand-container text-on-brand-container"
+                    ? "bg-secondary-container text-on-secondary-container"
                     : "bg-surface-container-low text-on-surface hover:bg-surface-container"
                 }`}
               >
@@ -155,7 +162,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
               prefetch={false}
               aria-current={active ? "page" : undefined}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-lg)] text-[length:var(--font-size-caption)] transition-colors duration-[var(--motion-duration-short)] md:min-h-16 md:flex-none ${
-                active ? "bg-brand-container font-semibold text-on-brand-container" : "text-on-surface-muted hover:bg-surface-container-low"
+                active ? "bg-secondary-container font-semibold text-on-secondary-container" : "text-on-surface-muted hover:bg-surface-container-low"
               }`}
             >
               <Icon size={20} strokeWidth={active ? 2.3 : 1.8} aria-hidden />
@@ -173,7 +180,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
           onClick={() => setIsMoreOpen((open) => !open)}
           className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-lg)] text-[length:var(--font-size-caption)] transition-colors duration-[var(--motion-duration-short)] md:min-h-16 md:flex-none ${
             isMoreOpen || selectedSecondary
-              ? "bg-brand-container font-semibold text-on-brand-container"
+              ? "bg-secondary-container font-semibold text-on-secondary-container"
               : "text-on-surface-muted hover:bg-surface-container-low"
           }`}
         >

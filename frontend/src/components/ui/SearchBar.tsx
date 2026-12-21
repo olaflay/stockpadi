@@ -39,7 +39,7 @@ export function SearchBar({
 
 const SHAPE_CLASSES: Record<string, string> = {
   default: "rounded-[var(--radius-control)] sm:rounded-[var(--radius-card)]",
-  standalone: "rounded-[var(--radius-control)]",
+  standalone: "rounded-full",
   // Kept for API compatibility. Connected search controls now use spacing and
   // tonal containers rather than outlines or visually fused segments.
   "segmented-start": "rounded-[var(--radius-control)]",
@@ -54,7 +54,7 @@ const SHAPE_CLASSES: Record<string, string> = {
 
   return (
     <div
-      className={`relative flex h-12 min-h-12 w-full items-center ${SHAPE_CLASSES[shape] ?? SHAPE_CLASSES.default} bg-surface-container-high transition-colors duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus-within:bg-surface-container-highest focus-within:ring-2 focus-within:ring-brand-accent ${className}`}
+      className={`relative flex h-[var(--search-height)] min-h-[var(--search-height)] w-full items-center ${SHAPE_CLASSES[shape] ?? SHAPE_CLASSES.default} bg-surface-container-high transition-colors duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus-within:bg-surface-container-highest focus-within:ring-2 focus-within:ring-brand-accent ${className}`}
     >
       <Search
         size={19}
@@ -74,7 +74,7 @@ const SHAPE_CLASSES: Record<string, string> = {
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="search-bar-input h-12 min-h-12 min-w-0 flex-1 bg-transparent pl-11 pr-2 text-[16px] sm:text-[length:var(--font-size-body)] text-on-surface placeholder:text-on-surface-muted/70 outline-none"
+        className="search-bar-input h-[var(--search-height)] min-h-[var(--search-height)] min-w-0 flex-1 bg-transparent pl-11 pr-2 text-[16px] sm:text-[length:var(--font-size-body)] text-on-surface placeholder:text-on-surface-muted outline-none"
       />
 
       <div className="relative mr-2 flex shrink-0 items-center gap-1">

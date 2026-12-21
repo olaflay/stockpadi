@@ -150,12 +150,12 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
   return (
     <div
       data-modal-container
-      className="fixed inset-0 z-[var(--z-modal)] flex flex-col justify-end pointer-events-none pb-[env(safe-area-inset-bottom,0px)]"
+      className="fixed inset-0 z-[var(--z-modal)] flex flex-col justify-end pointer-events-none bottom-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom))] !z-[var(--z-bottom-nav)]"
     >
       {/* Static scrim avoids unnecessary GPU blur on low-end devices. */}
       <div
         ref={scrimRef}
-        className="fixed inset-0 bg-black/45 animate-modal-scrim-in pointer-events-auto"
+        className="absolute inset-0 bg-black/30 animate-modal-scrim-in pointer-events-auto"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -164,10 +164,10 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
       <div
         ref={sheetRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-label="More navigation menu"
         tabIndex={-1}
-        className="relative z-10 flex min-h-0 max-h-[78dvh] w-full max-w-lg mx-auto flex-col rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] bg-surface shadow-elevation-3 animate-sheet-up overflow-hidden pointer-events-auto px-2"
+        className="relative z-10 flex min-h-0 max-h-[65dvh] w-full max-w-lg mx-auto flex-col rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] bg-surface shadow-elevation-3 animate-sheet-up overflow-hidden pointer-events-auto px-2"
         style={{ boxShadow: "var(--elevation-3), var(--shadow-inner-highlight)" }}
       >
         {/* M3 Drag Handle */}
@@ -197,7 +197,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
 
         {/* Compact 3-Column Grid */}
         <div className="min-h-0 overflow-y-auto px-4 pb-6 pt-1">
-          <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
+          <div className="grid min-w-0 grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-2.5">
             {menuItems.map((item) => {
               const isActive = activePath === item.href;
               const Icon = item.icon;
@@ -207,7 +207,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
                   href={item.href}
                   prefetch={item.href === "/settings" && isOnline ? null : false}
                   onClick={onClose}
-                  className={`min-w-0 flex flex-col items-center justify-center gap-2 rounded-[20px] p-3 sm:py-3.5 transition-all text-center ${
+                  className={`min-w-0 flex flex-col items-center justify-center gap-2 rounded-[var(--radius-action)] p-2.5 sm:py-3 transition-all text-center ${
                     isActive
                       ? "bg-brand-container text-on-brand-container font-semibold"
                       : "bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95"

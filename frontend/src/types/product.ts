@@ -32,6 +32,11 @@ export interface Product {
   lowStockThreshold: number | null;
   /** Soft-delete flag: archived products are hidden from search/POS but preserved for historical data integrity. */
   archived?: boolean;
+  /** Tenant-scoped private Supabase Storage object path. */
+  imagePath?: string | null;
+  /** Short-lived signed URL received during authenticated sync, never sent in product mutations. */
+  imageUrl?: string | null;
+  imagePending?: boolean;
   version: number;
   updatedAt: string;
 }

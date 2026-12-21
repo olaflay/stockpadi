@@ -181,7 +181,7 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
     let records: Array<Record<string, unknown>>;
     if (includeCost) {
       let query = supabaseAdmin().from("products")
-        .select("id, business_id, sku, barcode, name, category_id, brand_id, unit_label, alt_unit_label, alt_unit_conversion_factor, alt_unit_sell_price, cost_price, sell_price, low_stock_threshold, expiry_tracking, expiry_date, archived, version, updated_at")
+        .select("id, business_id, sku, barcode, name, category_id, brand_id, unit_label, alt_unit_label, alt_unit_conversion_factor, alt_unit_sell_price, cost_price, sell_price, low_stock_threshold, expiry_tracking, expiry_date, archived, image_path, version, updated_at")
         .eq("business_id", context.businessId).lte("updated_at", cursor.upperWatermark).order("updated_at").order("id").limit(PAGE_SIZE + 1);
       if (isTimestampPosition(position)) query = query.or(`updated_at.gt.${position.time},and(updated_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("updated_at", cursor.lowerWatermark);
       const { data, error } = await query;
@@ -189,7 +189,7 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
       records = (data ?? []) as unknown as Array<Record<string, unknown>>;
     } else {
       let query = db.from("products")
-        .select("id, business_id, sku, barcode, name, category_id, brand_id, unit_label, alt_unit_label, alt_unit_conversion_factor, alt_unit_sell_price, sell_price, low_stock_threshold, expiry_tracking, expiry_date, archived, version, updated_at")
+        .select("id, business_id, sku, barcode, name, category_id, brand_id, unit_label, alt_unit_label, alt_unit_conversion_factor, alt_unit_sell_price, sell_price, low_stock_threshold, expiry_tracking, expiry_date, archived, image_path, version, updated_at")
         .eq("business_id", context.businessId).lte("updated_at", cursor.upperWatermark).order("updated_at").order("id").limit(PAGE_SIZE + 1);
       if (isTimestampPosition(position)) query = query.or(`updated_at.gt.${position.time},and(updated_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("updated_at", cursor.lowerWatermark);
       const { data, error } = await query;
@@ -199,6 +199,13 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
       records = (data ?? []).map((product) => ({ ...product, cost_price: 0 }));
     }
     const page = takePage(cursor, "products", records, position); more.push(page.hasMore);
+    const paths = page.records.map((product) => product.image_path).filter((path): path is string => typeof path === "string" && path.startsWith(`${context.businessId}/`));
+    if (paths.length) {
+      const { data: signedImages, error: signError } = await supabaseAdmin().storage.from("product-images").createSignedUrls(paths, 60 * 60 * 24 * 7);
+      if (signError) throw new HttpError(500, "PRODUCT_IMAGES_LOAD_FAILED", "Product photos could not be prepared.");
+      const urls = new Map((signedImages ?? []).flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : []));
+      for (const product of page.records) product.image_url = typeof product.image_path === "string" ? urls.get(product.image_path) ?? null : null;
+    }
     return page.records;
   });
 

@@ -50,7 +50,7 @@ describe("MoreSheetModal navigation", () => {
 
     expect(screen.queryByRole("link", { name: "Stock Count" })).toBeNull();
     expect(screen.getByRole("link", { name: "Sales" })).toHaveAttribute("href", "/sales");
-    expect(modalContainer.className).toContain("pb-[env(safe-area-inset-bottom,0px)]");
+    expect(modalContainer.className).toContain("bottom-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom))]");
   });
 
   it("dismisses after the drag passes roughly halfway down the sheet", () => {

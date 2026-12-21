@@ -14,6 +14,7 @@ import type { ProductFormInput, ProductFormValues } from "@/features/inventory/p
 import { TextInput } from "@/components/ui/TextInput";
 import { SelectInput } from "@/components/ui/SelectInput";
 import type { LocalBranch } from "@/lib/db";
+import { ProductImageField } from "@/features/inventory/components/ProductImageField";
 
 export function EditProductForm({
   totalStock,
@@ -40,6 +41,12 @@ export function EditProductForm({
   isSubmitting,
   onDelete,
   watch,
+  productImageFile,
+  onProductImageSelect,
+  imageRemoved,
+  onRemoveProductImage,
+  productId,
+  currentImageUrl,
 }: {
   totalStock: number | undefined;
   stockValueClass: string;
@@ -65,6 +72,12 @@ export function EditProductForm({
   isSubmitting: boolean;
   onDelete: () => Promise<void> | void;
   watch?: UseFormWatch<ProductFormInput>;
+  productImageFile: File | null;
+  onProductImageSelect: (file: File) => void;
+  imageRemoved: boolean;
+  onRemoveProductImage: () => void;
+  productId: string;
+  currentImageUrl: string | null | undefined;
 }) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -125,6 +138,8 @@ export function EditProductForm({
           </div>
         )}
       </div>
+
+      <ProductImageField name={watch?.("name") || "Product"} productId={imageRemoved ? undefined : productId} imageUrl={imageRemoved ? null : currentImageUrl} selectedFile={productImageFile} onSelect={onProductImageSelect} onRemove={onRemoveProductImage} />
       <form id="edit-product-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <ProductCoreFields
           register={register}

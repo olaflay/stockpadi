@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { db } from "@/lib/db";
 import { setLocalBusinessId } from "@/lib/local-tenant";
 import { CurrentUserContext } from "@/features/auth/AuthProvider";
@@ -89,13 +89,16 @@ describe("Products Page UX & Role-Safety Improvements", () => {
     cleanup();
   });
 
-  it("renders the ergonomic + Sell button with accessible touch target", async () => {
+  it("opens row actions in an accessible sheet without exposing owner actions to workers", async () => {
     renderPage(WORKER_USER);
 
-    const sellBtn = await screen.findByRole("link", { name: "Sell Crispy Crackers" });
-    expect(sellBtn).toBeInTheDocument();
-    expect(sellBtn).toHaveAttribute("href", "/pos?add=prod-1");
+    const actionsBtn = await screen.findByRole("button", { name: "Actions for Crispy Crackers" });
+    expect(actionsBtn).toHaveClass("size-12");
     expect(screen.queryByRole("link", { name: "Add product" })).not.toBeInTheDocument();
+
+    fireEvent.click(actionsBtn);
+    expect(screen.getByRole("link", { name: "View product" })).toHaveAttribute("href", "/products/prod-1");
+    expect(screen.queryByRole("button", { name: /select for archive/i })).not.toBeInTheDocument();
   });
 
   it("protects confidential business margins from workers on the sales floor", async () => {
@@ -108,12 +111,11 @@ describe("Products Page UX & Role-Safety Improvements", () => {
     expect(screen.queryByText(/\(\+₦250\)/i)).not.toBeInTheDocument();
   });
 
-  it("displays wholesale cost and markup margin for business owners", async () => {
+  it("displays wholesale cost for business owners", async () => {
     renderPage(OWNER_USER);
 
     expect(await screen.findByText("Crispy Crackers")).toBeInTheDocument();
     expect(screen.getByText("₦650")).toBeInTheDocument();
     expect(await screen.findByText(/Cost ₦400/i)).toBeInTheDocument();
-    expect(screen.getByText(/\(\+₦250\)/i)).toBeInTheDocument();
   });
 });

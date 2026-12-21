@@ -45,7 +45,7 @@ export function Modal({
   });
 
   // Dynamic visual viewport height and keyboard offset for mobile
-  const [maxHeightStyle, setMaxHeightStyle] = React.useState<string>("90vh");
+  const [maxHeightStyle, setMaxHeightStyle] = React.useState<string>("90dvh");
   const [bottomOffset, setBottomOffset] = React.useState<number>(0);
 
   useEffect(() => {
@@ -61,11 +61,11 @@ export function Modal({
           // Keyboard is up on mobile, constrain modal so it fits cleanly above keyboard
           setMaxHeightStyle(`${Math.floor(vv.height * 0.92)}px`);
         } else {
-          setMaxHeightStyle("90vh");
+          setMaxHeightStyle("90dvh");
         }
       } else {
         setBottomOffset(0);
-        setMaxHeightStyle("90vh");
+        setMaxHeightStyle("90dvh");
       }
     };
 
@@ -167,7 +167,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`min-w-0 w-full ${maxWidth} flex flex-col bg-surface-container-low ${
+        className={`min-h-0 min-w-0 w-full ${maxWidth} flex flex-col bg-surface-container-low ${
           isDialog
             ? "rounded-[var(--radius-focus-block)] animate-step-in"
             : "rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] animate-sheet-up"
@@ -213,7 +213,7 @@ export function Modal({
         {/* Modal Content */}
         <div
           ref={contentRef}
-          className="min-w-0 flex-1 overflow-y-auto px-6 py-5 overscroll-contain"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-5 overscroll-contain"
           style={{
             scrollPaddingBottom: "2.5rem",
           }}

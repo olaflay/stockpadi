@@ -8,7 +8,8 @@ import {
   Package,
   Receipt,
   BarChart3,
-  MoreHorizontal,
+  Menu,
+  X,
   ClipboardCheck,
 } from "lucide-react";
 
@@ -66,7 +67,7 @@ const OWNER_NAV = [
   { href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" as const },
   { href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" as const },
   { href: "/reports", label: "Reports", icon: BarChart3, capability: "VIEW_REPORTS" as const },
-  { href: "/more", label: "More", icon: MoreHorizontal },
+  { href: "/more", label: "More", icon: Menu },
 ] as const;
 
 const WORKER_NAV = [
@@ -74,7 +75,7 @@ const WORKER_NAV = [
   { href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" as const },
   { href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" as const },
   { href: "/stock-count", label: "Stock", icon: ClipboardCheck, capability: "SUBMIT_STOCK_COUNT" as const },
-  { href: "/more", label: "More", icon: MoreHorizontal },
+  { href: "/more", label: "More", icon: Menu },
 ] as const;
 
 export function BottomNav() {
@@ -127,7 +128,7 @@ export function BottomNav() {
               isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
             }
           }
-          const Icon = item.icon;
+          const Icon = isMore && isMoreOpen ? X : item.icon;
 
           if (isMore) {
             return (
@@ -141,11 +142,11 @@ export function BottomNav() {
                 }`}
                 aria-expanded={isMoreOpen}
                 aria-current={isActive ? "page" : undefined}
-                aria-label="Open more options menu"
+                aria-label={isMoreOpen ? "Close more options menu" : "Open more options menu"}
               >
                 <span
                   className={`relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
-                    isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
+                    isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-muted"
                   }`}
                 >
                   <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
@@ -168,7 +169,7 @@ export function BottomNav() {
             >
               <span
                 className={`relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
-                  isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
+                  isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-muted"
                 }`}
               >
                 <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />

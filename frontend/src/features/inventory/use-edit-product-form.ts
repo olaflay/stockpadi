@@ -16,6 +16,8 @@ import { writeProductEditOffline } from "@/features/inventory/product-offline-wr
 import { findProductReferenceConflict } from "@/features/inventory/product-references";
 import { writeStockAdjustment } from "@/features/inventory/write-stock-adjustment";
 import { resolveDefaultBranch } from "@/features/branches/resolve-default-branch";
+import { getLocalBusinessId } from "@/lib/local-tenant";
+import { queueProductImage } from "@/features/inventory/product-image-queue";
 
 /**
  * All state and write-path logic for the Edit Product screen: loading the
@@ -27,6 +29,8 @@ export function useEditProductForm(id: string) {
   const user = useCurrentUser();
   const router = useRouter();
   const { showToast } = useToast();
+  const [productImageFile, setProductImageFile] = useState<File | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
 
   const categories = useLiveQuery(() => tenantArray(db.categories), [], []);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
@@ -142,6 +146,17 @@ export function useEditProductForm(id: string) {
     // handling. See .agents/rules/offline-sync-and-ledger.md.
     await writeProductEditOffline(id, update, newCategory, user);
 
+    if (productImageFile || imageRemoved) {
+      try {
+        const businessId = await getLocalBusinessId();
+        if (businessId) await queueProductImage(id, businessId, imageRemoved ? null : productImageFile);
+      } catch (error) {
+        showToast(`Product saved, but its photo could not be queued: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
+      }
+      setProductImageFile(null);
+      setImageRemoved(false);
+    }
+
     // If stock quantity was changed on the edit screen, record the ledger adjustment
     if (stockChanges && stockBranchId) {
       await writeStockAdjustment({
@@ -176,6 +191,10 @@ export function useEditProductForm(id: string) {
     categories,
     branches,
     product,
+    productImageFile,
+    setProductImageFile: (file: File) => { setProductImageFile(file); setImageRemoved(false); },
+    imageRemoved,
+    removeProductImage: () => { setImageRemoved(true); setProductImageFile(null); },
     totalStock,
     stockInput,
     setStockInput: (value: string) => {

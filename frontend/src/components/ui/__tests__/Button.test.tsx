@@ -30,13 +30,13 @@ describe("Button primitive", () => {
   it("supports all semantic variants with expected contrast and state layers", () => {
     const { rerender } = render(<Button variant="secondary">Cancel</Button>);
     let button = screen.getByRole("button", { name: "Cancel" });
-    expect(button.className).toContain("border-border");
-    expect(button.className).toContain("active:bg-surface-container-high");
+    expect(button.className).toContain("bg-secondary-container");
+    expect(button.className).toContain("text-on-secondary-container");
 
     rerender(<Button variant="tonal">Save Draft</Button>);
     button = screen.getByRole("button", { name: "Save Draft" });
-    expect(button.className).toContain("bg-surface-container");
-    expect(button.className).toContain("active:bg-surface-container-highest");
+    expect(button.className).toContain("bg-secondary-container");
+    expect(button.className).toContain("text-on-secondary-container");
 
     rerender(<Button variant="danger">Delete Item</Button>);
     button = screen.getByRole("button", { name: "Delete Item" });

@@ -23,6 +23,8 @@ import { countActiveProducts, productCapStatusFor } from "@/features/inventory/p
 import { PRODUCT_CAP } from "@/config/limits";
 import { loadDraft, saveDraft, clearDraftStorage } from "@/hooks/use-draft";
 import { accountDraftKey } from "@/hooks/use-account-draft";
+import { getLocalBusinessId } from "@/lib/local-tenant";
+import { queueProductImage } from "@/features/inventory/product-image-queue";
 
 const PRODUCT_FORM_DRAFT_KEY = "stockpadi-draft-product-new";
 
@@ -56,6 +58,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
   const draftKey = accountDraftKey(PRODUCT_FORM_DRAFT_KEY, user.id, user.businessId);
   const router = useRouter();
   const { showToast } = useToast();
+  const [productImageFile, setProductImageFile] = useState<File | null>(null);
   const categories = useLiveQuery(() => tenantArray(db.categories), [], []);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
 
@@ -247,6 +250,15 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
         createdByUserId: user.id,
       }, newCategory, user);
 
+      if (productImageFile) {
+        try {
+          const businessId = await getLocalBusinessId();
+          if (businessId) await queueProductImage(product.id, businessId, productImageFile);
+        } catch (error) {
+          showToast(`Product saved, but its photo could not be queued: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
+        }
+      }
+
       if (product.categoryId) markCategoryUsed(product.categoryId);
 
       const costNum = typeof values.costPrice === "number" ? values.costPrice : parseFloat(String(values.costPrice || "0"));
@@ -280,6 +292,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
           expiryTracking: values.expiryTracking || "off",
         });
         setInitialStock("");
+        setProductImageFile(null);
         setAutoSkuEnabled(true);
         lastAutoSku.current = "";
         lastSkuPrefix.current = null;
@@ -383,5 +396,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
     clearDraft: () => clearDraftStorage(draftKey),
     setValue: form.setValue,
     watch: form.watch,
+    productImageFile,
+    setProductImageFile,
   };
 }

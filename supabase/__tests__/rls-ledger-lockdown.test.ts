@@ -64,6 +64,7 @@ beforeAll(async () => {
   db = new PGlite({ extensions: { pgcrypto } });
 
   await db.exec(`create schema if not exists auth;`);
+  await db.exec(`create schema if not exists storage; create table storage.buckets (id text primary key, name text not null, public boolean not null default false, file_size_limit bigint, allowed_mime_types text[]);`);
   await db.exec(`create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}'::jsonb);`);
   await db.exec(`
     create or replace function auth.uid() returns uuid as $$

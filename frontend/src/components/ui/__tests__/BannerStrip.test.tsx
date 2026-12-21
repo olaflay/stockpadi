@@ -41,7 +41,7 @@ describe("BannerStrip connection status", () => {
 
   it("waits for confirmation before showing all saved", () => {
     render(<BannerStrip />);
-    expect(screen.getByText("Online · Waiting for confirmation")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("hides the connection banner once a completed update is saved", () => {
@@ -50,17 +50,16 @@ describe("BannerStrip connection status", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("shows yellow while saving", () => {
+  it("keeps routine saving in the header indicator", () => {
     state.phase = "uploading";
     render(<BannerStrip />);
-    expect(screen.getByText("Saving changes…")).toBeInTheDocument();
-    expect(screen.getByTestId("connection-status-dot")).toHaveClass("bg-warning");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows pending uploads and gives failed changes priority, even offline", () => {
     state.pending = 2;
     const { rerender } = render(<BannerStrip />);
-    expect(screen.getByText("Changes waiting to upload")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     state.online = false;
     state.failed = 1;
     rerender(<BannerStrip />);

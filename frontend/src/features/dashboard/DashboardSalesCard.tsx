@@ -11,7 +11,25 @@ import { formatCurrency } from "@/lib/format";
 import { tenantArray } from "@/lib/local-tenant";
 import { fromKobo, toKobo } from "@/lib/kobo";
 import type { Sale } from "@/types/sale";
-import { DashboardMiniArt } from "@/features/dashboard/DashboardMiniArt";
+import storefront from "./storefront.module.css";
+
+function StorefrontIllustration() {
+  return (
+    <div aria-hidden="true" className={storefront.storefront}>
+      <span className={storefront.ground} />
+      <span className={storefront.sign} />
+      <span className={storefront.building} />
+      <span className={storefront.window} />
+      <span className={storefront.door} />
+      <span className={storefront.awning}>
+        <span /><span /><span /><span /><span /><span /><span />
+      </span>
+      <span className={storefront.plant} />
+    </div>
+  );
+}
+
+
 
 export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = false }: {
   branchId: string | null;
@@ -89,15 +107,15 @@ export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = fa
         ) : totals ? (
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 wrap-anywhere font-number text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatCurrency(totals.total)}</p>
-            <DashboardMiniArt kind="sale" className="h-12 w-14 shrink-0" />
+            <div className="w-20 shrink-0 overflow-hidden"><div className={storefront.crop}><StorefrontIllustration /></div></div>
           </div>
         ) : <p className="mt-2 text-sm">Couldn&apos;t load sales for this day. Open sales history to try again.</p>}
       </div>
       {current && totals && (
-        <ul className="mt-1.5 flex items-center justify-between gap-1.5 bg-surface/15 rounded-[var(--radius-control)] px-2 py-2 text-[length:var(--font-size-caption)] font-semibold tabular-nums">
+        <ul className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--font-size-caption)] font-semibold tabular-nums">
           <li className="min-w-0 truncate">{totals.count} {totals.count === 1 ? "sale" : "sales"}</li>
-          <li className="min-w-0 truncate">{formatCurrency(totals.cash)} cash</li>
-          <li className="min-w-0 truncate">{formatCurrency(totals.credit)} credit</li>
+          <li aria-hidden="true">·</li><li>{formatCurrency(totals.cash)} cash</li>
+          <li aria-hidden="true">·</li><li>{formatCurrency(totals.credit)} credit</li>
         </ul>
       )}
       {totals && totals.other !== 0 && <p className="mt-1 text-center text-[length:var(--font-size-caption)]">{formatCurrency(totals.other)} other payments</p>}
