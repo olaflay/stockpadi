@@ -253,7 +253,7 @@ export function ReportsBody({
     <div className="flex flex-col gap-5">
       {/* Compact report-type and period controls keep the data above the fold. */}
       <div className="flex flex-col gap-2">
-        <div className="flex min-w-0 items-start gap-2">
+        <div className="flex min-w-0 items-center gap-[var(--filter-control-gap)]">
           <div className="min-w-0 flex-1">
             <SegmentedControl
               options={[
@@ -271,6 +271,7 @@ export function ReportsBody({
             filters={filterGroups}
             ariaLabel="Filter report period"
             size="compact"
+            menuAlign="end"
             className="shrink-0"
           />
         </div>

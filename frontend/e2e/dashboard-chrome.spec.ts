@@ -20,10 +20,14 @@ test("Home has compact actions and decorative artwork without covering controls"
   expect(corners.outer - corners.inner).toBeCloseTo(corners.inset, 0);
   expect((await image.boundingBox())!.y + (await image.boundingBox())!.height).toBeLessThanOrEqual((await cta.boundingBox())!.y);
   const quickActions = page.getByRole("region", { name: "Quick actions" });
-  const boxes = await quickActions.locator("a,button").evaluateAll(nodes => nodes.map(n => { const r=n.getBoundingClientRect(); return {top:r.top,bottom:r.bottom}; }));
+  const boxes = await quickActions.locator("a,button").evaluateAll(nodes => nodes.map(n => { const r=n.getBoundingClientRect(); return {top:r.top,bottom:r.bottom,shadow:getComputedStyle(n).boxShadow}; }));
   expect(boxes.length).toBeGreaterThan(0);
   expect(Math.max(...boxes.map(b=>b.top))-Math.min(...boxes.map(b=>b.top))).toBeLessThan(2);
+  expect(boxes.every(b => b.shadow === "none")).toBe(true);
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link", { name: /Home/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage:true });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.screenshot({ path: testInfo.outputPath("home-dark.png"), fullPage:true });
+  await page.evaluate(() => { delete document.documentElement.dataset.theme; });
 });

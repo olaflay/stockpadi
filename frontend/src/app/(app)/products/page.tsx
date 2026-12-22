@@ -434,7 +434,7 @@ export default function ProductsPage() {
       )}
       {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
 
-      <div className="mb-3 flex items-start gap-2">
+      <div data-sticky-filter-bar="" className="sticky top-0 z-20 -mx-gutter mb-2 flex items-center gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg">
       <FilterDropdownBar
         className="min-w-0 flex-1"
         size="compact"
@@ -472,7 +472,7 @@ export default function ProductsPage() {
                 aria-expanded={menuOpen}
                 aria-controls="product-actions-menu"
                 aria-label="Manage products"
-                className="flex h-[var(--control-compact-height)] w-[var(--control-compact-height)] touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+                className="relative flex h-[var(--control-compact-height)] w-[var(--control-compact-height)] touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high text-on-surface hover:bg-surface-container-highest active:scale-95 transition-all duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
               >
                 <MoreVertical size={20} aria-hidden />
               </button>

@@ -38,6 +38,11 @@
    --color-surface: #f8f9ff;
    --color-app-header: var(--color-surface);
    --color-on-app-header: var(--color-on-surface);
+   /* Dashboard tonal layering: light uses a richer cool neutral canvas under bright cards;
+      dark lifts cards and flat tonal buttons above the deep canvas. */
+   --color-dashboard-canvas: var(--color-surface-container-high);
+   --color-dashboard-card: var(--color-surface-container-lowest);
+   --color-dashboard-action: var(--color-surface-container);
    --color-surface-container-lowest: #ffffff;
    --color-surface-container-low: #f0f2fa;
    --color-surface-container: #eceef7;
@@ -155,6 +160,8 @@
    /* 17px — primary reading text */
    --font-size-body: 0.9375rem;
    /* 15px — secondary text */
+   --font-size-search: clamp(1rem, 0.9rem + 0.3vw, 1.1875rem);
+   /* 16–19px — fluid search input & placeholder text (stays >=16px on mobile to avoid iOS focus zoom) */
    --font-size-label: 0.8125rem;
    /* 13px — form labels, chips */
    --font-size-caption: 0.75rem;
@@ -247,7 +254,18 @@
 
    /* Touch target floor, non-negotiable per PRD Section 8 */
    --touch-target-min: 3rem;
-   --control-compact-height: 3.125rem;
+   /* Standard M3 compact filter bar geometry: 36px visual height, 12px horizontal pill padding, 8px sibling gap & bar padding */
+   --filter-control-height: 2.25rem;
+   --filter-control-px: 0.75rem;
+   --filter-control-gap: 0.5rem;
+   --filter-bar-py: 0.5rem;
+   --control-compact-height: var(--filter-control-height);
+   /* Fluid dashboard illustration tokens scale smoothly with viewport width */
+   --dashboard-hero-art-h: clamp(6rem, 4.8rem + 4vw, 8.5rem);
+   --dashboard-hero-art-w: clamp(7rem, 5.5rem + 4.8vw, 10rem);
+   --dashboard-kpi-art-h: clamp(3.5rem, 2.75rem + 2.5vw, 5.25rem);
+   --dashboard-kpi-art-w: clamp(4rem, 3.1rem + 3vw, 6.25rem);
+   --dashboard-kpi-pad-bottom: clamp(2.25rem, 1.65rem + 2vw, 3.75rem);
    /* 48px — Samsung One UI & WCAG AAA touch target floor */
 
    /* State layers: an opacity applied over a component's base color on
@@ -357,6 +375,9 @@
       --color-surface-container: #1c2022;
       --color-surface-container-high: #272c2e;
       --color-surface-container-highest: #32383a;
+      --color-dashboard-canvas: var(--color-surface-container-lowest);
+      --color-dashboard-card: var(--color-surface-container-low);
+      --color-dashboard-action: var(--color-surface-container-high);
       --color-on-surface: #e7ebec;
       --color-on-surface-muted: #a4adaf;
       --color-financial-ink: var(--color-on-surface);
@@ -451,6 +472,9 @@
    --color-surface-container: #1c2022;
    --color-surface-container-high: #272c2e;
    --color-surface-container-highest: #32383a;
+   --color-dashboard-canvas: var(--color-surface-container-lowest);
+   --color-dashboard-card: var(--color-surface-container-low);
+   --color-dashboard-action: var(--color-surface-container-high);
    --color-on-surface: #e7ebec;
    --color-on-surface-muted: #a4adaf;
    --color-financial-ink: var(--color-on-surface);

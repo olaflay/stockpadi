@@ -20,6 +20,9 @@
   --color-surface-container: var(--color-surface-container);
   --color-surface-container-high: var(--color-surface-container-high);
   --color-surface-container-highest: var(--color-surface-container-highest);
+  --color-dashboard-canvas: var(--color-dashboard-canvas);
+  --color-dashboard-card: var(--color-dashboard-card);
+  --color-dashboard-action: var(--color-dashboard-action);
   --color-on-surface: var(--color-on-surface);
   --color-on-surface-muted: var(--color-on-surface-muted);
   --color-border: var(--color-border);
@@ -149,7 +152,7 @@ textarea,
   input[type="number"],
   input[type="email"],
   input[type="password"],
-  input[type="search"],
+  input[type="search"]:not(.search-bar-input),
   input[type="tel"],
   input[type="url"],
   select,
@@ -233,7 +236,7 @@ body {
 
   /* Prevent iOS Safari automatic page zoom on focus by ensuring font-size is at least 16px */
   input[type="text"],
-  input[type="search"],
+  input[type="search"]:not(.search-bar-input),
   input[type="number"],
   input[type="email"],
   input[type="tel"],
@@ -691,7 +694,7 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   gap: var(--header-search-gap);
-  padding-block: var(--space-2) var(--space-3);
+  padding-block: var(--space-2) var(--space-1);
 }
 .app-search-header .app-header-leading { display: contents; }
 .app-search-header .app-header-leading > button { grid-column: 1; grid-row: 1; }
@@ -706,7 +709,8 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 .app-search-header .app-header-utilities { gap: .125rem; }
 .app-search-header .app-header-utilities > * { width: 1.875rem; height: 3rem; }
 .app-search-header .app-header-utilities svg { width: 1.125rem; height: 1.125rem; }
-.app-search-header .search-bar-input { font-size: .8125rem; padding-left: 2rem; padding-right: 0; }
+.app-search-header .search-bar-input { font-size: var(--font-size-search); padding-left: 2rem; padding-right: 0; }
+.app-search-header .search-bar-input::placeholder { font-size: var(--font-size-search); }
 .app-search-header .app-header-search svg { left: .625rem; width: 1rem; }
 .app-search-header .app-header-search input:placeholder-shown { text-align: center; }
 
@@ -716,3 +720,14 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 
 .dashboard-art-glow::before { content: ""; position: absolute; inset: 18% 10% 2%; z-index: 0; border-radius: 50%; background: radial-gradient(ellipse, var(--color-secondary-container) 0%, transparent 72%); filter: blur(12px); opacity: .72; pointer-events: none; }
 .dashboard-art-glow > img { position: relative; z-index: 1; }
+
+/* Keep the dashboard's tonal canvas edge-to-edge across shell aliases without shifting other screens. */
+div:has(> main [data-dashboard-canvas]),
+main:has([data-dashboard-canvas]) {
+  background-color: var(--color-dashboard-canvas);
+}
+
+/* Remove main's top padding when a page mounts a sticky filter bar so it stays flush under the header while scrolling. */
+main:has([data-sticky-filter-bar]) {
+  padding-top: 0;
+}

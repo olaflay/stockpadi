@@ -192,10 +192,20 @@ export function SyncIndicator({
         role="status"
         title={label}
         aria-label={label}
-        className={`touch-hitbox relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${tone}`}
+        className="group touch-hitbox relative flex h-10 w-10 shrink-0 items-center justify-center focus-visible:outline-none"
       >
-        <Icon size={21} aria-hidden />
-        {isSaving && !offline && !hasProblem && <span aria-hidden className="absolute inset-0 rounded-full border-2 border-current/20 border-t-current animate-spin motion-reduce:animate-none" />}
+        {/* Keep the circular fill and spinner on a 1:1 square element so compressed header slots never stretch them into an oval. */}
+        <span
+          className={`relative box-border flex aspect-square max-h-full w-full shrink-0 items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 ${tone} ${isContrast ? "group-focus-visible:ring-white/50" : "group-focus-visible:ring-secondary"} ${!offline && !hasProblem && !isSaving ? (isContrast ? "group-hover:bg-white/10" : "group-hover:bg-secondary-container") : ""}`}
+        >
+          <Icon size={21} aria-hidden />
+          {isSaving && !offline && !hasProblem && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-full border-2 border-current/20 border-t-current animate-spin motion-reduce:animate-none"
+            />
+          )}
+        </span>
       </button>
     );
   }

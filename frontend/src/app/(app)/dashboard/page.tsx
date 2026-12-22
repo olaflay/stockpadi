@@ -50,7 +50,7 @@ function KpiCard({
   href?: string;
 }) {
   const content = (
-    <div className="relative flex min-w-0 w-full flex-col items-start pb-8">
+    <div className="relative flex min-w-0 w-full flex-col items-start pb-[var(--dashboard-kpi-pad-bottom)]">
       <div className="min-w-0">
         <p className="truncate text-xs font-semibold leading-tight text-on-surface">{label}</p>
         <p className={`mt-1 wrap-anywhere font-number text-[clamp(15px,4.2vw,18px)] font-bold leading-snug tracking-tight tabular-nums ${valueClassName}`}>
@@ -58,11 +58,11 @@ function KpiCard({
         </p>
         <p className="mt-0.5 truncate text-xs leading-tight text-on-surface-muted">{sub}</p>
       </div>
-      <DashboardMiniArt kind={art} className="absolute bottom-0 right-0 h-14 w-16" />
+      <DashboardMiniArt kind={art} className="absolute bottom-0 right-0 h-[var(--dashboard-kpi-art-h)] w-[var(--dashboard-kpi-art-w)]" />
     </div>
   );
 
-  const className = "flex min-h-28 min-w-0 items-start rounded-[var(--radius-card)] bg-surface-container-low p-3 text-left shadow-elevation-1 transition-colors hover:bg-surface-container sm:min-h-28 sm:p-3.5";
+  const className = "flex min-h-[clamp(7rem,6rem+3vw,8.75rem)] min-w-0 items-start rounded-[var(--radius-card)] bg-dashboard-card p-3 text-left shadow-elevation-1 transition-colors hover:bg-surface-container sm:p-3.5";
 
   if (href) {
     return (
@@ -251,7 +251,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="financial-surfaces pb-6 sm:pb-8">
+    <div data-dashboard-canvas="" className="financial-surfaces pb-6 sm:pb-8">
       <ScreenHeader title={dashboardTitle} hideBack={true} />
 
       {/* Email verification banner — shown only to owner until email confirmed */}
@@ -290,7 +290,7 @@ export default function DashboardPage() {
       {quickActions.length > 0 && (
         <section aria-labelledby="dashboard-actions-title" className="mb-4">
           <h2 id="dashboard-actions-title" className="mb-2 text-[length:var(--font-size-title)] font-bold text-on-surface">Quick actions</h2>
-        <div className="flex items-stretch gap-1 rounded-[calc(var(--radius-action)+0.25rem)] bg-surface-container-low p-1">
+        <div className="flex items-stretch gap-1 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1">
           {quickActions.map((action) => {
             const Icon = action.icon;
 
@@ -310,7 +310,7 @@ export default function DashboardPage() {
                 <RippleLink
                   key={action.key}
                   href={action.href}
-                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-surface-container-low px-2.5 py-2 shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
+                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 active:scale-[0.98] transition-transform sm:px-3"
                 >
                   {contents}
                 </RippleLink>
@@ -321,7 +321,7 @@ export default function DashboardPage() {
                 key={action.key}
                 type="button"
                 onClick={action.onClick}
-                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-surface-container-low px-2.5 py-2 text-left shadow-elevation-1 active:scale-[0.98] transition-transform sm:px-3"
+                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 text-left active:scale-[0.98] transition-transform sm:px-3"
               >
                   {contents}
               </RippleButton>
@@ -402,7 +402,7 @@ export default function DashboardPage() {
             {metrics.topProducts.map((p) => (
               <div
                 key={p.id}
-                className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container px-4 py-2.5 text-left shadow-elevation-1"
+                className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-dashboard-card px-4 py-2.5 text-left shadow-elevation-1"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[length:var(--font-size-body)] font-semibold text-on-surface">{p.name}</p>
@@ -431,7 +431,7 @@ export default function DashboardPage() {
         <section className="mt-6">
           <RippleLink
             href="/close-day"
-            className="flex items-center justify-between gap-3 rounded-2xl bg-surface-container p-4 hover:bg-surface-container-high transition-colors active:scale-[0.99]"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-dashboard-card p-4 hover:bg-surface-container transition-colors active:scale-[0.99]"
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-container text-on-brand-container">

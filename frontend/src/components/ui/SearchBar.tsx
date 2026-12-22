@@ -74,7 +74,7 @@ const SHAPE_CLASSES: Record<string, string> = {
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="search-bar-input h-[var(--search-height)] min-h-[var(--search-height)] min-w-0 flex-1 bg-transparent pl-11 pr-2 text-[16px] sm:text-[length:var(--font-size-body)] text-on-surface placeholder:text-on-surface-muted outline-none"
+        className="search-bar-input h-[var(--search-height)] min-h-[var(--search-height)] min-w-0 flex-1 bg-transparent pl-11 pr-2 text-[length:var(--font-size-search)] text-on-surface placeholder:text-[length:var(--font-size-search)] placeholder:text-on-surface-muted outline-none"
       />
 
       <div className="relative mr-2 flex shrink-0 items-center gap-1">

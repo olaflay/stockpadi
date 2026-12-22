@@ -259,27 +259,39 @@ describe("SyncIndicator - Zero-Jargon & Ambient Demotion Verification", () => {
 
     const { rerender } = render(<SyncIndicator iconOnly variant="contrast" />);
     const savedBtn = screen.getByRole("status", { name: "Saved" });
-    expect(savedBtn).toHaveClass("text-white/65");
+    const getBadge = (btn: HTMLElement) => btn.firstElementChild as HTMLElement;
+    expect(savedBtn).not.toHaveClass("rounded-full");
+    expect(getBadge(savedBtn)).toHaveClass("aspect-square", "rounded-full", "text-white/65");
     fireEvent.click(savedBtn);
     expect(mockState.push).toHaveBeenCalledWith("/settings/sync-health");
 
     mockState.pendingCount = 3;
     rerender(<SyncIndicator iconOnly variant="contrast" />);
-    expect(screen.getByRole("status", { name: "3 changes waiting to save" })).toHaveClass("bg-warning-container");
+    const pendingBtn = screen.getByRole("status", { name: "3 changes waiting to save" });
+    expect(pendingBtn).not.toHaveClass("bg-warning-container");
+    expect(getBadge(pendingBtn)).toHaveClass("aspect-square", "rounded-full", "bg-warning-container");
+    expect(getBadge(pendingBtn).querySelector(".animate-spin")).not.toBeNull();
 
     mockState.pendingCount = 0;
     mockState.runtimePhase = "uploading";
     rerender(<SyncIndicator iconOnly variant="contrast" />);
-    expect(screen.getByRole("status", { name: "Saving…" })).toHaveClass("bg-warning-container");
+    const savingBtn = screen.getByRole("status", { name: "Saving…" });
+    expect(savingBtn).not.toHaveClass("bg-warning-container");
+    expect(getBadge(savingBtn)).toHaveClass("aspect-square", "rounded-full", "bg-warning-container");
+    expect(getBadge(savingBtn).querySelector(".animate-spin")).toHaveClass("inset-0", "rounded-full", "motion-reduce:animate-none");
 
     mockState.runtimePhase = "idle";
     mockState.online = false;
     rerender(<SyncIndicator iconOnly variant="contrast" />);
-    expect(screen.getByRole("status", { name: "Offline. Saved on this device." })).toHaveClass("bg-danger-container");
+    const offlineBtn = screen.getByRole("status", { name: "Offline. Saved on this device." });
+    expect(offlineBtn).not.toHaveClass("bg-danger-container");
+    expect(getBadge(offlineBtn)).toHaveClass("aspect-square", "rounded-full", "bg-danger-container");
 
     mockState.online = true;
     mockState.failedCount = 1;
     rerender(<SyncIndicator iconOnly variant="contrast" />);
-    expect(screen.getByRole("status", { name: "Changes need attention" })).toHaveClass("bg-danger-container");
+    const failedBtn = screen.getByRole("status", { name: "Changes need attention" });
+    expect(failedBtn).not.toHaveClass("bg-danger-container");
+    expect(getBadge(failedBtn)).toHaveClass("aspect-square", "rounded-full", "bg-danger-container");
   });
 });

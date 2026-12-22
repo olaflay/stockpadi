@@ -191,9 +191,9 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
   const reportsAction = hasCapability(user, "VIEW_REPORTS") ? (
     <Link
       href="/reports"
-      className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-brand-accent-active bg-brand-accent/10 hover:bg-brand-accent/20 rounded-full transition-colors"
+      className="relative flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full bg-brand-accent/10 px-[var(--filter-control-px)] text-xs font-semibold text-brand-accent-active transition-colors hover:bg-brand-accent/20 before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
     >
-      <BarChart3 size={15} />
+      <BarChart3 size={15} aria-hidden />
       <span>Reports</span>
     </Link>
   ) : undefined;
@@ -231,6 +231,7 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
       ],
       selectedValue: paymentFilter,
       onChange: (val) => setPaymentFilter(val as SalesPaymentFilter),
+      renderTriggerLabel: (val, options) => val === "all" ? "All payments" : options.find((option) => option.value === val)?.label ?? "Payments",
     },
   ];
 
@@ -268,14 +269,16 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
 
   return (
     <div className="financial-surfaces flex flex-col gap-3 pb-12">
-      <ScreenHeader title="Sales history" hideBack action={reportsAction} />
+      <ScreenHeader title="Sales history" hideBack />
 
-      <div className="sticky top-0 z-20 -mx-gutter bg-surface/95 px-gutter pb-2.5 pt-1 sm:-mx-gutter-lg sm:px-gutter-lg supports-[backdrop-filter:blur(1px)]:backdrop-blur-sm">
+      <div data-sticky-filter-bar="" className="sticky top-0 z-20 -mx-gutter flex items-center gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg">
         <FilterDropdownBar
           filters={filterGroups}
           ariaLabel="Filter sales by date and payment method"
-          className="mt-2"
+          size="compact"
+          className="min-w-0 flex-1"
         />
+        {reportsAction}
       </div>
 
       {scanning && (

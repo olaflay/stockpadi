@@ -89,7 +89,7 @@ export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = fa
         ) : totals ? (
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 wrap-anywhere font-number text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatCurrency(totals.total)}</p>
-            <span className="dashboard-art-glow relative shrink-0"><Image src="/illustrations/retail-store.webp" alt="" aria-hidden width={320} height={320} unoptimized className="h-20 w-24 shrink-0 object-contain opacity-65" /></span>
+            <span className="dashboard-art-glow relative shrink-0"><Image src="/illustrations/retail-store.webp" alt="" aria-hidden width={320} height={320} unoptimized className="h-[var(--dashboard-hero-art-h)] w-[var(--dashboard-hero-art-w)] shrink-0 object-contain opacity-100" /></span>
           </div>
         ) : <p className="mt-2 text-sm">Couldn&apos;t load sales for this day. Open sales history to try again.</p>}
       </div>

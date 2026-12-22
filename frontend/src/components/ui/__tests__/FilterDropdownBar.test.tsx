@@ -78,6 +78,17 @@ describe("FilterDropdownBar", () => {
       "w-[min(20rem,calc(100vw-2rem))]",
     );
   });
+
+  it("right-aligns a compact tray when anchored on the trailing edge", () => {
+    render(<FilterDropdownBar filters={[mockFilters[0]]} size="compact" menuAlign="end" />);
+    fireEvent.click(screen.getByRole("button", { name: /all payment methods/i }));
+
+    expect(screen.getByRole("listbox")).toHaveClass(
+      "absolute",
+      "right-0",
+      "w-[min(20rem,calc(100vw-2rem))]",
+    );
+  });
 });
 
 describe("MonthGroupHeader", () => {

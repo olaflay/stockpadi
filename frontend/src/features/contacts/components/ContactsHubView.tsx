@@ -185,7 +185,7 @@ export function ContactsHubView({
       />
 
       {/* Segmented Filter Chips */}
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+      <div className="flex gap-[var(--filter-control-gap)] overflow-x-auto pb-1 scrollbar-none">
         {chips.map((chip) => {
           const isSelected = kind === chip.key;
           return (
@@ -197,7 +197,7 @@ export function ContactsHubView({
                 setVisibleLimit(50);
               }}
               aria-pressed={isSelected}
-              className={`flex min-h-[var(--touch-target-min)] shrink-0 touch-manipulation items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-[var(--motion-duration-short)] ${
+              className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 touch-manipulation items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors duration-[var(--motion-duration-short)] ${
                 isSelected
                   ? "bg-brand-accent text-brand-accent-contrast shadow-xs"
                   : "bg-surface-container text-on-surface hover:bg-surface-container-high"

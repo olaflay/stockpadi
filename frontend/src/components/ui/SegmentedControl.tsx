@@ -38,13 +38,14 @@ export function SegmentedControl({
   size = "default",
   ariaLabel = "View options",
 }: SegmentedControlProps) {
-  const heightClass = size === "compact" ? "min-h-[44px]" : "min-h-[48px]";
+  const trackHeightClass = size === "compact" ? "h-[var(--filter-control-height)]" : "";
+  const heightClass = size === "compact" ? "h-full" : "min-h-[48px]";
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex items-center gap-0.5 rounded-[var(--radius-control)] bg-surface-container-low p-0.5 border border-border/30"
+      className={`flex items-center gap-0.5 rounded-[var(--radius-control)] bg-surface-container-low p-0.5 border border-border/30 ${trackHeightClass}`}
     >
       {options.map((option) => {
         const isActive = selected === option.value;

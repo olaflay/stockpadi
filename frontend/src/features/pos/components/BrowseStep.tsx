@@ -181,24 +181,24 @@ export function BrowseStep(props: {
   }
 
   return (
-    <div key="browse" className="flex flex-col gap-4 animate-step-in">
+    <div key="browse" className="flex flex-col gap-3 animate-step-in">
       <h1 className="sr-only">Sell</h1>
 
-      <div className="flex justify-end">
-          {parkedSalesCount > 0 && (
-            <button
-              type="button"
-              onClick={onOpenParkedSales}
-              aria-label={`Open ${parkedSalesCount} held sale${parkedSalesCount === 1 ? "" : "s"}`}
-              title="Open held sales"
-              className="flex h-12 min-h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-xs font-semibold tabular-nums text-on-surface transition-all hover:bg-surface-container-highest active:scale-95 touch-manipulation sm:min-w-0"
-            >
-              <PauseCircle size={16} strokeWidth={2.2} className="text-brand-accent" aria-hidden />
-              <span className="hidden sm:inline">Held</span>
-              <span className="font-bold">{parkedSalesCount}</span>
-            </button>
-          )}
-      </div>
+      {parkedSalesCount > 0 && (
+        <div className="flex justify-end pt-[var(--space-2)]">
+          <button
+            type="button"
+            onClick={onOpenParkedSales}
+            aria-label={`Open ${parkedSalesCount} held sale${parkedSalesCount === 1 ? "" : "s"}`}
+            title="Open held sales"
+            className="flex h-12 min-h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-xs font-semibold tabular-nums text-on-surface transition-all hover:bg-surface-container-highest active:scale-95 touch-manipulation sm:min-w-0"
+          >
+            <PauseCircle size={16} strokeWidth={2.2} className="text-brand-accent" aria-hidden />
+            <span className="hidden sm:inline">Held</span>
+            <span className="font-bold">{parkedSalesCount}</span>
+          </button>
+        </div>
+      )}
 
       {!scanning && !isKeyboardOpen && <ExpandableActionMenu id="sell-camera" label="Scan barcode or QR code" autoHideOnScroll singleAction triggerIcon={Camera} actions={[{ label: "Scan barcode", icon: Camera, onSelect: () => setScanning(true) }]} />}
 
@@ -304,46 +304,51 @@ export function BrowseStep(props: {
 
       {/* Category filter chips */}
       {categories && categories.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
-            type="button"
-            onClick={() => onSelectCategory(null)}
-            className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-medium transition-all flex items-center touch-manipulation active:scale-95 select-none ${
-              selectedCategoryId === null
-                ? "bg-brand-accent text-brand-accent-contrast font-semibold"
-                : "bg-surface-container hover:bg-surface-container-high text-on-surface"
-            }`}
-          >
-            All Items
-          </button>
-          {(() => {
-            // Recently-used categories first — a busy cashier reaches the
-            // categories they actually sell from without scrolling past
-            // ones they never touch. See src/lib/last-used-category.ts.
-            const recentIds = getRecentCategoryIds();
-            const recentSet = new Set(recentIds);
-            const recentFirst = [
-              ...recentIds.map((id) => categories.find((c) => c.id === id)).filter((c): c is (typeof categories)[number] => Boolean(c)),
-              ...categories.filter((c) => !recentSet.has(c.id)),
-            ];
-            return recentFirst;
-          })().map((cat) => (
+        <div
+          data-sticky-filter-bar=""
+          className="sticky top-0 z-20 -mx-gutter bg-surface py-[var(--filter-bar-py)] sm:-mx-gutter-lg"
+        >
+          <div className="flex gap-[var(--filter-control-gap)] overflow-x-auto px-gutter scrollbar-none sm:px-gutter-lg">
             <button
-              key={cat.id}
               type="button"
-              onClick={() => {
-                onSelectCategory(cat.id);
-                markCategoryUsed(cat.id);
-              }}
-              className={`min-h-[38px] shrink-0 rounded-full px-4 text-xs font-medium transition-all flex items-center touch-manipulation active:scale-95 select-none ${
-                selectedCategoryId === cat.id
+              onClick={() => onSelectCategory(null)}
+              className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center rounded-full px-[var(--filter-control-px)] text-xs font-medium transition-all touch-manipulation active:scale-95 select-none ${
+                selectedCategoryId === null
                   ? "bg-brand-accent text-brand-accent-contrast font-semibold"
                   : "bg-surface-container hover:bg-surface-container-high text-on-surface"
               }`}
             >
-              {cat.name}
+              All Items
             </button>
-          ))}
+            {(() => {
+              // Recently-used categories first — a busy cashier reaches the
+              // categories they actually sell from without scrolling past
+              // ones they never touch. See src/lib/last-used-category.ts.
+              const recentIds = getRecentCategoryIds();
+              const recentSet = new Set(recentIds);
+              const recentFirst = [
+                ...recentIds.map((id) => categories.find((c) => c.id === id)).filter((c): c is (typeof categories)[number] => Boolean(c)),
+                ...categories.filter((c) => !recentSet.has(c.id)),
+              ];
+              return recentFirst;
+            })().map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  onSelectCategory(cat.id);
+                  markCategoryUsed(cat.id);
+                }}
+                className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center rounded-full px-[var(--filter-control-px)] text-xs font-medium transition-all touch-manipulation active:scale-95 select-none ${
+                  selectedCategoryId === cat.id
+                    ? "bg-brand-accent text-brand-accent-contrast font-semibold"
+                    : "bg-surface-container hover:bg-surface-container-high text-on-surface"
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
