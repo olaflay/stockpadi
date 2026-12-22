@@ -282,172 +282,187 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {canSeeOwnSales && (
-        <DashboardSalesCard branchId={branchId} viewerId={viewerId} branchIds={user.branchIds} canSell={hasCapability(user, "POS_SELL")} />
-      )}
-
-      {/* Quick actions stay in the thumb zone; the tiny local vectors replace larger image assets. */}
-      {quickActions.length > 0 && (
-        <section aria-labelledby="dashboard-actions-title" className="mb-4">
-          <h2 id="dashboard-actions-title" className="mb-2 text-[length:var(--font-size-title)] font-bold text-on-surface">Quick actions</h2>
-        <div className="flex items-stretch gap-1 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-
-            const contents = (
-              <>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${action.isPrimary ? "bg-brand-accent text-brand-accent-contrast" : action.key === "expense" ? "bg-tertiary-container text-on-tertiary-container" : "bg-secondary-container text-on-secondary-container"}`}>
-                  <Icon size={19} strokeWidth={2.2} aria-hidden />
-                </span>
-                <span className={`min-w-0 w-full truncate text-center text-[length:var(--font-size-caption)] font-semibold ${action.isPrimary ? "text-brand-accent" : "text-on-surface"}`}>
-                  {action.label}
-                </span>
-
-              </>
-            );
-            if ("href" in action && action.href) {
-              return (
-                <RippleLink
-                  key={action.key}
-                  href={action.href}
-                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 active:scale-[0.98] transition-transform sm:px-3"
-                >
-                  {contents}
-                </RippleLink>
-              );
-            }
-            return (
-              <RippleButton
-                key={action.key}
-                type="button"
-                onClick={action.onClick}
-                  className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 text-left active:scale-[0.98] transition-transform sm:px-3"
-              >
-                  {contents}
-              </RippleButton>
-            );
-          })}
-        </div>
-        </section>
-      )}
-
-      {/* SECONDARY METRICS: 2x2 Grid */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-        {canSeeStoreMoney && (
-          <KpiCard
-            label="Net cash"
-            art="cash"
-            value={formatCurrency(netCashFlow)}
-            sub="After expenses"
-            valueClassName={netCashFlow >= 0 ? "text-success" : "text-danger"}
-            href="/reports"
-          />
-        )}
-
-        {canSeeStoreMoney && (
-          <KpiCard
-            label="Inventory"
-            art="box"
-            value={formatCurrency(metrics.inventoryValue)}
-            sub={`${metrics.stockedProductCount} products`}
-            href="/products"
-          />
-        )}
-
-        {canSeeCustomers && (
-          <KpiCard
-            label="Owed to you"
-            art="people"
-            value={customersOwingData !== undefined ? formatCurrency(customersOwingData.totalOwed) : "…"}
-            sub={customersOwingData?.debtorCount ? `${customersOwingData.debtorCount} ${customersOwingData.debtorCount === 1 ? "debtor" : "debtors"}` : "Cleared"}
-            valueClassName={customersOwingData && customersOwingData.totalOwed > 0 ? "text-credit" : "text-on-surface"}
-            href="/contacts?filter=debtors"
-          />
-        )}
-
-        <KpiCard
-          label="Low stock"
-          art="warning"
-          value={String(metrics.lowStockCount)}
-          sub={metrics.lowStockCount > 0 ? `${metrics.lowStockCount} ${metrics.lowStockCount === 1 ? "item" : "items"} low` : "All healthy"}
-          valueClassName={metrics.lowStockCount > 0 ? "text-warning" : "text-on-surface"}
-          href="/products?filter=low-stock"
-        />
-      </div>
-
-      {/* Expiring Products Alert */}
-      {metrics.expiringCount > 0 && (
-        <RippleLink
-          href="/products?filter=expiring"
-          className="mt-3.5 flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] bg-danger-container text-on-danger-container px-4 py-3 text-left transition-all hover:brightness-95"
-        >
-          <span className="text-[length:var(--font-size-body)] font-medium">
-            {metrics.expiringCount} {metrics.expiringCount === 1 ? "product" : "products"} expired or expiring soon
-          </span>
-        </RippleLink>
-      )}
-
-      {/* QUICK SELL / TOP SELLERS: Compact product rows with 1-tap + Sell */}
-      {hasCapability(user, "POS_SELL") && metrics.topProducts.length > 0 && (
-        <section className="mt-6">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-on-surface">
-              Quick sell
-            </h2>
-            <RippleLink href="/products" className="text-xs font-semibold text-brand-accent hover:underline">
-              All products
-            </RippleLink>
-          </div>
-          <div className="flex flex-col gap-2">
-            {metrics.topProducts.map((p) => (
-              <div
-                key={p.id}
-                className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-dashboard-card px-4 py-2.5 text-left shadow-elevation-1"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[length:var(--font-size-body)] font-semibold text-on-surface">{p.name}</p>
-                  <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">
-                    {formatCurrency(p.sellPrice)}
-                  </p>
+      {(() => {
+        const canCloseDay = hasCapability(user, "SUBMIT_RECONCILIATION");
+        const hasSidePane = quickActions.length > 0 || metrics.expiringCount > 0 || canCloseDay;
+        return (
+          <div className={hasSidePane ? "dashboard-layout-grid" : "mx-auto flex w-full max-w-3xl flex-col"}>
+            <div className="dashboard-main-pane flex flex-col">
+              {canSeeOwnSales && (
+                <div className="order-1">
+                  <DashboardSalesCard branchId={branchId} viewerId={viewerId} branchIds={user.branchIds} canSell={hasCapability(user, "POS_SELL")} />
                 </div>
-                <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.currentStock <= 5 ? "bg-warning-container text-on-warning-container" : "bg-success-container text-on-success-container"}`}>
-                  {p.currentStock} in stock
-                </span>
-                <RippleLink
-                  href={`/pos?add=${p.id}`}
-                  className="relative flex h-8 items-center gap-1 rounded-full bg-brand-container px-3 text-xs font-semibold text-on-brand-container hover:brightness-95 active:scale-95 transition-all before:absolute before:-inset-2 before:content-['']"
-                  aria-label={`Sell ${p.name}`}
-                >
-                  <span>+ Sell</span>
-                </RippleLink>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+              )}
 
-      {/* END-OF-DAY OPERATIONS: Close Day distinctly placed here */}
-      {hasCapability(user, "SUBMIT_RECONCILIATION") && (
-        <section className="mt-6">
-          <RippleLink
-            href="/close-day"
-            className="flex items-center justify-between gap-3 rounded-2xl bg-dashboard-card p-4 hover:bg-surface-container transition-colors active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-container text-on-brand-container">
-                <CalendarCheck size={20} aria-hidden />
+              {/* SECONDARY METRICS: 2x2 Grid */}
+              <div className="order-3 grid grid-cols-2 gap-2.5 sm:gap-3">
+                {canSeeStoreMoney && (
+                  <KpiCard
+                    label="Net cash"
+                    art="cash"
+                    value={formatCurrency(netCashFlow)}
+                    sub="After expenses"
+                    valueClassName={netCashFlow >= 0 ? "text-success" : "text-danger"}
+                    href="/reports"
+                  />
+                )}
+
+                {canSeeStoreMoney && (
+                  <KpiCard
+                    label="Inventory"
+                    art="box"
+                    value={formatCurrency(metrics.inventoryValue)}
+                    sub={`${metrics.stockedProductCount} ${metrics.stockedProductCount === 1 ? "product" : "products"}`}
+                    href="/products"
+                  />
+                )}
+
+                {canSeeCustomers && (
+                  <KpiCard
+                    label="Owed to you"
+                    art="people"
+                    value={customersOwingData !== undefined ? formatCurrency(customersOwingData.totalOwed) : "…"}
+                    sub={customersOwingData?.debtorCount ? `${customersOwingData.debtorCount} ${customersOwingData.debtorCount === 1 ? "debtor" : "debtors"}` : "Cleared"}
+                    valueClassName={customersOwingData && customersOwingData.totalOwed > 0 ? "text-credit" : "text-on-surface"}
+                    href="/contacts?filter=debtors"
+                  />
+                )}
+
+                <KpiCard
+                  label="Low stock"
+                  art="warning"
+                  value={String(metrics.lowStockCount)}
+                  sub={metrics.lowStockCount > 0 ? `${metrics.lowStockCount} ${metrics.lowStockCount === 1 ? "item" : "items"} low` : "All healthy"}
+                  valueClassName={metrics.lowStockCount > 0 ? "text-warning" : "text-on-surface"}
+                  href="/products?filter=low-stock"
+                />
               </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-on-surface truncate">Close today&apos;s register</p>
-                <p className="text-xs text-on-surface-muted truncate">Check the day&apos;s cash against sales</p>
-              </div>
+
+              {/* QUICK SELL / TOP SELLERS: Compact product rows with 1-tap + Sell */}
+              {hasCapability(user, "POS_SELL") && metrics.topProducts.length > 0 && (
+                <section className="order-5 mt-6">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h2 className="text-lg font-bold text-on-surface">
+                      Quick sell
+                    </h2>
+                    <RippleLink href="/products" className="text-xs font-semibold text-brand-accent hover:underline">
+                      All products
+                    </RippleLink>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {metrics.topProducts.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex min-h-[var(--touch-target-min)] w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-dashboard-card px-4 py-2.5 text-left shadow-elevation-1"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[length:var(--font-size-body)] font-semibold text-on-surface">{p.name}</p>
+                          <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">
+                            {formatCurrency(p.sellPrice)}
+                          </p>
+                        </div>
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.currentStock <= 5 ? "bg-warning-container text-on-warning-container" : "bg-success-container text-on-success-container"}`}>
+                          {p.currentStock} in stock
+                        </span>
+                        <RippleLink
+                          href={`/pos?add=${p.id}`}
+                          className="relative flex h-8 items-center gap-1 rounded-full bg-brand-container px-3 text-xs font-semibold text-on-brand-container hover:brightness-95 active:scale-95 transition-all before:absolute before:-inset-2 before:content-['']"
+                          aria-label={`Sell ${p.name}`}
+                        >
+                          <span>+ Sell</span>
+                        </RippleLink>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
-            <span className="shrink-0 text-xs font-semibold text-brand-accent hover:underline flex items-center gap-1">
-              Close day →
-            </span>
-          </RippleLink>
-        </section>
-      )}
+
+            {hasSidePane && (
+              <aside aria-label="Quick actions and alerts" className="dashboard-side-pane flex flex-col">
+                {/* Quick actions stay in the thumb zone on phones and move to the right supporting pane on laptops. */}
+                {quickActions.length > 0 && (
+                  <section aria-labelledby="dashboard-actions-title" className="order-2 mb-4">
+                    <h2 id="dashboard-actions-title" className="mb-2 text-[length:var(--font-size-title)] font-bold text-on-surface">Quick actions</h2>
+                    <div className="dashboard-quick-actions-grid flex items-stretch gap-1 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1">
+                      {quickActions.map((action) => {
+                        const Icon = action.icon;
+
+                        const contents = (
+                          <>
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] ${action.isPrimary ? "bg-brand-accent text-brand-accent-contrast" : action.key === "expense" ? "bg-tertiary-container text-on-tertiary-container" : "bg-secondary-container text-on-secondary-container"}`}>
+                              <Icon size={19} strokeWidth={2.2} aria-hidden />
+                            </span>
+                            <span className={`min-w-0 w-full truncate text-center text-[length:var(--font-size-caption)] font-semibold ${action.isPrimary ? "text-brand-accent" : "text-on-surface"}`}>
+                              {action.label}
+                            </span>
+                          </>
+                        );
+                        if ("href" in action && action.href) {
+                          return (
+                            <RippleLink
+                              key={action.key}
+                              href={action.href}
+                              className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 active:scale-[0.98] transition-transform sm:px-3"
+                            >
+                              {contents}
+                            </RippleLink>
+                          );
+                        }
+                        return (
+                          <RippleButton
+                            key={action.key}
+                            type="button"
+                            onClick={action.onClick}
+                            className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 text-left active:scale-[0.98] transition-transform sm:px-3"
+                          >
+                            {contents}
+                          </RippleButton>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {/* Expiring Products Alert */}
+                {metrics.expiringCount > 0 && (
+                  <RippleLink
+                    href="/products?filter=expiring"
+                    className="order-4 mt-3.5 flex w-full items-center justify-between gap-3 rounded-[var(--radius-card)] bg-danger-container text-on-danger-container px-4 py-3 text-left transition-all hover:brightness-95"
+                  >
+                    <span className="text-[length:var(--font-size-body)] font-medium">
+                      {metrics.expiringCount} {metrics.expiringCount === 1 ? "product" : "products"} expired or expiring soon
+                    </span>
+                  </RippleLink>
+                )}
+
+                {/* END-OF-DAY OPERATIONS: Close Day distinctly placed here */}
+                {canCloseDay && (
+                  <section className="order-6 mt-6">
+                    <RippleLink
+                      href="/close-day"
+                      className="dashboard-close-day-card flex items-center justify-between gap-3 rounded-2xl bg-dashboard-card p-4 hover:bg-surface-container transition-colors active:scale-[0.99]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-container text-on-brand-container">
+                          <CalendarCheck size={20} aria-hidden />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-on-surface truncate">Close today&apos;s register</p>
+                          <p className="text-xs text-on-surface-muted truncate">Check the day&apos;s cash against sales</p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs font-semibold text-brand-accent hover:underline flex items-center gap-1">
+                        Close day →
+                      </span>
+                    </RippleLink>
+                  </section>
+                )}
+              </aside>
+            )}
+          </div>
+        );
+      })()}
 
       {hasCapability(user, "MANAGE_EXPENSES") && (
         <AddExpenseSheet

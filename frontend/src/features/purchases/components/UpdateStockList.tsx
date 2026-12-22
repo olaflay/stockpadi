@@ -41,7 +41,7 @@ export function UpdateStockList({
       <div className="relative w-full">
         <Search
           size={18}
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted"
+          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted"
           aria-hidden
         />
         <input
@@ -50,7 +50,7 @@ export function UpdateStockList({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search products..."
-          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-surface-container-low pl-10 pr-10 text-center placeholder:text-center focus:text-left focus:placeholder:text-left text-[length:var(--font-size-body)] text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20 transition-all"
+          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-surface-container-low pl-[2.625rem] pr-10 text-left text-[length:var(--font-size-body)] text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20 transition-all"
         />
       </div>
 

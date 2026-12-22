@@ -221,4 +221,45 @@ describe("useSplitPayment", () => {
     expect(AMOUNT_EPSILON).toBeGreaterThan(0);
     expect(AMOUNT_EPSILON).toBeLessThan(1);
   });
+
+  it("keeps an unedited single payment line synced when total changes", () => {
+    const { result, rerender } = renderHook(({ total }) => useSplitPayment(total), {
+      initialProps: { total: 1000 },
+    });
+    act(() => {
+      result.current.updatePaymentMethod(0, "transfer");
+    });
+    rerender({ total: 1500 });
+    expect(result.current.effectivePayments).toEqual([{ method: "transfer", amount: 1500 }]);
+    expect(result.current.remaining).toBe(0);
+  });
+
+  it("matchTotal resets manual split drift back to a single line matching total", () => {
+    const { result } = renderHook(() => useSplitPayment(1000));
+    act(() => {
+      result.current.updatePaymentAmount(0, 400);
+    });
+    expect(result.current.remaining).toBe(600);
+    act(() => {
+      result.current.matchTotal();
+    });
+    expect(result.current.effectivePayments).toEqual([{ method: "cash", amount: 1000 }]);
+    expect(result.current.remaining).toBe(0);
+  });
+
+  it("restoreCreditCustomer re-creates a credit payment line and clears it on reset", () => {
+    const { result } = renderHook(() => useSplitPayment(2500));
+    act(() => {
+      result.current.restoreCreditCustomer("cust-9", 2500);
+    });
+    expect(result.current.hasCreditLine).toBe(true);
+    expect(result.current.creditCustomerId).toBe("cust-9");
+    expect(result.current.effectivePayments).toEqual([{ method: "credit", amount: 2500 }]);
+
+    act(() => {
+      result.current.reset();
+    });
+    expect(result.current.hasCreditLine).toBe(false);
+    expect(result.current.creditCustomerId).toBeNull();
+  });
 });

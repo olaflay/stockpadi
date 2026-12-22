@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Camera, PauseCircle, X } from "lucide-react";
+import { Camera, ChevronRight, MoreVertical, PauseCircle, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { feedbackAddToCart, feedbackScanSuccess, feedbackError } from "@/lib/feedback";
@@ -42,10 +42,12 @@ export function BrowseStep(props: {
   itemCount: number;
   total: number;
   onReviewCart: () => void;
+  onParkSale?: () => void;
   onClearCart?: () => void;
   onGoToSettings: () => void;
   stockByProduct?: Record<string, number>;
   parkedSalesCount?: number;
+  canParkSale?: boolean;
   onOpenParkedSales?: () => void;
 }) {
   const {
@@ -64,9 +66,11 @@ export function BrowseStep(props: {
     itemCount,
     total,
     onReviewCart,
+    onParkSale,
     onClearCart,
     stockByProduct,
     parkedSalesCount = 0,
+    canParkSale = true,
     onOpenParkedSales,
   } = props;
 
@@ -75,6 +79,42 @@ export function BrowseStep(props: {
   const { setSearchActive } = useNavigation();
   const isKeyboardOpen = useKeyboardOpen();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showSaleActions, setShowSaleActions] = useState(false);
+  const saleActionsRef = useRef<HTMLDivElement | null>(null);
+  const saleActionsBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!showSaleActions) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!saleActionsRef.current?.contains(event.target as Node)) {
+        setShowSaleActions(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowSaleActions(false);
+        saleActionsBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showSaleActions]);
+
+  const orderedCategories = useMemo(() => {
+    if (!categories || categories.length === 0) return [];
+    const recentIds = getRecentCategoryIds();
+    const recentSet = new Set(recentIds);
+    return [
+      ...recentIds
+        .map((id) => categories.find((c) => c.id === id))
+        .filter((c): c is (typeof categories)[number] => Boolean(c)),
+      ...categories.filter((c) => !recentSet.has(c.id)),
+    ];
+  }, [categories]);
 
   useEffect(() => {
     if (query.trim().length > 0) {
@@ -180,48 +220,199 @@ export function BrowseStep(props: {
     onAddToCart(product.id, product.sellPrice, product.unitLabel, 1);
   }
 
+  const bottomPaddingClass =
+    itemCount > 0 && parkedSalesCount > 0
+      ? "pb-56"
+      : itemCount > 0
+        ? "pb-44"
+        : parkedSalesCount > 0
+          ? "pb-36"
+          : "pb-24";
+
   return (
-    <div key="browse" className="flex flex-col gap-3 animate-step-in">
+    <div key="browse" className={`flex flex-col gap-3 animate-step-in ${bottomPaddingClass}`}>
       <h1 className="sr-only">Sell</h1>
 
-      {parkedSalesCount > 0 && (
-        <div className="flex justify-end pt-[var(--space-2)]">
-          <button
-            type="button"
-            onClick={onOpenParkedSales}
-            aria-label={`Open ${parkedSalesCount} held sale${parkedSalesCount === 1 ? "" : "s"}`}
-            title="Open held sales"
-            className="flex h-12 min-h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-xs font-semibold tabular-nums text-on-surface transition-all hover:bg-surface-container-highest active:scale-95 touch-manipulation sm:min-w-0"
-          >
-            <PauseCircle size={16} strokeWidth={2.2} className="text-brand-accent" aria-hidden />
-            <span className="hidden sm:inline">Held</span>
-            <span className="font-bold">{parkedSalesCount}</span>
-          </button>
-        </div>
+      {!scanning && isKeyboardOpen && itemCount > 0 && (
+        <button
+          type="button"
+          onClick={onReviewCart}
+          aria-label={`Open cart with ${itemCount} ${itemCount === 1 ? "item" : "items"} totaling ${formatCurrency(total)}`}
+          className="pos-mobile-review-bar fixed bottom-0 left-0 right-0 z-[var(--z-fab)] flex min-h-[var(--touch-target-min)] items-center justify-between gap-3 bg-brand-accent px-4 py-2 text-left text-brand-accent-contrast shadow-[var(--shadow-elevation-3)]"
+        >
+          <span className="min-w-0 flex items-center gap-2" aria-live="polite">
+            <span className="rounded-full bg-brand-accent-contrast px-2 py-0.5 text-xs font-bold tabular-nums text-brand-accent">
+              {itemCount} {itemCount === 1 ? "item" : "items"}
+            </span>
+            <span className="font-number text-base font-bold tabular-nums text-brand-accent-contrast">
+              {formatCurrency(total)}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-brand-accent-contrast/18 px-3.5 py-1.5 text-xs font-semibold text-brand-accent-contrast">
+            View cart
+          </span>
+        </button>
       )}
 
-      {!scanning && !isKeyboardOpen && <ExpandableActionMenu id="sell-camera" label="Scan barcode or QR code" autoHideOnScroll singleAction triggerIcon={Camera} actions={[{ label: "Scan barcode", icon: Camera, onSelect: () => setScanning(true) }]} />}
+      {!scanning && !isKeyboardOpen && (
+        <>
+          <div
+            className="pos-mobile-review-bar fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+var(--fab-offset-bottom)+var(--fab-size)+0.625rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1rem)] z-[var(--z-fab)] flex flex-col items-end gap-2 sm:right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1.5rem)]"
+          >
+            {parkedSalesCount > 0 && (
+              <button
+                type="button"
+                onClick={onOpenParkedSales}
+                aria-label={`Open ${parkedSalesCount} held sale${parkedSalesCount === 1 ? "" : "s"}`}
+                className="flex min-h-11 items-center gap-2 rounded-full bg-tertiary-container pl-3.5 pr-2.5 text-xs font-semibold text-on-tertiary-container ring-1 ring-tertiary/30 shadow-[var(--shadow-elevation-2)] transition-[transform,filter] duration-[var(--motion-duration-short)] hover:brightness-95 active:scale-95 motion-reduce:transition-none focus-visible:outline-none focus-visible:!shadow-[0_0_0_2px_var(--color-tertiary)]"
+              >
+                <PauseCircle size={16} strokeWidth={2.2} className="text-on-tertiary-container" aria-hidden />
+                <span>Held sale</span>
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-tertiary px-1.5 text-[11px] font-bold leading-none tabular-nums text-on-tertiary">
+                  {parkedSalesCount}
+                </span>
+              </button>
+            )}
+
+            {itemCount > 0 && (
+              <div
+                ref={saleActionsRef}
+                className="relative flex w-fit max-w-[calc(100vw-2rem)] items-center overflow-visible rounded-full bg-brand-accent text-brand-accent-contrast shadow-[var(--shadow-elevation-3)] animate-step-in motion-reduce:animate-none"
+              >
+                <button
+                  ref={saleActionsBtnRef}
+                  type="button"
+                  onClick={() => setShowSaleActions((current) => !current)}
+                  aria-label="Sale options"
+                  aria-haspopup="menu"
+                  aria-expanded={showSaleActions}
+                  className="flex h-[3.625rem] w-11 shrink-0 items-center justify-center rounded-l-full pl-3 pr-2 text-brand-accent-contrast/90 transition-colors hover:bg-brand-accent-contrast/12 hover:text-brand-accent-contrast active:bg-brand-accent-contrast/18 motion-reduce:transition-none focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:!shadow-[0_0_0_2px_var(--color-brand-accent-contrast)]"
+                >
+                  <MoreVertical size={18} strokeWidth={2.2} aria-hidden />
+                </button>
+
+                <span aria-hidden className="h-6 w-px shrink-0 bg-brand-accent-contrast/22" />
+
+                <button
+                  type="button"
+                  onClick={onReviewCart}
+                  aria-label={`Open cart with ${itemCount} ${itemCount === 1 ? "item" : "items"} totaling ${formatCurrency(total)}`}
+                  className="flex h-[3.625rem] min-w-0 items-center gap-2.5 rounded-r-full pl-3 pr-3.5 text-left transition-[background-color,transform] hover:bg-brand-accent-contrast/10 active:scale-[0.98] active:bg-brand-accent-contrast/15 motion-reduce:transition-none focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:!shadow-[0_0_0_2px_var(--color-brand-accent-contrast)]"
+                >
+                  <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-brand-accent-contrast px-1.5 font-number text-xs font-bold leading-none tabular-nums text-brand-accent">
+                    <span key={itemCount} className="animate-count-pop">{itemCount}</span>
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5" aria-live="polite">
+                    <span className="whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.01em] text-brand-accent-contrast/80">
+                      Review cart
+                    </span>
+                    <span
+                      key={total}
+                      className="whitespace-nowrap font-number text-[clamp(0.95rem,4.1vw,1.0625rem)] font-bold leading-none tabular-nums text-brand-accent-contrast animate-count-pop"
+                    >
+                      {formatCurrency(total)}
+                    </span>
+                  </span>
+                  <ChevronRight size={18} strokeWidth={2.4} className="ml-0.5 shrink-0 text-brand-accent-contrast/90" aria-hidden />
+                </button>
+
+                {showSaleActions && (
+                  <div
+                    role="menu"
+                    aria-label="Sale actions"
+                    className="absolute bottom-[calc(100%+0.625rem)] right-0 z-10 flex w-60 max-w-[calc(100vw-2.5rem)] flex-col gap-1.5 rounded-2xl bg-surface-container-lowest p-2 shadow-[var(--shadow-elevation-4)] ring-1 ring-outline-variant/40 animate-sheet-up motion-reduce:animate-none"
+                  >
+                    {onParkSale && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!canParkSale}
+                        onClick={() => { setShowSaleActions(false); onParkSale(); }}
+                        className="flex min-h-12 flex-col items-start justify-center rounded-xl bg-surface-container-low px-3 py-2 text-left text-sm font-semibold text-on-surface transition-colors hover:bg-tertiary-container/55 disabled:cursor-not-allowed disabled:opacity-55"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
+                            <PauseCircle size={16} strokeWidth={2.2} aria-hidden />
+                          </span>
+                          <span>Hold sale</span>
+                        </span>
+                        {!canParkSale && (
+                          <span className="mt-1 pl-[2.625rem] text-[11px] font-normal text-on-surface-muted">
+                            Resume or discard held sale first
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {onClearCart && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { setShowSaleActions(false); setShowClearConfirm(true); }}
+                        className="flex min-h-12 items-center gap-2.5 rounded-xl bg-surface-container-low px-3 py-2 text-left text-sm font-semibold text-danger transition-colors hover:bg-danger-container/65"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-danger-container text-on-danger-container">
+                          <X size={16} strokeWidth={2.2} aria-hidden />
+                        </span>
+                        <span>Cancel sale</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <ExpandableActionMenu
+            id="sell-camera"
+            label="Scan barcode"
+            autoHideOnScroll={itemCount === 0}
+            singleAction
+            triggerIcon={Camera}
+            actions={[{ label: "Scan barcode", icon: Camera, onSelect: () => setScanning(true) }]}
+          />
+        </>
+      )}
 
       {scanning && (
         <BarcodeScanner
           backLabel="Back to sale"
           onResult={(res) => {
-            const match = allProducts.find((p) => p.barcode === res);
-            if (match) {
-              feedbackScanSuccess();
-              const baseKey = cartLineKey(match.id, match.unitLabel);
-              const currentQty = cart[baseKey]?.quantity ?? 0;
-              if (currentQty === 0) {
-                handleFreshAdd(match.id, match.sellPrice, match.unitLabel, 1);
-              } else {
-                onIncrementLine(baseKey);
-              }
-              setScannedProductIds((prev) => [match.id, ...prev.filter((id) => id !== match.id)]);
-              showToast(`Scanned: ${match.name}`, "success");
-            } else {
+            const match = allProducts.find((p) => !p.archived && p.barcode === res);
+            if (!match) {
               feedbackError();
               showToast(`No product with barcode "${res}"`, "warning");
+              return;
             }
+            if (stockByProduct === undefined) {
+              feedbackError();
+              showToast("Checking stock… try scanning again in a moment.", "warning");
+              return;
+            }
+            const baseKey = cartLineKey(match.id, match.unitLabel);
+            const currentQty = cart[baseKey]?.quantity ?? 0;
+            const altKey = match.altUnitLabel ? cartLineKey(match.id, match.altUnitLabel) : null;
+            const altQty = altKey ? (cart[altKey]?.quantity ?? 0) : 0;
+            const stock = stockByProduct[match.id];
+            const totalBaseAfterAdd = currentQty + altQty * (match.altUnitConversionFactor ?? 1) + 1;
+            if (stock !== undefined && totalBaseAfterAdd > stock) {
+              feedbackError();
+              showToast(
+                stock <= 0
+                  ? `Out of stock: "${match.name}" has 0 on shelf.`
+                  : `Only ${stock} of "${match.name}" available in stock.`,
+                "warning",
+                { label: "Restock", onClick: () => router.push("/purchases/new") }
+              );
+              return;
+            }
+            feedbackScanSuccess();
+            if (currentQty === 0) {
+              handleFreshAdd(match.id, match.sellPrice, match.unitLabel, 1);
+            } else {
+              onIncrementLine(baseKey);
+            }
+            setScannedProductIds((prev) => [match.id, ...prev.filter((id) => id !== match.id)]);
+            showToast(`Scanned: ${match.name}`, "success");
           }}
           onCancel={() => setScanning(false)}
           bottomBar={
@@ -237,9 +428,9 @@ export function BrowseStep(props: {
               <RippleButton
                 type="button"
                 onClick={() => setScanning(false)}
-                className="shrink-0 rounded-2xl bg-brand-accent px-5 py-2.5 text-xs font-semibold text-brand-accent-contrast shadow-sm hover:brightness-105 active:scale-95 transition-all"
+                className="shrink-0 min-h-[44px] rounded-2xl bg-brand-accent px-5 py-2 text-xs font-semibold text-brand-accent-contrast shadow-sm hover:brightness-105 active:scale-95 transition-all"
               >
-                Done / Return to POS
+                Done scanning
               </RippleButton>
             </div>
           }
@@ -320,18 +511,7 @@ export function BrowseStep(props: {
             >
               All Items
             </button>
-            {(() => {
-              // Recently-used categories first — a busy cashier reaches the
-              // categories they actually sell from without scrolling past
-              // ones they never touch. See src/lib/last-used-category.ts.
-              const recentIds = getRecentCategoryIds();
-              const recentSet = new Set(recentIds);
-              const recentFirst = [
-                ...recentIds.map((id) => categories.find((c) => c.id === id)).filter((c): c is (typeof categories)[number] => Boolean(c)),
-                ...categories.filter((c) => !recentSet.has(c.id)),
-              ];
-              return recentFirst;
-            })().map((cat) => (
+            {orderedCategories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
@@ -521,7 +701,7 @@ export function BrowseStep(props: {
                             : handleFreshAdd(product.id, product.sellPrice, product.unitLabel, 1)
                         }
                         aria-label={`Add ${product.name} (${product.unitLabel}) for ${formatCurrency(product.sellPrice)} to cart`}
-                        className={`shrink-0 min-h-[34px] sm:min-h-[36px] rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-95 touch-manipulation select-none disabled:opacity-50 flex items-center gap-1.5 border border-border/60 ${
+                        className={`shrink-0 min-h-[44px] rounded-full px-3.5 py-1 text-xs font-semibold transition-all active:scale-95 touch-manipulation select-none disabled:opacity-50 flex items-center gap-1.5 border border-border/60 ${
                           isOutOfStock
                             ? "border-danger/40 bg-danger/5 text-danger hover:bg-danger/10"
                             : "bg-surface-container text-on-surface hover:bg-surface-container-highest"
@@ -574,7 +754,7 @@ export function BrowseStep(props: {
                               )
                         }
                         aria-label={`Add ${product.name} (${product.altUnitLabel}) for ${formatCurrency(product.altUnitSellPrice)} to cart`}
-                        className="shrink-0 min-h-[34px] sm:min-h-[36px] rounded-full bg-surface-container border border-border/60 px-3 py-1 text-xs font-semibold text-on-surface transition-all active:scale-95 touch-manipulation select-none hover:bg-surface-container-highest disabled:opacity-50 flex items-center gap-1.5"
+                        className="shrink-0 min-h-[44px] rounded-full bg-surface-container border border-border/60 px-3.5 py-1 text-xs font-semibold text-on-surface transition-all active:scale-95 touch-manipulation select-none hover:bg-surface-container-highest disabled:opacity-50 flex items-center gap-1.5"
                       >
                         <span className="font-medium">{product.altUnitLabel} ({product.altUnitConversionFactor})</span>
                         <span className="text-on-surface-muted/60">·</span>
@@ -591,7 +771,7 @@ export function BrowseStep(props: {
                     className="flex min-h-[var(--touch-target-min)] w-full items-center justify-between gap-3 rounded-[var(--radius-card)] bg-brand-accent/5 px-3 py-3"
                   >
                     <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
-                    <span className="min-w-0 flex-1 truncate text-[length:var(--font-size-body-lg)] text-on-surface">
+                    <span className="min-w-0 flex-1 line-clamp-2 leading-snug break-words text-[length:var(--font-size-body-lg)] text-on-surface">
                       {product.name}
                     </span>
                     <InlineStepper
@@ -628,7 +808,7 @@ export function BrowseStep(props: {
                   >
                     <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-                      <span className="truncate text-[length:var(--font-size-body-lg)] text-on-surface">
+                      <span className="line-clamp-2 leading-snug break-words text-[length:var(--font-size-body-lg)] text-on-surface">
                         {product.name}
                       </span>
                       {isOutOfStock ? (
@@ -663,57 +843,20 @@ export function BrowseStep(props: {
         </div>
       )}
 
-      {itemCount > 0 && (
-        <div
-          className={`sticky bottom-0 z-30 mt-auto -mx-gutter sm:-mx-gutter-lg items-center justify-between gap-2.5 cta-scrim-container px-gutter sm:px-gutter-lg pt-2 pb-[max(0.75rem,calc(env(safe-area-inset-bottom,0px)+0.5rem))] transition-all duration-200 animate-step-in ${
-            isKeyboardOpen ? "hidden pointer-events-none" : "flex"
-          }`}
-        >
-          {onClearCart && (
-            <button
-              type="button"
-              onClick={() => setShowClearConfirm(true)}
-              aria-label="Cancel and clear all selected items"
-              title="Cancel sale"
-              className="flex h-10 w-10 min-h-10 min-w-10 shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-control)] bg-danger-container text-on-danger-container transition-all hover:bg-danger-container/80 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          )}
-
-          <div className="flex flex-col min-w-0 flex-1 justify-center">
-            <span className="truncate text-xs font-medium text-on-surface-muted">
-              {itemCount} item{itemCount === 1 ? "" : "s"} selected
-            </span>
-            <span key={total} className="animate-count-pop font-number font-bold text-base tabular-nums text-on-surface">
-              {formatCurrency(total)}
-            </span>
-          </div>
-
-          <RippleButton
-            id="tour-pos-cart"
-            type="button"
-            onClick={onReviewCart}
-            className="flex min-h-[44px] sm:min-h-[48px] items-center shrink-0 rounded-[var(--radius-control)] bg-brand-accent px-4 sm:px-5 text-sm sm:text-[length:var(--font-size-body-lg)] font-bold text-brand-accent-contrast transition-all active:scale-[0.98] touch-manipulation hover:opacity-95 shadow-xs"
-          >
-            Review cart →
-          </RippleButton>
-
-          <ConfirmDialog
-            isOpen={showClearConfirm}
-            onClose={() => setShowClearConfirm(false)}
-            onConfirm={() => {
-              onClearCart?.();
-              setShowClearConfirm(false);
-              showToast("Selection cleared.", "neutral");
-            }}
-            title="Cancel current sale?"
-            description="All selected items will be removed from this order."
-            confirmLabel="Clear sale"
-            variant="danger"
-          />
-        </div>
-      )}
+      <ConfirmDialog
+        isOpen={showClearConfirm}
+        onClose={() => setShowClearConfirm(false)}
+        onConfirm={() => {
+          onClearCart?.();
+          setShowClearConfirm(false);
+          showToast("Sale cancelled.", "neutral");
+        }}
+        title="Cancel current sale?"
+        description="All selected items will be removed from this order."
+        confirmLabel="Cancel sale"
+        cancelLabel="Keep items"
+        variant="danger"
+      />
     </div>
   );
 }
@@ -752,7 +895,7 @@ function InlineStepper({
         aria-label={`Decrease ${label} quantity`}
         className={`flex items-center justify-center rounded-full bg-surface-container text-on-surface font-bold transition-all active:scale-90 touch-manipulation hover:bg-surface-container-high disabled:opacity-50 ${
           isSm
-            ? "h-8 w-8 min-h-[32px] min-w-[32px] text-base"
+            ? "h-11 w-11 min-h-[44px] min-w-[44px] text-lg"
             : "h-[var(--touch-target-min)] w-[var(--touch-target-min)] min-h-[44px] min-w-[44px] text-[length:var(--font-size-title)]"
         }`}
       >
@@ -781,7 +924,7 @@ function InlineStepper({
         aria-label={`Increase ${label} quantity`}
         className={`flex items-center justify-center rounded-full font-bold transition-all touch-manipulation ${
           isSm
-            ? "h-8 w-8 min-h-[32px] min-w-[32px] text-base"
+            ? "h-11 w-11 min-h-[44px] min-w-[44px] text-lg"
             : "h-[var(--touch-target-min)] w-[var(--touch-target-min)] min-h-[44px] min-w-[44px] text-[length:var(--font-size-title)]"
         } ${
           incrementDisabled

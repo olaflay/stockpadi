@@ -86,7 +86,7 @@ export function NewProductForm({
   onProductImageSelect: (file: File | null) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 pb-72 md:pb-36 scroll-pb-64">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 pb-72 md:pb-36 scroll-pb-64">
       {lastAddedProduct && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-success-container/25 p-3.5 border border-success/30 text-xs animate-step-in">
           <div className="flex items-center gap-3">
@@ -119,6 +119,8 @@ export function NewProductForm({
         </div>
       )}
 
+      <ProductImageField name={watch?.("name") || "Product"} selectedFile={productImageFile} onSelect={(file) => onProductImageSelect(file)} onRemove={() => onProductImageSelect(null)} />
+
       <ProductCoreFields
         register={register}
         setValue={setValue}
@@ -133,11 +135,9 @@ export function NewProductForm({
         onSkuChange={onSkuChange}
       />
 
-      <ProductImageField name={watch?.("name") || "Product"} selectedFile={productImageFile} onSelect={(file) => onProductImageSelect(file)} onRemove={() => onProductImageSelect(null)} />
-
       <div className="grid grid-cols-2 gap-3">
         <label className="flex min-w-0 flex-col gap-1">
-          <span className="flex min-w-0 items-start gap-1.5 text-[length:var(--font-size-label)] text-on-surface-muted">
+          <span className="flex min-w-0 items-center gap-1.5 text-[length:var(--font-size-label)] text-on-surface-muted">
             Quantity in stock
             <InfoTooltip text="How many units you currently have in the shop right now." />
           </span>
@@ -189,12 +189,12 @@ export function NewProductForm({
       <ProductExpiryFields register={register} errors={errors} control={control} expiryTracking={expiryTracking} />
 
       <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none">
-        <div className="flex items-center gap-2.5 max-w-xl md:max-w-2xl mx-auto w-full">
+        <div className="flex items-center gap-2 max-w-xl md:max-w-2xl mx-auto w-full">
           {onCancel && (
             <button
               type="button"
               onClick={onCancel}
-              className="min-h-[42px] px-3 text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:text-on-surface transition-colors shrink-0"
+              className="min-h-[44px] shrink-0 whitespace-nowrap px-2 text-xs sm:text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:text-on-surface transition-colors"
             >
               Cancel
             </button>
@@ -204,7 +204,7 @@ export function NewProductForm({
               type="button"
               disabled={isSubmitting}
               onClick={onSaveAndAddAnother}
-              className="min-h-[44px] flex-1 rounded-2xl border border-brand-accent/40 bg-surface-container-low px-3 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent disabled:opacity-50 hover:bg-surface-container transition-all"
+              className="min-h-[44px] shrink-0 whitespace-nowrap rounded-2xl border border-brand-accent/40 bg-surface-container-low px-2.5 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent disabled:opacity-50 hover:bg-surface-container transition-all"
             >
               Save & add another
             </button>
@@ -213,7 +213,7 @@ export function NewProductForm({
             id="tour-save-product"
             type="submit"
             disabled={isSubmitting}
-            className="min-h-[44px] flex-1 rounded-2xl bg-brand-accent px-4 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:brightness-105 active:scale-[0.99] transition-all"
+            className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap rounded-2xl bg-brand-accent px-3 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:brightness-105 active:scale-[0.99] transition-all"
           >
             {isSubmitting ? "Saving…" : "Save product"}
           </RippleButton>

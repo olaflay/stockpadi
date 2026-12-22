@@ -9,6 +9,7 @@ import { SettingsRow } from "@/components/ui/SettingsRow";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user";
 import { useTheme } from "@/features/settings/use-theme";
+import { useNavLayout } from "@/features/settings/NavLayoutProvider";
 import { signOut } from "@/features/auth/logout";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
 import { Modal } from "@/components/ui/Modal";
@@ -24,6 +25,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const user = useCurrentUser();
   const { theme } = useTheme();
+  const { navRailSide, setNavRailSide } = useNavLayout();
   const branding = getBrandingConfig();
   const canManageBusiness = hasAccountType(user, CAN_MANAGE_BUSINESS_SETTINGS);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState(false);
@@ -75,13 +77,45 @@ export default function SettingsPage() {
                 : "Light mode";
 
           return (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container p-4">
-              <div className="min-w-0">
-                <p className="text-[length:var(--font-size-body)] font-semibold text-on-surface truncate">Appearance</p>
-                <p className="text-[length:var(--font-size-caption)] text-on-surface-muted truncate mt-0.5">{themeSubtitle}</p>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container p-4">
+                <div className="min-w-0">
+                  <p className="text-[length:var(--font-size-body)] font-semibold text-on-surface truncate">Appearance</p>
+                  <p className="text-[length:var(--font-size-caption)] text-on-surface-muted truncate mt-0.5">{themeSubtitle}</p>
+                </div>
+                <div className="flex shrink-0 items-center">
+                  <ThemeToggle variant="capsule-pill" />
+                </div>
               </div>
-              <div className="flex shrink-0 items-center">
-                <ThemeToggle variant="capsule-pill" />
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container p-4">
+                <div className="min-w-0">
+                  <p className="text-[length:var(--font-size-body)] font-semibold text-on-surface truncate">Side menu position</p>
+                  <p className="text-[length:var(--font-size-caption)] text-on-surface-muted truncate mt-0.5">
+                    Tablets and sideways phones · {navRailSide === "end" ? "Right" : "Left"}
+                  </p>
+                </div>
+                <div role="group" aria-label="Side menu position" className="inline-flex h-[var(--filter-control-height)] shrink-0 items-center gap-0.5 rounded-full bg-surface-container-high p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={navRailSide === "start"}
+                    onClick={() => setNavRailSide("start")}
+                    className={`flex h-full items-center rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
+                      navRailSide === "start" ? "bg-surface text-on-surface shadow-xs" : "text-on-surface-muted hover:text-on-surface"
+                    }`}
+                  >
+                    Left
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={navRailSide === "end"}
+                    onClick={() => setNavRailSide("end")}
+                    className={`flex h-full items-center rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
+                      navRailSide === "end" ? "bg-surface text-on-surface shadow-xs" : "text-on-surface-muted hover:text-on-surface"
+                    }`}
+                  >
+                    Right
+                  </button>
+                </div>
               </div>
             </div>
           );

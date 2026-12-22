@@ -111,7 +111,7 @@ export function InstallBanner() {
           role="status"
           aria-live="polite"
           data-install-banner="true"
-          className="fixed inset-x-3 bottom-[calc(68px+max(0.75rem,env(safe-area-inset-bottom,0.75rem)))] z-45 flex items-center justify-between gap-3 rounded-2xl bg-brand-accent p-3.5 text-brand-accent-contrast shadow-[var(--shadow-elevation-3)] animate-step-in transition-all duration-200 sm:left-auto sm:right-4 sm:max-w-md"
+          className="fixed left-[calc(var(--shell-nav-start)+var(--shell-safe-left)+0.75rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+0.75rem)] bottom-[calc(var(--shell-nav-bottom)+max(0.75rem,var(--shell-safe-bottom)))] z-45 flex items-center justify-between gap-3 rounded-2xl bg-brand-accent p-3.5 text-brand-accent-contrast shadow-[var(--shadow-elevation-3)] animate-step-in transition-all duration-200 sm:left-auto sm:right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1rem)] sm:max-w-md"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <Download size={18} className="shrink-0" />

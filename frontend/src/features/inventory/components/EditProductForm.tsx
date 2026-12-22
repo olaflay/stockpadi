@@ -94,7 +94,7 @@ export function EditProductForm({
 
   return (
     <div className="pb-72 md:pb-36 scroll-pb-64">
-      <div className="mb-4 rounded-[var(--radius-card)] bg-surface-container p-4">
+      <div className="mb-3 rounded-[var(--radius-card)] bg-surface-container p-4">
         <div className="flex items-center justify-between gap-3 mb-2">
           <div>
             <p className="text-[length:var(--font-size-label)] font-medium text-on-surface">Current stock</p>
@@ -139,8 +139,8 @@ export function EditProductForm({
         )}
       </div>
 
-      <ProductImageField name={watch?.("name") || "Product"} productId={imageRemoved ? undefined : productId} imageUrl={imageRemoved ? null : currentImageUrl} selectedFile={productImageFile} onSelect={onProductImageSelect} onRemove={onRemoveProductImage} />
-      <form id="edit-product-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form id="edit-product-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        <ProductImageField name={watch?.("name") || "Product"} productId={imageRemoved ? undefined : productId} imageUrl={imageRemoved ? null : currentImageUrl} selectedFile={productImageFile} onSelect={onProductImageSelect} onRemove={onRemoveProductImage} />
         <ProductCoreFields
           register={register}
           setValue={setValue}
@@ -195,7 +195,7 @@ export function EditProductForm({
         variant="danger"
       />
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none">
+      <div className="fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none">
         <div className="max-w-xl md:max-w-2xl mx-auto w-full">
           <RippleButton
             type="button"

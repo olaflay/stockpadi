@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { BrowseStep } from "../components/BrowseStep";
@@ -10,7 +11,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/pos",
 }));
 
-describe("BrowseStep Cancel / Clear Selection", () => {
+describe("BrowseStep floating cart menu and cancel flow", () => {
   afterEach(cleanup);
   const dummyProps = {
     query: "",
@@ -27,53 +28,65 @@ describe("BrowseStep Cancel / Clear Selection", () => {
     itemCount: 2,
     total: 3500,
     onReviewCart: vi.fn(),
+    onParkSale: vi.fn(),
+    canParkSale: true,
     onClearCart: vi.fn(),
     onGoToSettings: vi.fn(),
   };
 
-  function renderBrowseStep(props = dummyProps) {
+  function renderBrowseStep(props: Partial<ComponentProps<typeof BrowseStep>> = {}) {
     return render(
       <NavigationProvider>
         <ToastProvider>
-          <BrowseStep {...props} />
+          <BrowseStep {...dummyProps} {...props} />
         </ToastProvider>
       </NavigationProvider>
     );
   }
 
-  it("renders the Cancel button when items are selected", () => {
+  it("exposes Sale options menu with Hold sale and Cancel sale, and closes on Escape", () => {
     renderBrowseStep();
-    const cancelBtn = screen.getByRole("button", { name: "Cancel and clear all selected items" });
-    expect(cancelBtn).toBeInTheDocument();
-    expect(screen.getByText("2 items selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Open cart with 2 items/i })).toBeInTheDocument();
+
+    const menuTrigger = screen.getByRole("button", { name: "Sale options" });
+    expect(menuTrigger).toHaveAttribute("aria-haspopup", "menu");
+    fireEvent.click(menuTrigger);
+
+    expect(screen.getByRole("menuitem", { name: /Hold sale/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Cancel sale/i })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "Sale actions" })).not.toBeInTheDocument();
   });
 
-  it("opens ConfirmDialog when Cancel is clicked, and calls onClearCart on confirmation", () => {
+  it("disables Hold sale when a held sale already exists", () => {
+    renderBrowseStep({ ...dummyProps, canParkSale: false, parkedSalesCount: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Sale options" }));
+    expect(screen.getByRole("menuitem", { name: /Hold sale/i })).toBeDisabled();
+  });
+
+  it("opens ConfirmDialog when Cancel sale is clicked and clears only on confirm", () => {
     const onClearCart = vi.fn();
     renderBrowseStep({ ...dummyProps, onClearCart });
 
-    const cancelBtn = screen.getByRole("button", { name: "Cancel and clear all selected items" });
-    fireEvent.click(cancelBtn);
+    fireEvent.click(screen.getByRole("button", { name: "Sale options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Cancel sale/i }));
 
     expect(screen.getByText("Cancel current sale?")).toBeInTheDocument();
-    expect(screen.getByText("All selected items will be removed from this order.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep items" }));
+    expect(onClearCart).not.toHaveBeenCalled();
 
-    const confirmBtn = screen.getByRole("button", { name: "Clear sale" });
-    fireEvent.click(confirmBtn);
-
+    fireEvent.click(screen.getByRole("button", { name: "Sale options" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Cancel sale/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel sale" }));
     expect(onClearCart).toHaveBeenCalledTimes(1);
   });
 
-  it("does not call onClearCart when dialog is dismissed", () => {
-    const onClearCart = vi.fn();
-    renderBrowseStep({ ...dummyProps, onClearCart });
-
-    const cancelBtn = screen.getByRole("button", { name: "Cancel and clear all selected items" });
-    fireEvent.click(cancelBtn);
-
-    const dismissBtn = screen.getByRole("button", { name: "Cancel" });
-    fireEvent.click(dismissBtn);
-
-    expect(onClearCart).not.toHaveBeenCalled();
+  it("uses singular item label and hides aria-expanded on single-action barcode FAB", () => {
+    renderBrowseStep({ ...dummyProps, itemCount: 1 });
+    expect(screen.getByRole("button", { name: /Open cart with 1 item totaling/i })).toBeInTheDocument();
+    const fab = screen.getByRole("button", { name: "Scan barcode" });
+    expect(fab).not.toHaveAttribute("aria-expanded");
+    expect(fab).not.toHaveAttribute("aria-controls");
   });
 });

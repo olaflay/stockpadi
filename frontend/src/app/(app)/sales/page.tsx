@@ -17,6 +17,8 @@ import { NoResultsState } from "@/components/ui/NoResultsState";
 import { MonthGroupHeader } from "@/components/ui/MonthGroupHeader";
 import { TransactionItemRow, type TransactionStatus } from "@/components/ui/TransactionItemRow";
 import { FAB } from "@/components/ui/FAB";
+import { formatCurrency } from "@/lib/format";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { getPeriodStartIso, formatTransactionTimestamp, getMonthYearKey, formatMonthYear, localDayBounds } from "@/lib/date";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
@@ -48,16 +50,19 @@ export default function SalesPage() {
 
 function SalesHistory() {
   const params = useSearchParams();
-  return <SalesHistoryContent key={params.toString()} date={params.get("date")} branch={params.get("branch")} ownOnly={params.get("own") === "1"} />;
+  const filterKey = `${params.get("date") ?? ""}|${params.get("branch") ?? ""}|${params.get("own") ?? ""}`;
+  return <SalesHistoryContent key={filterKey} date={params.get("date")} branch={params.get("branch")} ownOnly={params.get("own") === "1"} initialSelectedId={params.get("selected")} />;
 }
 
-function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; branch: string | null; ownOnly: boolean }) {
+function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { date: string | null; branch: string | null; ownOnly: boolean; initialSelectedId: string | null }) {
   const router = useRouter();
   const user = useCurrentUser();
   const dayBounds = localDayBounds(date);
   const dayLabel = dayBounds?.date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const [period, setPeriod] = useState<SalesPeriod>(dayBounds ? "day" : "month");
   const [paymentFilter, setPaymentFilter] = useState<SalesPaymentFilter>("all");
+  const [selectedSaleId, setSelectedSaleId] = useState<string | null>(initialSelectedId);
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const [query, setQuery] = useState("");
   const [scanning, setScanning] = useState(false);
   const [scanModeOpen, setScanModeOpen] = useState(false);
@@ -343,77 +348,170 @@ function SalesHistoryContent({ date, branch, ownOnly }: { date: string | null; b
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-6">
-          {groupedSales.map((group) => (
-            <section key={group.monthKey} className="flex flex-col gap-2">
-              {/* Month Group Header with In/Out and Analysis Action */}
-              <MonthGroupHeader
-                title={group.monthName}
-                inflow={group.inflow}
-                outflow={group.outflow > 0 ? group.outflow : undefined}
-              />
+        <div className="split-list-detail">
+          <div className="flex min-w-0 flex-col gap-6">
+            {groupedSales.map((group) => (
+              <section key={group.monthKey} className="flex flex-col gap-2">
+                {/* Month Group Header with In/Out and Analysis Action */}
+                <MonthGroupHeader
+                  title={group.monthName}
+                  inflow={group.inflow}
+                  outflow={group.outflow > 0 ? group.outflow : undefined}
+                />
 
-              {/* Transactions List */}
-              <ul className="flex flex-col gap-2">
-                {group.sales.map((sale) => {
-                  const isVoided = Boolean(sale.voidedAt);
-                  const isCredit = sale.payments.some((p) => p.method === "credit");
-                  const isSplit = sale.payments.length > 1;
-                  const primaryMethod = sale.payments[0]?.method;
-                  const itemCount = sale.items.reduce((sum, item) => sum + item.quantity, 0);
-                  const methodSummary =
-                    sale.payments.length === 1
-                      ? PAYMENT_LABELS[sale.payments[0].method] || "Payment"
-                      : `${sale.payments.length} methods`;
+                {/* Transactions List */}
+                <ul className="flex flex-col gap-2">
+                  {group.sales.map((sale) => {
+                    const isVoided = Boolean(sale.voidedAt);
+                    const isCredit = sale.payments.some((p) => p.method === "credit");
+                    const isSplit = sale.payments.length > 1;
+                    const primaryMethod = sale.payments[0]?.method;
+                    const itemCount = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                    const methodSummary =
+                      sale.payments.length === 1
+                        ? PAYMENT_LABELS[sale.payments[0].method] || "Payment"
+                        : `${sale.payments.length} methods`;
+                    const isSelected = (selectedSaleId ?? visibleSales[0]?.id) === sale.id;
 
-                  let status: TransactionStatus = "completed";
-                  if (isVoided) status = "cancelled";
-                  else if (isCredit) status = "owing";
+                    let status: TransactionStatus = "completed";
+                    if (isVoided) status = "cancelled";
+                    else if (isCredit) status = "owing";
 
-                  let icon = <Receipt size={18} />;
-                  let iconBgClass = "bg-brand-container text-on-brand-container";
+                    let icon = <Receipt size={18} />;
+                    let iconBgClass = "bg-brand-container text-on-brand-container";
 
-                  if (isVoided) {
-                    icon = <XCircle size={18} />;
-                    iconBgClass = "bg-danger-container text-on-danger-container";
-                  } else if (isCredit) {
-                    icon = <ArrowDownLeft size={18} />;
-                    iconBgClass = "bg-credit-container text-on-credit-container";
-                  } else if (isSplit) {
-                    icon = <Layers size={18} />;
-                    iconBgClass = "bg-split-container text-on-split-container";
-                  } else if (primaryMethod === "transfer") {
-                    icon = <Smartphone size={18} />;
-                    iconBgClass = "bg-info-container text-on-info-container";
-                  } else if (primaryMethod === "pos_terminal") {
-                    icon = <CreditCard size={18} />;
-                    iconBgClass = "bg-terminal-container text-on-terminal-container";
-                  }
+                    if (isVoided) {
+                      icon = <XCircle size={18} />;
+                      iconBgClass = "bg-danger-container text-on-danger-container";
+                    } else if (isCredit) {
+                      icon = <ArrowDownLeft size={18} />;
+                      iconBgClass = "bg-credit-container text-on-credit-container";
+                    } else if (isSplit) {
+                      icon = <Layers size={18} />;
+                      iconBgClass = "bg-split-container text-on-split-container";
+                    } else if (primaryMethod === "transfer") {
+                      icon = <Smartphone size={18} />;
+                      iconBgClass = "bg-info-container text-on-info-container";
+                    } else if (primaryMethod === "pos_terminal") {
+                      icon = <CreditCard size={18} />;
+                      iconBgClass = "bg-terminal-container text-on-terminal-container";
+                    }
 
-                  return (
-                    <li key={sale.id}>
-                      <TransactionItemRow
-                        href={`/sales/${sale.id}`}
-                        icon={icon}
-                        iconBgClass={iconBgClass}
-                        title={`Sale · ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
-                        subtitle={`${formatTransactionTimestamp(sale.createdAtLocal)} · ${methodSummary}`}
-                        amount={sale.total}
-                        amountPrefix={isVoided ? "−" : ""}
-                        status={status}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+                    return (
+                      <li
+                        key={sale.id}
+                        onClickCapture={(event) => {
+                          if (typeof window === "undefined" || window.innerWidth < 840) return;
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                          event.preventDefault();
+                          setSelectedSaleId(sale.id);
+                          const url = new URL(window.location.href);
+                          url.searchParams.set("selected", sale.id);
+                          window.history.replaceState(null, "", url.toString());
+                        }}
+                      >
+                        <TransactionItemRow
+                          href={`/sales/${sale.id}`}
+                          icon={icon}
+                          iconBgClass={iconBgClass}
+                          title={`Sale · ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+                          subtitle={`${formatTransactionTimestamp(sale.createdAtLocal)} · ${methodSummary}`}
+                          amount={sale.total}
+                          amountPrefix={isVoided ? "−" : ""}
+                          status={status}
+                          className={isSelected ? "lg:ring-2 lg:ring-brand-accent/40" : ""}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
 
-          {visibleSales.length > visibleLimit && (
-            <div ref={loadMoreRef} className="py-4 text-center text-xs text-on-surface-muted">
-              Loading more sales...
-            </div>
-          )}
+            {visibleSales.length > visibleLimit && (
+              <div ref={loadMoreRef} className="py-4 text-center text-xs text-on-surface-muted">
+                Loading more sales...
+              </div>
+            )}
+          </div>
+
+          {/* Tablet/desktop persistent receipt detail pane */}
+          {isSplitView && (() => {
+            const activeSale = visibleSales.find((sale) => sale.id === selectedSaleId) ?? visibleSales[0];
+            if (!activeSale) return null;
+            return (
+              <aside aria-label="Selected sale receipt" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+                <div className="flex items-start justify-between gap-3 border-b border-outline-variant/40 pb-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-on-surface-muted">Receipt #{activeSale.id.slice(0, 8)}</p>
+                    <h2 className="mt-0.5 font-number text-2xl font-bold tabular-nums text-on-surface">
+                      {formatCurrency(activeSale.total)}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-on-surface-muted">{formatTransactionTimestamp(activeSale.createdAtLocal)}</p>
+                  </div>
+                  {activeSale.voidedAt && (
+                    <span className="shrink-0 rounded-full bg-danger-container px-2.5 py-1 text-xs font-semibold text-on-danger-container">
+                      Voided
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-muted">Items</h3>
+                  <ul className="divide-y divide-outline-variant/30">
+                    {activeSale.items.map((item, idx) => (
+                      <li key={`${item.productId}-${idx}`} className="flex items-center justify-between gap-2 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-on-surface">{item.productNameSnapshot || "Item"}</p>
+                          <p className="text-xs text-on-surface-muted font-number tabular-nums">
+                            {item.quantity} × {formatCurrency(item.unitPrice)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 font-number font-semibold tabular-nums text-on-surface">
+                          {formatCurrency(item.quantity * item.unitPrice)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="border-t border-outline-variant/40 pt-3 text-sm">
+                  <div className="flex justify-between text-on-surface-muted">
+                    <span>Subtotal</span>
+                    <span className="font-number tabular-nums">{formatCurrency(activeSale.subtotal)}</span>
+                  </div>
+                  {activeSale.discount > 0 && (
+                    <div className="mt-1 flex justify-between text-on-surface-muted">
+                      <span>Discount</span>
+                      <span className="font-number tabular-nums">−{formatCurrency(activeSale.discount)}</span>
+                    </div>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {activeSale.payments.map((payment, idx) => (
+                      <span key={`${payment.method}-${idx}`} className="rounded-full bg-surface-container px-2.5 py-1 text-xs font-medium text-on-surface">
+                        {PAYMENT_LABELS[payment.method] ?? payment.method}: {formatCurrency(payment.amount)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                  <Link
+                    href={`/sales/${activeSale.id}`}
+                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
+                  >
+                    Open full receipt
+                  </Link>
+                  <Link
+                    href={`/sales/${activeSale.id}/share`}
+                    className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high"
+                  >
+                    Share
+                  </Link>
+                </div>
+              </aside>
+            );
+          })()}
         </div>
       )}
 

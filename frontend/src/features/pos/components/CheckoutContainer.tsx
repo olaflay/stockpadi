@@ -5,7 +5,6 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { M3SegmentedButton } from "@/components/ui/M3SegmentedButton";
 import { CartStep } from "@/features/pos/components/CartStep";
 import { PaymentStep } from "@/features/pos/components/PaymentStep";
-import { formatCurrency } from "@/lib/format";
 import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
 import type { LocalCustomer } from "@/lib/db";
@@ -26,6 +25,7 @@ export interface CheckoutContainerProps {
   onRemoveLine?: (key: string) => void;
   onSetDiscount?: (amount: number) => void;
   onParkSale?: () => void;
+  canParkSale?: boolean;
   stockByProduct?: Record<string, number>;
 
   // Payment props
@@ -42,6 +42,8 @@ export interface CheckoutContainerProps {
   onUpdatePaymentNote: (index: number, note: string) => void;
   onAddPaymentLine: () => void;
   onRemovePaymentLine: (index: number) => void;
+  onMatchPaymentTotal?: () => void;
+  paymentSessionKey?: number;
   isSubmitting: boolean;
   isOnline: boolean;
   onCompleteSale: () => void;
@@ -60,40 +62,7 @@ export interface CheckoutContainerProps {
  * - Touch swipe gesture detection (swipe left for payment, swipe right for cart).
  * - Reliable Back button: Payment -> Cart -> Browse.
  */
-export function CheckoutContainer(props: {
-  cartLines: CartLine[];
-  products: Product[];
-  itemCount: number;
-  subtotal: number;
-  discount: number;
-  total: number;
-  onClearCart: () => void;
-  onIncrement: (key: string) => void;
-  onDecrement: (key: string) => void;
-  onSetQuantity?: (key: string, qty: number) => void;
-  onRemoveLine?: (key: string) => void;
-  onSetDiscount?: (amount: number) => void;
-  onParkSale?: () => void;
-  stockByProduct?: Record<string, number>;
-  effectivePayments: SalePayment[];
-  remaining: number;
-  hasCreditLine: boolean;
-  creditAmount: number;
-  customers: LocalCustomer[] | undefined;
-  creditCustomerId: string | null;
-  onSelectCreditCustomer: (id: string | null) => void;
-  onUpdatePaymentMethod: (index: number, method: PaymentMethod) => void;
-  onUpdatePaymentAmount: (index: number, amount: number) => void;
-  onUpdatePaymentTendered: (index: number, tendered: number) => void;
-  onUpdatePaymentNote: (index: number, note: string) => void;
-  onAddPaymentLine: () => void;
-  onRemovePaymentLine: (index: number) => void;
-  isSubmitting: boolean;
-  isOnline: boolean;
-  onCompleteSale: () => void;
-  onBackToBrowse: () => void;
-  initialTab?: "cart" | "payment";
-}) {
+export function CheckoutContainer(props: CheckoutContainerProps) {
   const [activeTab, setActiveTab] = useState<"cart" | "payment">(props.initialTab || "cart");
   const [prevInitialTab, setPrevInitialTab] = useState(props.initialTab);
   const touchStartX = useRef<number | null>(null);
@@ -117,6 +86,12 @@ export function CheckoutContainer(props: {
 
   // Touch swipe gesture handlers
   function handleTouchStart(e: React.TouchEvent) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, input, textarea, select, [data-no-swipe], .overflow-x-auto')) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
     touchStartX.current = e.touches[0].clientX;
     touchStartY.current = e.touches[0].clientY;
   }
@@ -142,7 +117,7 @@ export function CheckoutContainer(props: {
 
   const segmentOptions = [
     { value: "cart", label: `Cart (${props.itemCount})` },
-    { value: "payment", label: `Payment (${formatCurrency(props.total)})` },
+    { value: "payment", label: "Payment" },
   ];
 
   return (
@@ -174,7 +149,7 @@ export function CheckoutContainer(props: {
       {/* Horizontally-Segmented Carousel Panes */}
       <div className="relative min-h-0 min-w-0 flex-1 w-full max-w-full overflow-clip">
         <div
-          className={`flex h-full w-[200%] max-w-none min-w-0 transition-transform duration-300 ease-out will-change-transform ${
+          className={`flex h-full w-[200%] max-w-none min-w-0 transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none ${
             activeTab === "cart" ? "translate-x-0" : "-translate-x-1/2"
           }`}
         >
@@ -195,6 +170,7 @@ export function CheckoutContainer(props: {
               onRemoveLine={props.onRemoveLine}
               onSetDiscount={props.onSetDiscount}
               onParkSale={props.onParkSale}
+              canParkSale={props.canParkSale}
               onContinueToPayment={() => setActiveTab("payment")}
               stockByProduct={props.stockByProduct}
               hideHeader={true}
@@ -204,6 +180,7 @@ export function CheckoutContainer(props: {
           {/* Right Pane: Payment */}
           <div inert={activeTab !== "payment"} aria-hidden={activeTab !== "payment"} className="h-full w-1/2 min-w-0 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain">
             <PaymentStep
+              key={props.paymentSessionKey ?? 0}
               itemCount={props.itemCount}
               subtotal={props.subtotal}
               discount={props.discount}
@@ -221,6 +198,7 @@ export function CheckoutContainer(props: {
               onUpdatePaymentNote={props.onUpdatePaymentNote}
               onAddPaymentLine={props.onAddPaymentLine}
               onRemovePaymentLine={props.onRemovePaymentLine}
+              onMatchPaymentTotal={props.onMatchPaymentTotal}
               isSubmitting={props.isSubmitting}
               isOnline={props.isOnline}
               onBack={() => setActiveTab("cart")}

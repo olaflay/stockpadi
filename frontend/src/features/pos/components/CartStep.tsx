@@ -24,6 +24,7 @@ export function CartStep(props: {
   onRemoveLine?: (key: string) => void;
   onSetDiscount?: (amount: number) => void;
   onParkSale?: () => void;
+  canParkSale?: boolean;
   onContinueToPayment: () => void;
   stockByProduct?: Record<string, number>;
   hideHeader?: boolean;
@@ -43,6 +44,7 @@ export function CartStep(props: {
     onRemoveLine,
     onSetDiscount,
     onParkSale,
+    canParkSale = true,
     onContinueToPayment,
     stockByProduct,
     hideHeader = false,
@@ -87,19 +89,21 @@ export function CartStep(props: {
           {cartLines.length > 0 && onParkSale && (
             <button
               type="button"
+              disabled={!canParkSale}
+              title={!canParkSale ? "Resume or discard the held sale first" : undefined}
               onClick={onParkSale}
-              className="min-h-[var(--touch-target-min)] flex items-center px-3 rounded-[var(--radius-control)] text-[length:var(--font-size-caption)] text-on-surface-muted font-medium hover:bg-surface-container active:scale-95 touch-manipulation select-none transition-all"
+              className="min-h-[var(--touch-target-min)] flex items-center px-3 rounded-[var(--radius-control)] text-[length:var(--font-size-caption)] text-on-surface-muted font-medium hover:bg-surface-container active:scale-95 touch-manipulation select-none transition-all disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Hold cart
+              Hold sale
             </button>
           )}
           <button
             type="button"
             onClick={() => setShowClearConfirm(true)}
-            aria-label="Clear all items from cart"
+            aria-label="Cancel sale"
             className="min-h-[var(--touch-target-min)] flex items-center px-3 rounded-[var(--radius-control)] text-[length:var(--font-size-caption)] text-danger font-medium hover:bg-danger/5 active:scale-95 touch-manipulation select-none transition-all"
           >
-            Clear cart
+            Cancel sale
           </button>
         </div>
       </div>
@@ -128,7 +132,7 @@ export function CartStep(props: {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-on-surface">{product.name}</p>
+                  <p className="line-clamp-2 leading-snug break-words font-medium text-on-surface">{product.name}</p>
                   <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">
                     <span className="font-number tabular-nums font-medium">{formatCurrency(line.unitPrice)}</span> / {line.unitLabel}
                   </p>
@@ -138,10 +142,10 @@ export function CartStep(props: {
                   <button
                     type="button"
                     onClick={() => onDecrement(key)}
-                    className={`flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] min-h-[44px] min-w-[44px] items-center justify-center rounded-full font-bold text-[length:var(--font-size-title)] transition-all active:scale-90 touch-manipulation ${
+                    className={`flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] items-center justify-center rounded-full font-bold text-[length:var(--font-size-title)] transition-all active:scale-90 touch-manipulation ${
                       isOverStock
                         ? "bg-danger/15 text-danger hover:bg-danger/25"
-                        : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                        : "bg-surface-container-high text-on-surface hover:bg-surface-container-highest"
                     }`}
                     aria-label={`Decrease ${product.name} (${line.unitLabel}) quantity`}
                   >
@@ -156,12 +160,12 @@ export function CartStep(props: {
                       }
                     }}
                     disabled={!canIncrement}
-                    className={`flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] min-h-[44px] min-w-[44px] items-center justify-center rounded-full font-bold text-[length:var(--font-size-title)] transition-all active:scale-90 touch-manipulation ${
+                    className={`flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] items-center justify-center rounded-full font-bold text-[length:var(--font-size-title)] transition-all active:scale-90 touch-manipulation ${
                       !canIncrement
-                        ? "bg-surface-container/40 text-on-surface-muted opacity-40 cursor-not-allowed"
+                        ? "bg-surface-container-high/40 text-on-surface-muted opacity-40 cursor-not-allowed"
                         : isOverStock
                         ? "bg-danger/15 text-danger hover:bg-danger/25"
-                        : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                        : "bg-surface-container-high text-on-surface hover:bg-surface-container-highest"
                     }`}
                     aria-label={`Increase ${product.name} (${line.unitLabel}) quantity`}
                   >
@@ -183,7 +187,7 @@ export function CartStep(props: {
                       <button
                         type="button"
                         onClick={() => onSetQuantity(key, maxAvailableQty)}
-                        className="min-h-[36px] rounded bg-danger/10 px-3 py-1 font-bold text-danger hover:bg-danger/20 active:scale-95 touch-manipulation transition-all"
+                        className="min-h-[44px] rounded bg-danger/10 px-3 py-1 font-bold text-danger hover:bg-danger/20 active:scale-95 touch-manipulation transition-all"
                       >
                         Adjust to <span className="font-number tabular-nums">{maxAvailableQty}</span>
                       </button>
@@ -191,13 +195,13 @@ export function CartStep(props: {
                     <button
                       type="button"
                       onClick={() => (onRemoveLine ? onRemoveLine(key) : onDecrement(key))}
-                      className="min-h-[36px] inline-flex items-center text-danger font-medium underline hover:opacity-80 active:scale-95 touch-manipulation transition-all"
+                      className="min-h-[44px] inline-flex items-center px-2 text-danger font-medium underline hover:opacity-80 active:scale-95 touch-manipulation transition-all"
                     >
                       Remove
                     </button>
                     <Link
                       href="/purchases/new"
-                      className="min-h-[36px] inline-flex items-center text-brand-accent font-semibold underline hover:opacity-80 active:scale-95 touch-manipulation transition-all"
+                      className="min-h-[44px] inline-flex items-center px-2 text-brand-accent font-semibold underline hover:opacity-80 active:scale-95 touch-manipulation transition-all"
                     >
                       Restock
                     </Link>
@@ -240,14 +244,14 @@ export function CartStep(props: {
                     setDiscountInput(String(discount));
                     setShowDiscountModal(true);
                   }}
-                  className="text-xs underline hover:opacity-80"
+                  className="inline-flex min-h-[44px] items-center px-2 text-xs underline hover:opacity-80"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => onSetDiscount?.(0)}
-                  className="text-xs text-danger underline hover:opacity-80"
+                  className="inline-flex min-h-[44px] items-center px-2 text-xs text-danger underline hover:opacity-80"
                 >
                   Remove
                 </button>
@@ -264,7 +268,7 @@ export function CartStep(props: {
                   setDiscountInput("");
                   setShowDiscountModal(true);
                 }}
-                className="text-[length:var(--font-size-caption)] text-brand-accent font-semibold hover:underline"
+                className="inline-flex min-h-[44px] items-center px-2 text-[length:var(--font-size-caption)] text-brand-accent font-semibold hover:underline"
               >
                 + Add discount
               </button>
@@ -274,13 +278,13 @@ export function CartStep(props: {
 
         <div className="flex items-center justify-between gap-3 font-semibold text-on-surface">
           <span className="text-[length:var(--font-size-body-lg)]">Total</span>
-          <span className="font-number text-[length:var(--font-size-title-lg)] font-bold tabular-nums text-on-surface">{formatCurrency(total)}</span>
+          <span className="shrink-0 whitespace-nowrap font-number text-[clamp(1.125rem,4.5vw,1.375rem)] font-bold tabular-nums text-on-surface">{formatCurrency(total)}</span>
         </div>
         <RippleButton
           type="button"
           onClick={onContinueToPayment}
           disabled={cartLines.length === 0 || hasOutOfStockItem || !isStockResolved}
-          className="min-h-[var(--touch-target-min)] min-h-[48px] rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body-lg)] font-bold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 active:scale-[0.98] touch-manipulation transition-all shadow-xs"
+          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body-lg)] font-bold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 active:scale-[0.98] touch-manipulation transition-all shadow-xs"
         >
           Continue to payment
         </RippleButton>
@@ -355,9 +359,9 @@ export function CartStep(props: {
             onClearCart();
             setShowClearConfirm(false);
           }}
-          title="Clear cart?"
-          description="All items in this sale will be removed."
-          confirmLabel="Clear cart"
+          title="Cancel current sale?"
+          description="All selected items in this sale will be removed."
+          confirmLabel="Cancel sale"
           cancelLabel="Keep items"
           variant="danger"
         />

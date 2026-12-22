@@ -86,7 +86,7 @@ export function ExpandableActionMenu({
   if (typeof document === "undefined") return null;
   return createPortal(<>
     {open && <button aria-label="Close product actions" tabIndex={-1} onClick={() => setOpen(false)} className="fixed inset-0 z-[var(--z-fab)] bg-black/20 backdrop-blur-[var(--overlay-blur)] animate-modal-scrim-in" />}
-    <div ref={rootRef} className={`fixed bottom-[calc(var(--nav-dock-height)+1rem+env(safe-area-inset-bottom))] right-5 z-[var(--z-fab)] pointer-events-none flex flex-col items-end gap-2 transition-[transform,opacity] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none sm:right-6 ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} aria-hidden={autoHideOnScroll && !visible}>
+    <div ref={rootRef} className={`fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+var(--fab-offset-bottom))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1rem)] z-[var(--z-fab)] pointer-events-none flex flex-col items-end gap-2 transition-[transform,opacity] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none sm:right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1.5rem)] ${autoHideOnScroll && !visible ? "translate-y-4 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} aria-hidden={autoHideOnScroll && !visible}>
       <div
         id={id}
         aria-hidden={!open}
@@ -112,14 +112,14 @@ export function ExpandableActionMenu({
       <RippleButton
         type="button"
         aria-label={open ? "Close actions" : label}
-        aria-expanded={open}
-        aria-controls={id}
+        aria-expanded={singleAction ? undefined : open}
+        aria-controls={singleAction ? undefined : id}
         tabIndex={autoHideOnScroll && !visible ? -1 : undefined}
         onClick={() => singleAction ? actions[0]?.onSelect?.() : setOpen((current) => !current)}
-        className="pointer-events-auto flex h-[var(--fab-size)] w-[var(--fab-size)] items-center justify-center rounded-[var(--radius-action)] bg-[var(--color-action-secondary)] text-[var(--color-on-action-secondary)] shadow-[var(--shadow-elevation-2)] transition-[transform,box-shadow] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:shadow-[var(--shadow-elevation-3)] active:scale-[0.97] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
+        className="pointer-events-auto flex h-[var(--fab-size)] w-[var(--fab-size)] items-center justify-center rounded-[var(--radius-action)] bg-[var(--color-action-secondary)] text-[var(--color-on-action-secondary)] shadow-[var(--shadow-elevation-3)] transition-[transform,box-shadow] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] hover:shadow-[var(--shadow-elevation-4)] active:scale-[0.96] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2"
       >
         <span className={`transition-transform duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] motion-reduce:transition-none ${open ? "rotate-90" : "rotate-0"}`}>
-          {open ? <X size={20} aria-hidden /> : <TriggerIcon size={24} aria-hidden />}
+          {open ? <X size={24} strokeWidth={2.2} aria-hidden /> : <TriggerIcon size={28} strokeWidth={2.2} aria-hidden />}
         </span>
       </RippleButton>
     </div>

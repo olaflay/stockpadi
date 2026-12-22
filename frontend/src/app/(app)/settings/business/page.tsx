@@ -109,7 +109,7 @@ export default function BusinessSettingsPage() {
         </label>
       </form>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container">
+      <div className="fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container">
         <div className="max-w-xl md:max-w-2xl mx-auto w-full">
           <RippleButton
             type="button"

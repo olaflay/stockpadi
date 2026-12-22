@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getParkedSales,
   parkSale,
@@ -9,6 +9,7 @@ import {
 
 beforeEach(() => {
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 describe("parked-sales", () => {
@@ -16,7 +17,7 @@ describe("parked-sales", () => {
     expect(getParkedSales()).toEqual([]);
   });
 
-  it("parks an active cart with items and discount", () => {
+  it("holds an active cart with items and discount", () => {
     const lines = [
       { productId: "p1", quantity: 2, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 },
     ];
@@ -32,29 +33,37 @@ describe("parked-sales", () => {
     expect(all[0].id).toBe(parked.id);
   });
 
-  it("rejects parking an empty cart", () => {
-    expect(() => parkSale({ lines: [] })).toThrow("Cannot park an empty cart.");
+  it("rejects holding an empty cart", () => {
+    expect(() => parkSale({ lines: [] })).toThrow("Cannot hold an empty cart.");
   });
 
-  it("resumes a parked sale and removes it from the held list", () => {
+  it("enforces at most one held sale per cashier till", () => {
     const lines1 = [{ productId: "p1", quantity: 1, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 }];
     const lines2 = [{ productId: "p2", quantity: 3, unitPrice: 200, unitLabel: "piece", conversionFactor: 1 }];
 
-    const s1 = parkSale({ lines: lines1, label: "Customer 1" });
-    const s2 = parkSale({ lines: lines2, label: "Customer 2" });
+    const s1 = parkSale({ businessId: "business-a", userId: "cashier-1", lines: lines1, label: "Customer 1" });
+    expect(() =>
+      parkSale({ businessId: "business-a", userId: "cashier-1", lines: lines2, label: "Customer 2" })
+    ).toThrow("already have 1 held sale");
 
-    expect(getParkedSales()).toHaveLength(2);
-
-    const resumed = resumeParkedSale(s1.id);
+    expect(getParkedSales("business-a", "cashier-1")).toHaveLength(1);
+    const resumed = resumeParkedSale(s1.id, "business-a", "cashier-1");
     expect(resumed?.id).toBe(s1.id);
-    expect(resumed?.label).toBe("Customer 1");
+    expect(getParkedSales("business-a", "cashier-1")).toHaveLength(0);
 
-    const remaining = getParkedSales();
-    expect(remaining).toHaveLength(1);
-    expect(remaining[0].id).toBe(s2.id);
+    const s2 = parkSale({ businessId: "business-a", userId: "cashier-1", lines: lines2, label: "Customer 2" });
+    expect(getParkedSales("business-a", "cashier-1")[0]?.id).toBe(s2.id);
   });
 
-  it("deletes a parked sale", () => {
+  it("throws when localStorage fails so the caller keeps the active cart", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    const lines = [{ productId: "p1", quantity: 1, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 }];
+    expect(() => parkSale({ businessId: "business-a", userId: "cashier-1", lines })).toThrow("still in the cart");
+  });
+
+  it("deletes a held sale", () => {
     const lines = [{ productId: "p1", quantity: 1, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 }];
     const s1 = parkSale({ lines });
 
@@ -63,13 +72,16 @@ describe("parked-sales", () => {
     expect(getParkedSales()).toHaveLength(0);
   });
 
-  it("keeps held sales isolated by business", () => {
-    parkSale({ businessId: "business-a", lines: [{ productId: "a", quantity: 1, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 }] });
-    parkSale({ businessId: "business-b", lines: [{ productId: "b", quantity: 1, unitPrice: 200, unitLabel: "piece", conversionFactor: 1 }] });
+  it("keeps held sales isolated by business and cashier", () => {
+    parkSale({ businessId: "business-a", userId: "cashier-1", lines: [{ productId: "a1", quantity: 1, unitPrice: 100, unitLabel: "piece", conversionFactor: 1 }] });
+    parkSale({ businessId: "business-a", userId: "cashier-2", lines: [{ productId: "a2", quantity: 1, unitPrice: 150, unitLabel: "piece", conversionFactor: 1 }] });
+    parkSale({ businessId: "business-b", userId: "cashier-1", lines: [{ productId: "b1", quantity: 1, unitPrice: 200, unitLabel: "piece", conversionFactor: 1 }] });
 
-    expect(getParkedSales("business-a").map((sale) => sale.lines[0]?.productId)).toEqual(["a"]);
-    expect(getParkedSales("business-b").map((sale) => sale.lines[0]?.productId)).toEqual(["b"]);
-    expect(resumeParkedSale(getParkedSales("business-a")[0]!.id, "business-a")?.businessId).toBe("business-a");
-    expect(getParkedSales("business-b")).toHaveLength(1);
+    expect(getParkedSales("business-a", "cashier-1").map((sale) => sale.lines[0]?.productId)).toEqual(["a1"]);
+    expect(getParkedSales("business-a", "cashier-2").map((sale) => sale.lines[0]?.productId)).toEqual(["a2"]);
+    expect(getParkedSales("business-b", "cashier-1").map((sale) => sale.lines[0]?.productId)).toEqual(["b1"]);
+    expect(resumeParkedSale(getParkedSales("business-a", "cashier-1")[0]!.id, "business-a", "cashier-1")?.businessId).toBe("business-a");
+    expect(getParkedSales("business-a", "cashier-2")).toHaveLength(1);
+    expect(getParkedSales("business-b", "cashier-1")).toHaveLength(1);
   });
 });

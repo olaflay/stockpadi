@@ -18,7 +18,7 @@ export async function seedLocalOwner(page: Page, origin = "") {
     });
     try {
       await new Promise<void>((resolve, reject) => {
-        const transaction = db.transaction(["session", "localUsers", "syncPullState", "products", "sales"], "readwrite");
+        const transaction = db.transaction(["session", "localUsers", "syncPullState", "branches", "products", "stockMovements", "sales"], "readwrite");
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error);
         const time = new Date().toISOString();
@@ -33,10 +33,20 @@ export async function seedLocalOwner(page: Page, origin = "") {
           id: `${businessId}:session`, businessId, completedAt: time, lastCompletePullAt: time,
           nextPullAttemptAt: new Date(Date.now() + 300_000).toISOString(),
         });
+        transaction.objectStore("branches").put({
+          id: "fixture-branch", businessId, name: "Main Branch", isPrimary: true,
+          isActive: true, updatedAt: time,
+        });
         transaction.objectStore("products").put({
           id: "fixture-product", businessId, sku: "FIXTURE-1", barcode: "000012345678901234", name: "Test item",
           unitLabel: "piece", costPrice: 100, sellPrice: 150, expiryTracking: "off",
           expiryDate: null, lowStockThreshold: null, version: 1, updatedAt: time,
+        });
+        transaction.objectStore("stockMovements").put({
+          id: "fixture-stock-movement", clientId: "fixture-stock-movement", businessId,
+          branchId: "fixture-branch", productId: "fixture-product", quantityDelta: 20,
+          source: "initial_stock", sourceReferenceId: null, reasonCode: null,
+          createdAtLocal: time, createdAt: time, createdByUserId: owner,
         });
         transaction.objectStore("sales").put({
           id: "fixture-sale", clientId: "fixture-sale", businessId, branchId: "fixture-branch",

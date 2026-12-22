@@ -13,9 +13,18 @@ export const AMOUNT_EPSILON = 0.01;
  */
 export function useSplitPayment(total: number) {
   const [payments, setPayments] = useState<SalePayment[]>([]);
+  const [amountTouched, setAmountTouched] = useState(false);
   const [creditCustomerId, setCreditCustomerId] = useState<string | null>(null);
 
-  const effectivePayments: SalePayment[] = payments.length > 0 ? payments : [{ method: "cash", amount: total }];
+  // When a single payment line's amount has not been manually edited (e.g., the
+  // cashier switched Cash -> Transfer, then went back to Cart and changed qty),
+  // keep its amount aligned with the live cart total so no phantom remainder appears.
+  const effectivePayments: SalePayment[] =
+    payments.length === 0
+      ? [{ method: "cash", amount: total }]
+      : payments.length === 1 && !amountTouched
+        ? [{ ...payments[0], amount: total }]
+        : payments;
   const allocated = effectivePayments.reduce((sum, p) => sum + p.amount, 0);
   const remaining = total - allocated;
   const hasCreditLine = effectivePayments.some((p) => p.method === "credit");
@@ -39,6 +48,7 @@ export function useSplitPayment(total: number) {
     // but be rejected server-side, stranding the sale in the outbox forever).
     const clamped = Number.isFinite(amount) && amount > 0 ? amount : 0;
     next[index] = { ...next[index], amount: clamped };
+    setAmountTouched(true);
     setPayments(next);
   }
 
@@ -69,19 +79,34 @@ export function useSplitPayment(total: number) {
   function addPaymentLine() {
     const remainingNow = Math.max(total - allocated, 0);
     const unusedMethod = PAYMENT_METHODS.find((m) => !effectivePayments.some((p) => p.method === m)) ?? "transfer";
+    setAmountTouched(true);
     setPayments([...effectivePayments, { method: unusedMethod, amount: remainingNow }]);
   }
 
   function removePaymentLine(index: number) {
     const next = effectivePayments.filter((_, i) => i !== index);
     setPayments(next.length > 0 ? next : []);
+    if (next.length <= 1) setAmountTouched(false);
     if (!next.some((p) => p.method === "credit")) {
       setCreditCustomerId(null);
     }
   }
 
+  function matchTotal() {
+    const first = effectivePayments[0] ?? { method: "cash" as PaymentMethod, amount: total };
+    setAmountTouched(false);
+    setPayments([{ ...first, amount: total }]);
+  }
+
+  function restoreCreditCustomer(customerId: string, amount: number) {
+    setAmountTouched(false);
+    setPayments([{ method: "credit", amount }]);
+    setCreditCustomerId(customerId);
+  }
+
   function reset() {
     setPayments([]);
+    setAmountTouched(false);
     setCreditCustomerId(null);
   }
 
@@ -98,6 +123,8 @@ export function useSplitPayment(total: number) {
     updatePaymentNote,
     addPaymentLine,
     removePaymentLine,
+    matchTotal,
+    restoreCreditCustomer,
     reset,
   };
 }

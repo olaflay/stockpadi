@@ -31,6 +31,8 @@ export interface CartLine {
  * .agents/rules/coding-standards-and-api.md.
  */
 export async function completeSale(params: {
+  /** Optional caller-supplied idempotency key reused across retries of the same checkout attempt. */
+  saleId?: string;
   branchId: string;
   customerId: string | null;
   payments: SalePayment[];
@@ -42,7 +44,7 @@ export async function completeSale(params: {
   assertCapability(params.actor, "POS_SELL");
   await assertHighRiskWriteAllowed("sale");
   const now = new Date().toISOString();
-  const saleId = crypto.randomUUID();
+  const saleId = params.saleId ?? crypto.randomUUID();
 
   // Reject locally anything the server will reject on sync, so a sale is
   // never accepted on this device and then permanently failed in the outbox

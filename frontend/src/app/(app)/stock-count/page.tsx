@@ -225,7 +225,7 @@ export default function StockCountPage() {
 
       {/* Search Input */}
       <div className="relative w-full">
-        <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-muted" aria-hidden />
+        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted" aria-hidden />
         <input
           type="search"
           aria-label="Search by name, SKU, or barcode"
@@ -240,7 +240,7 @@ export default function StockCountPage() {
             if (!query.trim()) setSearchActive(false);
           }}
           placeholder="Search product to count…"
-          className="min-h-[var(--touch-target-min)] w-full rounded-2xl bg-surface-container-low pl-10 pr-4 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20"
+          className="min-h-[var(--touch-target-min)] w-full rounded-2xl bg-surface-container-low pl-[2.625rem] pr-4 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20"
         />
       </div>
 

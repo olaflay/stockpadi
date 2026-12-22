@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useLiveQuery } from "dexie-react-hooks";
 import dynamic from "next/dynamic";
 import {
@@ -25,6 +26,7 @@ import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { getAgingBucket } from "@/features/customers/credit";
 import { getBrandingConfig } from "@/config/branding";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   computeCounts,
   filterContacts,
@@ -58,6 +60,8 @@ export function ContactsHubView({
   const [selectedContact, setSelectedContact] = useState<ContactRow | null>(null);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [reminderDebtor, setReminderDebtor] = useState<ContactRow | null>(null);
+  const [splitContactId, setSplitContactId] = useState<string | null>(null);
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const [visibleLimit, setVisibleLimit] = useState(50);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
@@ -134,7 +138,7 @@ export function ContactsHubView({
   ];
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
+    <div className="flex flex-col gap-3 pt-2 pb-28 sm:pt-2.5">
       <ScreenHeader title="Contacts & debtors" backHref={backHref} />
 
       {/* Total Owed Highlight Banner & Template Shortcut */}
@@ -173,19 +177,25 @@ export function ContactsHubView({
         </div>
       )}
 
-      {/* Search Input */}
-      <SearchBar
-        value={searchQuery}
-        onChange={(value) => {
-          setSearchQuery(value);
-          setVisibleLimit(50);
-        }}
-        placeholder="Search by name or phone number..."
-        ariaLabel="Search contacts by name or phone"
-      />
+      {/* Search and filter chips stick flush under the app header once the owing card scrolls away. */}
+      <div
+        data-sticky-filter-bar=""
+        className="sticky top-0 z-20 -mx-gutter flex flex-col gap-[var(--filter-bar-py)] bg-surface py-[var(--filter-bar-py)] sm:-mx-gutter-lg"
+      >
+        <div className="px-gutter sm:px-gutter-lg">
+          <SearchBar
+            value={searchQuery}
+            onChange={(value) => {
+              setSearchQuery(value);
+              setVisibleLimit(50);
+            }}
+            placeholder="Search by name or phone number..."
+            ariaLabel="Search contacts by name or phone"
+          />
+        </div>
 
-      {/* Segmented Filter Chips */}
-      <div className="flex gap-[var(--filter-control-gap)] overflow-x-auto pb-1 scrollbar-none">
+        {/* Segmented Filter Chips */}
+        <div className="flex gap-[var(--filter-control-gap)] overflow-x-auto px-gutter scrollbar-none sm:px-gutter-lg">
         {chips.map((chip) => {
           const isSelected = kind === chip.key;
           return (
@@ -216,6 +226,7 @@ export function ContactsHubView({
             </button>
           );
         })}
+        </div>
       </div>
 
       {/* Contacts List / Empty States */}
@@ -237,21 +248,29 @@ export function ContactsHubView({
           onClear={() => setSearchQuery("")}
         />
       ) : (
-        <ul className="divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
-          {filteredContacts.slice(0, visibleLimit).map((contact) => {
-            const isDebtor = contact.balance > 0;
-            const aging =
-              isDebtor && (contact.debtAgeDays ?? 0) >= 0
-                ? getAgingBucket(contact.debtAgeDays ?? 0)
-                : null;
+        <div className="split-list-detail">
+          <ul className="min-w-0 divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
+            {filteredContacts.slice(0, visibleLimit).map((contact) => {
+              const isDebtor = contact.balance > 0;
+              const aging =
+                isDebtor && (contact.debtAgeDays ?? 0) >= 0
+                  ? getAgingBucket(contact.debtAgeDays ?? 0)
+                  : null;
+              const isSplitSelected = (splitContactId ?? filteredContacts[0]?.id) === contact.id;
 
-            return (
-              <li key={contact.id} className="transition-colors hover:bg-surface-container-high/40">
-                <RippleButton
-                  type="button"
-                  onClick={() => setSelectedContact(contact)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors"
-                >
+              return (
+                <li key={contact.id} className={`transition-colors hover:bg-surface-container-high/40 ${isSplitSelected ? "lg:bg-surface-container-high/55" : ""}`}>
+                  <RippleButton
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== "undefined" && window.innerWidth >= 840) {
+                        setSplitContactId(contact.id);
+                      } else {
+                        setSelectedContact(contact);
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors"
+                  >
                   {/* Left: Avatar & Info */}
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface font-bold text-sm">
@@ -335,6 +354,62 @@ export function ContactsHubView({
             );
           })}
         </ul>
+
+          {/* Tablet/desktop persistent contact & balance detail pane */}
+          {isSplitView && (() => {
+            const activeContact = filteredContacts.find((c) => c.id === splitContactId) ?? filteredContacts[0];
+            if (!activeContact) return null;
+            const isDebtor = activeContact.balance > 0;
+            const aging = isDebtor && (activeContact.debtAgeDays ?? 0) >= 0 ? getAgingBucket(activeContact.debtAgeDays ?? 0) : null;
+            return (
+              <aside aria-label="Selected contact details" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+                <div className="flex items-center gap-3.5 border-b border-outline-variant/40 pb-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-base font-bold text-on-surface">
+                    {activeContact.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-lg font-bold text-on-surface">{activeContact.name}</h2>
+                    <p className="font-number text-xs text-on-surface-muted">
+                      {activeContact.phone ? formatDisplayPhone(activeContact.phone) : "No phone recorded"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-surface-container p-4">
+                  <p className="text-xs text-on-surface-muted">{isDebtor ? "Balance owed to you" : "Account balance"}</p>
+                  <p className={`mt-1 font-number text-2xl font-bold tabular-nums ${isDebtor ? "text-credit" : "text-on-surface"}`}>
+                    {formatCurrency(activeContact.balance)}
+                  </p>
+                  {aging && (
+                    <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${aging.colorClass}`}>
+                      <Clock size={12} aria-hidden />
+                      {aging.label}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                  <Link
+                    href={`/customers/${activeContact.id}`}
+                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
+                  >
+                    Open full ledger
+                  </Link>
+                  {isDebtor && (
+                    <button
+                      type="button"
+                      onClick={() => setReminderDebtor(activeContact)}
+                      className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-secondary-container px-4 text-sm font-semibold text-on-secondary-container hover:brightness-95"
+                    >
+                      <MessageCircle size={16} aria-hidden />
+                      <span>Remind</span>
+                    </button>
+                  )}
+                </div>
+              </aside>
+            );
+          })()}
+        </div>
       )}
 
       {filteredContacts.length > visibleLimit && (

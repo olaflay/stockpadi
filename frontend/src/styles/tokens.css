@@ -261,8 +261,8 @@
    --filter-bar-py: 0.5rem;
    --control-compact-height: var(--filter-control-height);
    /* Fluid dashboard illustration tokens scale smoothly with viewport width */
-   --dashboard-hero-art-h: clamp(6rem, 4.8rem + 4vw, 8.5rem);
-   --dashboard-hero-art-w: clamp(7rem, 5.5rem + 4.8vw, 10rem);
+   --dashboard-hero-art-h: clamp(5.25rem, 4.4rem + 3vw, 7.5rem);
+   --dashboard-hero-art-w: clamp(6rem, 5rem + 3.6vw, 8.75rem);
    --dashboard-kpi-art-h: clamp(3.5rem, 2.75rem + 2.5vw, 5.25rem);
    --dashboard-kpi-art-w: clamp(4rem, 3.1rem + 3vw, 6.25rem);
    --dashboard-kpi-pad-bottom: clamp(2.25rem, 1.65rem + 2vw, 3.75rem);
@@ -285,7 +285,8 @@
    --motion-duration-enter: 280ms;
    --motion-duration-exit: 180ms;
    --nav-dock-height: 4.25rem;
-   --fab-size: 3.5rem;
+   --fab-size: 4.25rem;
+   --fab-offset-bottom: 0.5rem;
    --search-height: 3.5rem;
    --header-search-gap: 0.75rem;
    --color-secondary: #415d92;
@@ -296,11 +297,23 @@
    --color-on-tertiary: #ffffff;
    --color-tertiary-container: #ffdcc5;
    --color-on-tertiary-container: #432b1c;
-   --radius-action: 1.25rem;
+   --radius-action: 1.375rem;
    --color-action-secondary: var(--color-secondary-container);
    --color-on-action-secondary: var(--color-on-secondary-container);
    --overlay-blur: 5px;
    --nav-rail-width: 5.25rem;
+   --nav-short-rail-width: 4rem;
+   --nav-rail-collapsed: 4.75rem;
+   --nav-rail-expanded: 14.25rem;
+   --nav-rail-xl: 15rem;
+   --shell-safe-top: env(safe-area-inset-top, 0px);
+   --shell-safe-bottom: env(safe-area-inset-bottom, 0px);
+   --shell-safe-left: env(safe-area-inset-left, 0px);
+   --shell-safe-right: env(safe-area-inset-right, 0px);
+   --shell-nav-start: 0px;
+   --shell-nav-end: 0px;
+   --shell-nav-bottom: var(--nav-dock-height);
+   --shell-content-max: 42rem;
    /* Stacking context & Z-Index tokens */
    --z-sticky: 20;
    --z-bottom-nav: 40;
