@@ -92,7 +92,7 @@ test("Sell and Sales share neutral header search, scanner access, and clean navi
   expect((await sellSearch.boundingBox())!.x - ((await sellMenu.boundingBox())!.x + (await sellMenu.boundingBox())!.width)).toBeGreaterThanOrEqual(8);
   expect((await sellSync.boundingBox())!.x - ((await sellSearch.boundingBox())!.x + (await sellSearch.boundingBox())!.width)).toBeGreaterThanOrEqual(8);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole("button", { name: "Scan barcode or QR code" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scan barcode" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("sell-390.png"), fullPage: true });
 
   await sellSearch.fill("Test item");

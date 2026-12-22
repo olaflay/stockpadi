@@ -360,7 +360,7 @@ html {
 }
 
 .animate-step-in {
-  animation: step-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
+  animation: step-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) backwards;
 }
 
 @keyframes page-crossfade {

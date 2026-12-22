@@ -225,3 +225,71 @@ test("desktop POS split view hides mobile floating cart and confirms Cancel", as
   await page.getByRole("button", { name: "Cancel sale" }).last().click();
   await expect(cartAside).toContainText("Tap products on the left");
 });
+
+test("motion-enabled mobile Sell keeps Held sale and Review cart pinned to viewport above Camera FAB while scrolling", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await seedLocalOwner(page);
+  await seedPosCatalog(page);
+
+  await page.goto("/pos");
+  await expect(page.getByText("Retail Item 01")).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(350);
+
+  // Add item -> hold sale (0 items in cart, 1 held sale): Held sale must sit above Camera FAB even at scrollTop=0
+  await page.getByRole("button", { name: /Add Retail Item 01 for/i }).click();
+  await page.getByRole("button", { name: "Sale options" }).click();
+  await page.getByRole("menuitem", { name: /Hold sale/i }).click();
+
+  const heldBtn = page.getByRole("button", { name: /Open 1 held sale/i });
+  const fabBtn = page.getByRole("button", { name: "Scan barcode" });
+  await expect(heldBtn).toBeVisible();
+  await expect(fabBtn).toBeVisible();
+
+  const heldOnlyBefore = await page.evaluate(() => {
+    const held = document.querySelector('[data-pos-floating-stack]')!.getBoundingClientRect();
+    const fab = document.querySelector('button[aria-label="Scan barcode"]')!.getBoundingClientRect();
+    return { stackBottom: held.bottom, stackTop: held.top, fabTop: fab.top, innerH: window.innerHeight };
+  });
+  expect(heldOnlyBefore.stackBottom).toBeLessThanOrEqual(heldOnlyBefore.fabTop);
+  expect(heldOnlyBefore.stackBottom).toBeLessThanOrEqual(heldOnlyBefore.innerH);
+
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: testInfo.outputPath("pos-fixed-held-only-dark-390.png") });
+
+  // Scroll down: Held sale must stay pinned to the exact same viewport Y coordinate
+  await page.locator("main").evaluate((el) => { el.scrollTop = 350; });
+  await page.waitForTimeout(150);
+  const heldOnlyAfter = await page.evaluate(() => {
+    const held = document.querySelector('[data-pos-floating-stack]')!.getBoundingClientRect();
+    const scrollTop = document.querySelector("main")!.scrollTop;
+    return { stackTop: held.top, scrollTop };
+  });
+  expect(heldOnlyAfter.scrollTop).toBeGreaterThan(200);
+  expect(Math.abs(heldOnlyAfter.stackTop - heldOnlyBefore.stackTop)).toBeLessThanOrEqual(1.5);
+
+  // Scroll back to top, add 2nd active item -> both Held sale + Review cart stay pinned above Camera FAB while scrolling
+  await page.locator("main").evaluate((el) => { el.scrollTop = 0; });
+  await page.getByRole("button", { name: /Add Retail Item 02 for/i }).click();
+  await page.waitForTimeout(200);
+
+  const bothBefore = await page.evaluate(() => {
+    const stack = document.querySelector('[data-pos-floating-stack]')!.getBoundingClientRect();
+    const fab = document.querySelector('button[aria-label="Scan barcode"]')!.getBoundingClientRect();
+    return { stackTop: stack.top, stackBottom: stack.bottom, fabTop: fab.top, innerH: window.innerHeight };
+  });
+  expect(bothBefore.stackBottom).toBeLessThanOrEqual(bothBefore.fabTop);
+  expect(bothBefore.stackBottom).toBeLessThanOrEqual(bothBefore.innerH);
+  await page.screenshot({ path: testInfo.outputPath("pos-fixed-both-top-dark-390.png") });
+
+  await page.locator("main").evaluate((el) => { el.scrollTop = 350; });
+  await page.waitForTimeout(150);
+  const bothAfter = await page.evaluate(() => {
+    const stack = document.querySelector('[data-pos-floating-stack]')!.getBoundingClientRect();
+    return { stackTop: stack.top, scrollTop: document.querySelector("main")!.scrollTop };
+  });
+  expect(bothAfter.scrollTop).toBeGreaterThan(200);
+  expect(Math.abs(bothAfter.stackTop - bothBefore.stackTop)).toBeLessThanOrEqual(1.5);
+  await page.screenshot({ path: testInfo.outputPath("pos-fixed-both-scrolled-dark-390.png") });
+});
