@@ -5,21 +5,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { callBackend } from "@/features/auth/backend-client";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { RippleButton } from "@/components/ui/Ripple";
 import { useToast } from "@/components/ui/Toast";
 import {
   Store,
-  Users,
-  Package,
-  ShieldCheck,
   Power,
   ArrowLeft,
   Copy,
   Check,
-  Clock,
   Mail,
   CheckCircle2,
-  XCircle,
   MapPin,
   RefreshCw,
   Trash2,
@@ -54,6 +48,27 @@ interface BusinessDetail {
   branch_count?: number;
   product_count?: number;
   worker_count?: number;
+}
+
+function formatBusinessType(raw: string): string {
+  const spaced = raw.replaceAll("_", " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "";
+}
+
+function getStatusMeta(business: BusinessDetail): { label: string; badgeClass: string } {
+  if (business.deleted_at) {
+    return { label: "Removed", badgeClass: "bg-danger-container/80 text-on-danger-container" };
+  }
+  if (business.status === "pending") {
+    return { label: "Pending", badgeClass: "bg-warning-container/80 text-on-warning-container" };
+  }
+  if (business.status === "verified" && business.is_active) {
+    return { label: "Active", badgeClass: "bg-success-container/80 text-on-success-container" };
+  }
+  if (business.status === "rejected") {
+    return { label: "Rejected", badgeClass: "bg-danger-container/80 text-on-danger-container" };
+  }
+  return { label: "Suspended", badgeClass: "bg-danger-container/80 text-on-danger-container" };
 }
 
 export default function AdminBusinessDetailPage() {
@@ -123,8 +138,8 @@ export default function AdminBusinessDetailPage() {
       showToast(
         newStatus
           ? result.welcomeEmailSent === false
-            ? "Store approved. Use Resend approval email to try delivery again."
-            : result.welcomeEmailSent ? "Store approved and approval email sent." : "Store is approved."
+            ? "Store approved. Use Resend approval email to try again."
+            : result.welcomeEmailSent ? "Store approved and approval email sent." : "Store approved."
           : "Store suspended.",
         newStatus && result.welcomeEmailSent !== false ? "success" : "warning"
       );
@@ -153,7 +168,7 @@ export default function AdminBusinessDetailPage() {
         businessId: business.id,
       });
       showToast(
-        result.welcomeEmailSent ? "Approval email sent." : "Approval email could not be sent. Check the backend email configuration.",
+        result.welcomeEmailSent ? "Approval email sent." : "Approval email could not be sent.",
         result.welcomeEmailSent ? "success" : "warning"
       );
     } catch (err) {
@@ -176,7 +191,12 @@ export default function AdminBusinessDetailPage() {
       setShowDeleteModal(false);
       setDeleteConfirmation("");
       await fetchDetail(true);
-      showToast(wasDeleted ? "Business access restored. Its records were preserved." : "Business access removed. Its records were preserved.", "success");
+      showToast(
+        wasDeleted
+          ? "Business access restored. Its records were kept."
+          : "Business access removed. Its records were kept.",
+        "success"
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not update business access.", "danger");
     } finally {
@@ -184,25 +204,27 @@ export default function AdminBusinessDetailPage() {
     }
   }
 
-  function handleCopyId() {
+  async function handleCopyId() {
     if (!business?.id) return;
-    navigator.clipboard.writeText(business.id);
-    setCopiedId(true);
-    showToast("Store ID copied to clipboard", "neutral");
-    setTimeout(() => setCopiedId(false), 2000);
+    try {
+      await navigator.clipboard?.writeText(business.id);
+      setCopiedId(true);
+      showToast("Business ID copied.", "neutral");
+      window.setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      showToast("Could not copy ID.", "warning");
+    }
   }
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-9 w-32" />
-        </div>
-        <Skeleton className="h-44 w-full rounded-2xl" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
+      <div className="flex flex-col gap-5">
+        <Skeleton className="h-9 w-36 rounded-full" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Skeleton className="h-48 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
         </div>
       </div>
     );
@@ -210,322 +232,311 @@ export default function AdminBusinessDetailPage() {
 
   if (!business) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-surface-container-low/50 py-16 px-4 text-center">
-        <Store size={36} className="text-on-surface-muted mb-3 opacity-40" />
-        <p className="text-lg font-bold text-on-surface">Store not found</p>
-        <p className="mt-1 text-xs text-on-surface-muted max-w-sm">
-          The requested store ID does not exist or has been decommissioned.
+      <div className="flex flex-col items-center justify-center rounded-2xl bg-surface-container-low px-6 py-16 text-center">
+        <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-container-high text-on-surface-muted">
+          <Store size={22} aria-hidden />
+        </span>
+        <p className="text-base font-semibold text-on-surface">Store not found</p>
+        <p className="mt-1 max-w-sm text-sm text-on-surface-muted">
+          This store ID does not exist or is no longer available.
         </p>
         <Link
           href="/admin"
-          className="mt-5 inline-flex items-center gap-2 rounded-lg border border-brand-accent/50 bg-brand-accent/10 px-4 py-2 text-xs font-semibold text-brand-accent hover:bg-brand-accent/15 transition-all"
+          className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
         >
-          <ArrowLeft size={14} />
-          <span>Return to Tenant Directory</span>
+          <ArrowLeft size={14} aria-hidden />
+          <span>Back to businesses</span>
         </Link>
       </div>
     );
   }
 
   const isVerified = !business.deleted_at && business.is_active && business.status === "verified";
-  const isSuspended = Boolean(business.deleted_at) || business.status === "suspended" || business.status === "rejected";
+  const status = getStatusMeta(business);
+  const businessType = formatBusinessType(business.business_type);
+  const initial = business.name.trim().slice(0, 1).toLocaleUpperCase() || "B";
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Top Breadcrumb & Control Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="flex flex-col gap-5">
+      {/* Top breadcrumb and actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href="/admin"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-on-surface-muted hover:text-on-surface transition-colors"
+          className="inline-flex w-fit min-h-10 items-center gap-1.5 rounded-full pr-2 text-sm font-semibold text-on-surface-muted transition-colors hover:text-on-surface"
         >
-          <ArrowLeft size={16} />
-          <span>Back to Tenant Directory</span>
+          <ArrowLeft size={16} aria-hidden />
+          <span>Businesses</span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => fetchDetail(true)}
+            onClick={() => void fetchDetail(true)}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
           >
-            <RefreshCw size={13} className={refreshing ? "animate-spin text-brand-accent" : ""} />
+            <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-accent" : ""} aria-hidden />
             <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
           </button>
 
-          <RippleButton
+          {!business.deleted_at && (
+            <button
+              type="button"
+              onClick={() => void handleToggleStatus()}
+              disabled={toggling}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all disabled:opacity-50 ${
+                isVerified
+                  ? "bg-danger-container/80 text-on-danger-container hover:bg-danger-container"
+                  : business.status === "pending"
+                    ? "bg-brand-accent text-brand-accent-contrast hover:brightness-105"
+                    : "bg-success-container text-on-success-container hover:brightness-95"
+              }`}
+            >
+              <Power size={14} aria-hidden />
+              <span>{isVerified ? "Suspend" : business.status === "pending" ? "Approve" : "Activate"}</span>
+            </button>
+          )}
+
+          <button
             type="button"
-            onClick={handleToggleStatus}
-            disabled={toggling || Boolean(business.deleted_at)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold border transition-all cursor-pointer shadow-xs ${
-              isVerified
-                ? "border-danger/40 bg-danger/10 text-danger hover:bg-danger/20"
-                : "border-success/40 bg-success/10 text-success hover:bg-success/20"
+            onClick={() => (business.deleted_at ? void handleSoftDeleteOrRestore() : setShowDeleteModal(true))}
+            disabled={toggling}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all disabled:opacity-50 ${
+              business.deleted_at
+                ? "bg-success-container text-on-success-container hover:brightness-95"
+                : "bg-surface-container-high text-danger hover:bg-danger-container/60"
             }`}
           >
-            <Power size={13} />
-            <span>{isVerified ? "Suspend store" : business.status === "pending" ? "Approve store" : "Activate store"}</span>
-          </RippleButton>
-          <RippleButton
-            type="button"
-            onClick={() => business.deleted_at ? void handleSoftDeleteOrRestore() : setShowDeleteModal(true)}
-            disabled={toggling}
-            className={`inline-flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${business.deleted_at ? "border-success/40 bg-success/10 text-success" : "border-danger/40 bg-danger/10 text-danger"}`}
-          >
             {business.deleted_at ? <RotateCcw size={14} aria-hidden /> : <Trash2 size={14} aria-hidden />}
-            {business.deleted_at ? "Restore business" : "Remove business"}
-          </RippleButton>
+            <span>{business.deleted_at ? "Restore" : "Remove"}</span>
+          </button>
         </div>
       </div>
 
-      {/* Main Tenant Profile Card */}
-      <div className="rounded-2xl border border-border/80 bg-surface-container-low p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-accent/15 text-brand-accent border border-brand-accent/30 shadow-xs">
-              <Store size={28} />
+      {/* Store header card */}
+      <section className="rounded-2xl bg-surface-container-low p-5 sm:p-6">
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden
+            className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface-container-high text-lg font-bold text-on-surface-muted"
+          >
+            {initial}
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-on-surface">
+                {business.name}
+              </h1>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[length:var(--font-size-caption)] font-semibold ${status.badgeClass}`}
+              >
+                {status.label}
+              </span>
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface">
-                  {business.name}
-                </h1>
-
-                {/* Status Badge */}
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border ${
-                    isVerified
-                      ? "bg-success/10 text-success border-success/30"
-                      : isSuspended
-                      ? "bg-danger/10 text-danger border-danger/30"
-                      : "bg-warning/10 text-warning border-warning/30"
-                  }`}
-                >
-                  {isVerified ? (
-                    <CheckCircle2 size={12} />
-                  ) : isSuspended ? (
-                    <XCircle size={12} />
-                  ) : (
-                    <Clock size={12} />
-                  )}
-                  <span>{business.deleted_at ? "Removed" : isVerified ? "Approved" : business.status === "pending" ? "Awaiting approval" : business.status ?? "Unknown"}</span>
-                </span>
-              </div>
-
-              {/* Store ID with copy */}
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-on-surface-muted">
-                <span className="font-medium">Store UUID:</span>
-                <span className="font-mono text-on-surface bg-surface-container px-2 py-0.5 rounded text-[length:var(--font-size-caption)]">
-                  {business.id}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyId}
-                  className="inline-flex items-center gap-1 text-[length:var(--font-size-caption)] text-brand-accent hover:underline cursor-pointer"
-                >
-                  {copiedId ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copiedId ? "Copied" : "Copy"}</span>
-                </button>
-              </div>
-
-              {/* Chips */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface uppercase tracking-wider">
-                  Type: {business.business_type.replace("_", " ")}
-                </span>
-                <span className="rounded-md bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface">
-                  Currency: {business.currency}
-                </span>
-                <span className="rounded-md bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface-muted">
-                  Created: {formatShortDate(business.created_at.split("T")[0])}
-                </span>
-              </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-on-surface-muted">
+              {businessType && <span>{businessType}</span>}
+              <span>{business.currency}</span>
+              <span>Joined {formatShortDate(business.created_at.split("T")[0])}</span>
+              <button
+                type="button"
+                onClick={() => void handleCopyId()}
+                className="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-0.5 font-mono text-[11px] text-on-surface-muted transition-colors hover:bg-surface-container-highest hover:text-on-surface"
+                title="Copy business ID"
+              >
+                {copiedId ? (
+                  <Check size={11} className="text-success" aria-hidden />
+                ) : (
+                  <Copy size={11} aria-hidden />
+                )}
+                <span className="max-w-[14rem] truncate">{business.id}</span>
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <Modal isOpen={showDeleteModal} onClose={() => { setShowDeleteModal(false); setDeleteConfirmation(""); }} title="Remove business access" variant="dialog">
+      <Modal
+        isOpen={showDeleteModal}
+        onClose={() => {
+          setShowDeleteModal(false);
+          setDeleteConfirmation("");
+        }}
+        title="Remove business access"
+        variant="dialog"
+      >
         <div className="flex flex-col gap-4">
-          <p className="text-[length:var(--font-size-body)] text-on-surface-muted">The owner and staff will lose access. Business records, including sales and stock history, will be kept. You can restore access later.</p>
-          <label htmlFor="business-delete-confirmation" className="flex flex-col gap-2 text-[length:var(--font-size-label)] font-medium text-on-surface">
-            Type <span className="font-bold">{business.name}</span> to confirm
-            <input id="business-delete-confirmation" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)]" />
+          <p className="text-sm text-on-surface-muted">
+            The owner and staff will lose access. Sales and stock records are kept, and you can restore access later.
+          </p>
+          <label
+            htmlFor="business-delete-confirmation"
+            className="flex flex-col gap-2 text-xs font-medium text-on-surface"
+          >
+            <span>
+              Type <strong className="font-semibold">{business.name}</strong> to confirm
+            </span>
+            <input
+              id="business-delete-confirmation"
+              value={deleteConfirmation}
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+              autoComplete="off"
+              className="min-h-11 rounded-xl bg-surface-container px-3.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-danger/40"
+            />
           </label>
           <div className="flex justify-end gap-2">
-            <RippleButton type="button" onClick={() => { setShowDeleteModal(false); setDeleteConfirmation(""); }} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-4 text-on-surface-muted">Cancel</RippleButton>
-            <RippleButton type="button" disabled={toggling || deleteConfirmation !== business.name} onClick={() => void handleSoftDeleteOrRestore()} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-danger px-4 font-semibold text-on-danger disabled:opacity-50">{toggling ? "Removing…" : "Remove business"}</RippleButton>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeleteModal(false);
+                setDeleteConfirmation("");
+              }}
+              className="inline-flex min-h-10 items-center rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={toggling || deleteConfirmation !== business.name}
+              onClick={() => void handleSoftDeleteOrRestore()}
+              className="inline-flex min-h-10 items-center rounded-full bg-danger px-4 text-xs font-semibold text-on-danger transition-all hover:brightness-105 disabled:opacity-50"
+            >
+              {toggling ? "Removing…" : "Remove business"}
+            </button>
           </div>
         </div>
       </Modal>
 
-      {/* Grid of Inspection Sections */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Card 1: Owner Profile */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-surface-container-low p-5 shadow-xs">
-          <div>
-            <div className="flex items-center gap-2 text-on-surface font-bold text-sm border-b border-border/60 pb-3">
-              <Users size={16} className="text-brand-accent" />
-              <span>Owner Account</span>
+      {/* Detail cards */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {/* Owner */}
+        <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-low p-5">
+          <h2 className="text-base font-semibold text-on-surface">Owner</h2>
+
+          <div className="flex flex-col gap-3">
+            <div>
+              <span className="text-xs font-medium text-on-surface-muted">Name</span>
+              <p className="mt-0.5 text-sm font-semibold text-on-surface">
+                {business.owner_name || "Unknown owner"}
+              </p>
             </div>
 
-            <div className="mt-4 flex flex-col gap-2.5">
-              <div>
-                <span className="text-[length:var(--font-size-caption)] text-on-surface-muted uppercase tracking-wider font-semibold">
-                  Full Name
-                </span>
-                <p className="text-sm font-semibold text-on-surface mt-0.5">
-                  {business.owner_name || "Unknown Owner"}
+            <div>
+              <span className="text-xs font-medium text-on-surface-muted">Email</span>
+              <p className="mt-0.5 break-all text-sm text-on-surface">
+                {business.owner_email || "Not available"}
+              </p>
+              {business.owner_email_verified != null && (
+                <p className="mt-0.5 text-xs text-on-surface-muted">
+                  {business.owner_email_verified ? "Verified" : "Verification pending"}
                 </p>
-              </div>
-
-              <div>
-                <span className="text-[length:var(--font-size-caption)] text-on-surface-muted uppercase tracking-wider font-semibold">
-                  Email
-                </span>
-                <p className="text-sm text-on-surface mt-0.5 break-all">
-                  {business.owner_email || "Not available"}
-                </p>
-                {business.owner_email_verified != null && (
-                  <p className="mt-1 text-xs text-on-surface-muted">
-                    {business.owner_email_verified ? "Email verified" : "Email verification pending"}
-                  </p>
-                )}
-                {isVerified && business.owner_email && (
-                  <button
-                    type="button"
-                    onClick={handleResendApproval}
-                    disabled={toggling}
-                    className="mt-2 inline-flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-brand-accent hover:bg-brand-container disabled:opacity-50"
-                  >
-                    <Mail size={14} aria-hidden />
-                    Resend approval email
-                  </button>
-                )}
-              </div>
-
-              <div>
-                <span className="text-[length:var(--font-size-caption)] text-on-surface-muted uppercase tracking-wider font-semibold">
-                  Role Privilege
-                </span>
-                <p className="text-xs font-mono text-on-surface mt-0.5">
-                  BUSINESS_OWNER
-                </p>
-              </div>
-
-              {business.owner_id && (
-                <div>
-                  <span className="text-[length:var(--font-size-caption)] text-on-surface-muted uppercase tracking-wider font-semibold">
-                    User UUID
-                  </span>
-                  <p className="text-[length:var(--font-size-caption)] font-mono text-on-surface-muted truncate mt-0.5">
-                    {business.owner_id}
-                  </p>
-                </div>
               )}
             </div>
-          </div>
 
-          <div className="mt-4 rounded-lg bg-surface-container p-2.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
-            Authenticated via Supabase Auth. Holds tenant admin privileges.
-          </div>
-        </div>
-
-        {/* Card 2: Operational Catalog Scale */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-surface-container-low p-5 shadow-xs">
-          <div>
-            <div className="flex items-center gap-2 text-on-surface font-bold text-sm border-b border-border/60 pb-3">
-              <Package size={16} className="text-brand-accent" />
-              <span>Operational Scale</span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-lg bg-surface-container p-2.5">
-                <span className="text-lg font-bold text-on-surface">{business.branch_count ?? 0}</span>
-                <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5 font-medium">Branches</p>
-              </div>
-
-              <div className="rounded-lg bg-surface-container p-2.5">
-                <span className="text-lg font-bold text-on-surface">{business.product_count ?? 0}</span>
-                <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5 font-medium">Products</p>
-              </div>
-
-              <div className="rounded-lg bg-surface-container p-2.5">
-                <span className="text-lg font-bold text-on-surface">{business.worker_count ?? 0}</span>
-                <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5 font-medium">Staff</p>
-              </div>
-            </div>
-
-            {/* Branch listing */}
-            {business.branches && business.branches.length > 0 && (
-              <div className="mt-4 flex flex-col gap-2">
-                <span className="text-[length:var(--font-size-caption)] text-on-surface-muted uppercase tracking-wider font-semibold">
-                  Branch Locations
-                </span>
-                <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1">
-                  {business.branches.map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between rounded-md bg-surface p-2 text-xs border border-border/50"
-                    >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <MapPin size={12} className="text-brand-accent shrink-0" />
-                        <span className="font-medium text-on-surface truncate">{b.name}</span>
-                      </div>
-                      <span className="text-[length:var(--font-size-caption)] text-on-surface-muted font-mono shrink-0">
-                        {b.is_active ? "Active" : "Inactive"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            {business.owner_id && (
+              <div>
+                <span className="text-xs font-medium text-on-surface-muted">Owner ID</span>
+                <p className="mt-0.5 truncate font-mono text-[11px] text-on-surface-muted">
+                  {business.owner_id}
+                </p>
               </div>
             )}
-          </div>
 
-          <div className="mt-4 rounded-lg bg-surface-container p-2.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
-            Independent stock & staff partitioning per branch.
+            {isVerified && business.owner_email && (
+              <button
+                type="button"
+                onClick={() => void handleResendApproval()}
+                disabled={toggling}
+                className="inline-flex w-fit min-h-10 items-center gap-1.5 rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
+              >
+                <Mail size={14} aria-hidden />
+                <span>Resend approval email</span>
+              </button>
+            )}
           </div>
-        </div>
+        </section>
 
-        {/* Card 3: Security & RLS Partitioning */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-surface-container-low p-5 shadow-xs">
-          <div>
-            <div className="flex items-center gap-2 text-on-surface font-bold text-sm border-b border-border/60 pb-3">
-              <ShieldCheck size={16} className="text-brand-accent" />
-              <span>Isolation & Ledger</span>
+        {/* Scale & branches */}
+        <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-low p-5">
+          <h2 className="text-base font-semibold text-on-surface">Scale</h2>
+
+          <dl className="divide-y divide-outline-variant/35 overflow-hidden rounded-xl bg-surface">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <dt className="text-xs font-medium text-on-surface-muted">Branches</dt>
+              <dd className="font-number text-base font-bold tabular-nums text-on-surface">
+                {business.branch_count ?? 0}
+              </dd>
             </div>
 
-            <div className="mt-4 flex flex-col gap-3 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-muted">Multi-Tenant Isolation:</span>
-                <span className="font-semibold text-success flex items-center gap-1">
-                  <CheckCircle2 size={12} />
-                  <span>RLS Enforced</span>
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-muted">Inventory Ledger:</span>
-                <span className="font-semibold text-on-surface">Append-Only Delta</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-muted">Offline Sync:</span>
-                <span className="font-semibold text-on-surface">Dexie + Serwist</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-on-surface-muted">Card/Wallet PCI Scope:</span>
-                <span className="font-semibold text-on-surface">Zero (Tag-Only)</span>
-              </div>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <dt className="text-xs font-medium text-on-surface-muted">Products</dt>
+              <dd className="font-number text-base font-bold tabular-nums text-on-surface">
+                {business.product_count ?? 0}
+              </dd>
             </div>
-          </div>
 
-          <div className="mt-4 rounded-lg bg-surface-container p-2.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
-            Strict row-level security isolates this tenant from all other shops.
-          </div>
-        </div>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <dt className="text-xs font-medium text-on-surface-muted">Staff</dt>
+              <dd className="font-number text-base font-bold tabular-nums text-on-surface">
+                {business.worker_count ?? 0}
+              </dd>
+            </div>
+          </dl>
+
+          {business.branches && business.branches.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-on-surface-muted">Branches</span>
+              <ul className="max-h-36 divide-y divide-outline-variant/35 overflow-y-auto rounded-xl bg-surface">
+                {business.branches.map((branch) => (
+                  <li key={branch.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <MapPin size={12} className="shrink-0 text-on-surface-muted" aria-hidden />
+                      <span className="truncate font-medium text-on-surface">{branch.name}</span>
+                    </div>
+                    <span className="shrink-0 text-[length:var(--font-size-caption)] text-on-surface-muted">
+                      {branch.is_active ? "Active" : "Inactive"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        {/* Safeguards */}
+        <section className="flex flex-col gap-4 rounded-2xl bg-surface-container-low p-5">
+          <h2 className="text-base font-semibold text-on-surface">Safeguards</h2>
+
+          <dl className="flex flex-col gap-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-on-surface-muted">Data isolation</dt>
+              <dd className="inline-flex items-center gap-1 font-semibold text-success">
+                <CheckCircle2 size={12} aria-hidden />
+                <span>Active</span>
+              </dd>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-on-surface-muted">Stock ledger</dt>
+              <dd className="font-semibold text-on-surface">Append-only</dd>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-on-surface-muted">Offline mode</dt>
+              <dd className="font-semibold text-on-surface">Enabled</dd>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-on-surface-muted">Card storage</dt>
+              <dd className="font-semibold text-on-surface">None</dd>
+            </div>
+          </dl>
+
+          <p className="mt-auto rounded-xl bg-surface-container px-3 py-2.5 text-xs text-on-surface-muted">
+            This store&apos;s data is isolated from every other business.
+          </p>
+        </section>
       </div>
     </div>
   );

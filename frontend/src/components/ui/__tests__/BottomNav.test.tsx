@@ -83,10 +83,14 @@ describe("BottomNav component", () => {
     render(<BottomNav />);
 
     expect(screen.getByText("Home")).toBeDefined();
-    expect(screen.getByText("Sell")).toBeDefined();
     expect(screen.getByText("Products")).toBeDefined();
+    expect(screen.getByText("Sell")).toBeDefined();
     expect(screen.getByText("Reports")).toBeDefined();
     expect(screen.getByText("More")).toBeDefined();
+
+    // Sell sits in the center slot (index 2); Products sits in slot 1.
+    const labels = screen.getAllByRole("link").map((el) => el.textContent?.trim());
+    expect(labels.slice(0, 4)).toEqual(["Home", "Products", "Sell", "Reports"]);
 
     // Active tab has aria-current="page"
     const dashboardLink = screen.getByRole("link", { name: /home/i });

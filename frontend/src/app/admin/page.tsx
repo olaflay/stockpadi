@@ -4,20 +4,11 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { callBackend } from "@/features/auth/backend-client";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { RippleButton } from "@/components/ui/Ripple";
+import { SearchBar } from "@/components/ui/SearchBar";
 import {
-  Search,
-  Power,
-  ShieldAlert,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Building2,
-  Store,
+  ChevronRight,
   RefreshCw,
-  ExternalLink,
-  Users,
-  Mail,
+  ShieldAlert,
   Copy,
   Check,
 } from "lucide-react";
@@ -38,15 +29,40 @@ interface Tenant {
   owner_email?: string;
 }
 
+type StatusFilter = "all" | "verified" | "pending" | "suspended";
+
+function formatBusinessType(raw: string): string {
+  const spaced = raw.replaceAll("_", " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "";
+}
+
+function getStatusMeta(tenant: Tenant): { label: string; badgeClass: string } {
+  if (tenant.deleted_at) {
+    return { label: "Removed", badgeClass: "bg-danger-container/80 text-on-danger-container" };
+  }
+  if (tenant.status === "pending") {
+    return { label: "Pending", badgeClass: "bg-warning-container/80 text-on-warning-container" };
+  }
+  if (tenant.status === "verified") {
+    return { label: "Active", badgeClass: "bg-success-container/80 text-on-success-container" };
+  }
+  if (tenant.status === "rejected") {
+    return { label: "Rejected", badgeClass: "bg-danger-container/80 text-on-danger-container" };
+  }
+  if (tenant.status === "suspended" || !tenant.is_active) {
+    return { label: "Suspended", badgeClass: "bg-danger-container/80 text-on-danger-container" };
+  }
+  return { label: "Active", badgeClass: "bg-success-container/80 text-on-success-container" };
+}
+
 export default function SuperAdminTenantsPage() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "verified" | "suspended" | "pending">("all");
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fetchTenants = useCallback(async (isSilent = false) => {
@@ -56,7 +72,7 @@ export default function SuperAdminTenantsPage() {
       const result = await callBackend<{ businesses: Tenant[] }>("platform-api", { action: "list_businesses" });
       setTenants(result.businesses || []);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to load tenants.", "danger");
+      showToast(err instanceof Error ? err.message : "Failed to load businesses.", "danger");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -70,7 +86,7 @@ export default function SuperAdminTenantsPage() {
         const result = await callBackend<{ businesses: Tenant[] }>("platform-api", { action: "list_businesses" });
         if (!ignore) setTenants(result.businesses || []);
       } catch (err) {
-        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load tenants.", "danger");
+        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load businesses.", "danger");
       } finally {
         if (!ignore) {
           setLoading(false);
@@ -82,428 +98,314 @@ export default function SuperAdminTenantsPage() {
     return () => { ignore = true; };
   }, [showToast]);
 
-  async function toggleTenantStatus(tenantId: string, currentStatus: boolean, e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setTogglingId(tenantId);
+  async function updateStatus(tenantId: string, nextActive: boolean, wasPending: boolean) {
+    setBusyId(tenantId);
     try {
-      const newStatus = !currentStatus;
       const result = await callBackend<{ welcomeEmailSent?: boolean }>("platform-api", {
         action: "set_business_status",
         businessId: tenantId,
-        status: newStatus ? "verified" : "suspended",
+        status: nextActive ? "verified" : "suspended",
       });
 
+      const emailWarning = result.welcomeEmailSent === false;
       showToast(
-        newStatus
-          ? result.welcomeEmailSent === false
-            ? "Store activated. Open the store to resend the approval email."
-            : result.welcomeEmailSent ? "Store activated and approval email sent." : "Store is active."
-          : "Store suspended.",
-        newStatus && result.welcomeEmailSent !== false ? "success" : "warning"
+        nextActive
+          ? emailWarning
+            ? `${wasPending ? "Business approved" : "Business activated"}. Open it to resend the email.`
+            : result.welcomeEmailSent
+              ? `${wasPending ? "Business approved" : "Business activated"} and email sent.`
+              : wasPending ? "Business approved." : "Business activated."
+          : "Business suspended.",
+        nextActive && !emailWarning ? "success" : "warning"
       );
 
       setTenants((prev) =>
         prev.map((t) =>
           t.id === tenantId
-            ? { ...t, is_active: newStatus, status: newStatus ? "verified" : "suspended" }
+            ? { ...t, is_active: nextActive, status: nextActive ? "verified" : "suspended" }
             : t
         )
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to update store status.", "danger");
+      showToast(err instanceof Error ? err.message : "Could not update business status.", "danger");
     } finally {
-      setTogglingId(null);
+      setBusyId(null);
     }
   }
 
-  async function approveTenant(tenantId: string, e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setApprovingId(tenantId);
-    try {
-      const result = await callBackend<{ welcomeEmailSent?: boolean }>("platform-api", {
-        action: "set_business_status",
-        businessId: tenantId,
-        status: "verified",
-      });
-      showToast(
-        result.welcomeEmailSent === false
-          ? "Store approved. Open the store to resend the approval email."
-          : result.welcomeEmailSent ? "Store approved and approval email sent." : "Store is approved.",
-        result.welcomeEmailSent === false ? "warning" : "success"
-      );
-      setTenants((prev) =>
-        prev.map((t) =>
-          t.id === tenantId
-            ? { ...t, is_active: true, status: "verified" }
-            : t
-        )
-      );
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to approve store.", "danger");
-    } finally {
-      setApprovingId(null);
-    }
-  }
-
-  async function restoreTenant(tenant: Tenant, e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    setTogglingId(tenant.id);
+  async function restoreTenant(tenant: Tenant) {
+    setBusyId(tenant.id);
     try {
       await callBackend("platform-api", { action: "restore_business", businessId: tenant.id, confirmation: tenant.name });
-      setTenants((items) => items.map((item) => item.id === tenant.id ? { ...item, deleted_at: null, is_active: true, status: "verified" } : item));
-      showToast("Business access restored.", "success");
+      setTenants((items) =>
+        items.map((item) =>
+          item.id === tenant.id ? { ...item, deleted_at: null, is_active: true, status: "verified" } : item
+        )
+      );
+      showToast("Business restored.", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not restore this business.", "danger");
     } finally {
-      setTogglingId(null);
+      setBusyId(null);
     }
   }
 
-  function handleCopyId(id: string, e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    navigator.clipboard.writeText(id);
-    setCopiedId(id);
-    showToast("Store ID copied to clipboard", "neutral");
-    setTimeout(() => setCopiedId(null), 2000);
+  async function handleCopyId(id: string) {
+    try {
+      await navigator.clipboard?.writeText(id);
+      setCopiedId(id);
+      showToast("Business ID copied.", "neutral");
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000);
+    } catch {
+      showToast("Could not copy ID.", "warning");
+    }
   }
 
-  // Summary Metrics
   const metrics = useMemo(() => {
     const total = tenants.length;
     // Status is the source of truth; is_active is also true for 'pending'.
     const verified = tenants.filter((t) => t.status === "verified").length;
-    const suspended = tenants.filter((t) => t.status === "suspended" || (!t.is_active && t.status !== "pending")).length;
     const pending = tenants.filter((t) => t.status === "pending").length;
-    return { total, verified, suspended, pending };
+    const suspended = tenants.filter((t) => t.status === "suspended" || (!t.is_active && t.status !== "pending")).length;
+    return { total, verified, pending, suspended };
   }, [tenants]);
 
-  // Filtered List
   const filteredTenants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return tenants.filter((t) => {
-      const matchesSearch =
-        t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.owner_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.owner_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.business_type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.id.toLowerCase().includes(searchQuery.toLowerCase());
-
-      if (!matchesSearch) return false;
+      if (q) {
+        const matches =
+          t.name.toLowerCase().includes(q) ||
+          t.owner_name?.toLowerCase().includes(q) ||
+          t.owner_email?.toLowerCase().includes(q) ||
+          t.business_type.toLowerCase().includes(q) ||
+          t.id.toLowerCase().includes(q);
+        if (!matches) return false;
+      }
 
       if (statusFilter === "verified") return t.status === "verified";
-      if (statusFilter === "suspended") return t.status === "suspended" || (!t.is_active && t.status !== "pending");
       if (statusFilter === "pending") return t.status === "pending";
+      if (statusFilter === "suspended") return t.status === "suspended" || (!t.is_active && t.status !== "pending");
       return true;
     });
   }, [tenants, searchQuery, statusFilter]);
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-6">
-        <div className="flex justify-between items-center">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-9 w-24" />
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-4 w-64" />
+          </div>
+          <Skeleton className="h-10 w-24 rounded-full" />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
-          <Skeleton className="h-24 w-full rounded-xl" />
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+          <Skeleton className="h-20 rounded-2xl" />
+          <Skeleton className="h-20 rounded-2xl" />
+          <Skeleton className="h-20 rounded-2xl" />
+          <Skeleton className="h-20 rounded-2xl" />
         </div>
-        <Skeleton className="h-12 w-full rounded-xl" />
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-28 w-full rounded-xl" />
-          <Skeleton className="h-28 w-full rounded-xl" />
-          <Skeleton className="h-28 w-full rounded-xl" />
-        </div>
+        <Skeleton className="h-14 rounded-full" />
+        <Skeleton className="h-64 rounded-2xl" />
       </div>
     );
   }
 
+  const statTiles: {
+    id: StatusFilter;
+    label: string;
+    count: number;
+    tone: string;
+    ring: string;
+  }[] = [
+    { id: "all", label: "Total", count: metrics.total, tone: "bg-surface-container-low text-on-surface", ring: "ring-on-surface/25" },
+    { id: "verified", label: "Active", count: metrics.verified, tone: "bg-success-container/70 text-on-success-container", ring: "ring-success/50" },
+    { id: "pending", label: "Pending", count: metrics.pending, tone: "bg-warning-container/70 text-on-warning-container", ring: "ring-warning/50" },
+    { id: "suspended", label: "Suspended", count: metrics.suspended, tone: "bg-danger-container/70 text-on-danger-container", ring: "ring-danger/50" },
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Title & Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface">
-            Tenant Directory
-          </h1>
-          <p className="text-xs sm:text-sm text-on-surface-muted mt-0.5">
-            Monitor, inspect, and manage tenant organizations across {getBrandingConfig().businessName}.
+          <h1 className="text-2xl font-bold tracking-tight text-on-surface">Businesses</h1>
+          <p className="mt-0.5 text-sm text-on-surface-muted">
+            Manage stores on {getBrandingConfig().businessName}.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => fetchTenants(true)}
+          onClick={() => void fetchTenants(true)}
           disabled={refreshing}
-          className="inline-flex items-center self-start sm:self-auto gap-2 rounded-lg border border-border/70 bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
         >
-          <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-accent" : ""} />
+          <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-accent" : ""} aria-hidden />
           <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
         </button>
       </div>
 
-      {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {/* Total Tenants */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-surface-container-low p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-muted">Total Stores</span>
-            <Building2 size={16} className="text-on-surface-muted" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold text-on-surface">{metrics.total}</p>
-        </div>
-
-        {/* Verified / Active */}
-        <div className="flex flex-col justify-between rounded-xl border border-success/30 bg-success/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-success">Active & Verified</span>
-            <CheckCircle2 size={16} className="text-success" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold text-success">{metrics.verified}</p>
-        </div>
-
-        {/* Suspended */}
-        <div className="flex flex-col justify-between rounded-xl border border-danger/30 bg-danger/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-danger">Suspended</span>
-            <XCircle size={16} className="text-danger" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold text-danger">{metrics.suspended}</p>
-        </div>
-
-        {/* Pending Review */}
-        <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-surface-container-low p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-on-surface-muted">Pending Review</span>
-            <Clock size={16} className="text-warning" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold text-on-surface">{metrics.pending}</p>
-        </div>
-      </div>
-
-      {/* Search & Status Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        {/* Search Input */}
-        <div className="relative flex-1">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted" />
-          <input
-            type="search"
-            placeholder="Search stores by name, owner, type, or ID…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full min-h-[42px] rounded-lg border border-border bg-surface pl-[2.625rem] pr-4 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all"
-          />
-        </div>
-
-        {/* Segmented Status Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto rounded-lg border border-border/80 bg-surface-container-low p-1 self-start sm:self-auto no-scrollbar">
-          {(
-            [
-              { id: "all", label: "All", count: metrics.total },
-              { id: "verified", label: "Active", count: metrics.verified },
-              { id: "suspended", label: "Suspended", count: metrics.suspended },
-              { id: "pending", label: "Pending", count: metrics.pending },
-            ] as const
-          ).map((tab) => (
+      {/* Summary tiles also act as the single status filter */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3" role="group" aria-label="Filter businesses by status">
+        {statTiles.map((tile) => {
+          const active = statusFilter === tile.id;
+          return (
             <button
-              key={tab.id}
+              key={tile.id}
               type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`min-h-[32px] inline-flex items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-all cursor-pointer ${
-                statusFilter === tab.id
-                  ? "bg-brand-accent text-brand-accent-contrast shadow-xs"
-                  : "text-on-surface-muted hover:text-on-surface"
+              onClick={() => setStatusFilter(tile.id)}
+              aria-pressed={active}
+              className={`flex flex-col items-start justify-between rounded-2xl p-4 text-left transition-all active:scale-[0.98] ${tile.tone} ${
+                active ? `ring-2 ${tile.ring}` : "hover:brightness-97"
               }`}
             >
-              <span>{tab.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[length:var(--font-size-caption)] ${
-                  statusFilter === tab.id
-                    ? "bg-brand-accent-contrast/20 text-brand-accent-contrast"
-                    : "bg-surface-container text-on-surface-muted"
-                }`}
-              >
-                {tab.count}
+              <span className="text-xs font-medium opacity-80">{tile.label}</span>
+              <span className="mt-2 font-number text-2xl font-bold leading-none tabular-nums sm:text-3xl">
+                {tile.count}
               </span>
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
-      {/* Tenant Cards List */}
+      <SearchBar
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="Search businesses, owners, or ID"
+        ariaLabel="Search businesses by name, owner, email, type, or ID"
+        shape="standalone"
+      />
+
       {filteredTenants.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-surface-container-low/50 py-12 px-4 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface-container text-on-surface-muted mb-3">
-            <ShieldAlert size={26} />
-          </div>
-          <p className="text-base font-semibold text-on-surface">No matching tenants</p>
-          <p className="mt-1 text-xs sm:text-sm text-on-surface-muted max-w-sm">
-            {searchQuery
-              ? `No businesses matched "${searchQuery}". Try a different keyword.`
-              : "No businesses found in this category."}
+        <div className="flex flex-col items-center justify-center rounded-2xl bg-surface-container-low px-6 py-14 text-center">
+          <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-container-high text-on-surface-muted">
+            <ShieldAlert size={22} aria-hidden />
+          </span>
+          <p className="text-base font-semibold text-on-surface">No businesses found</p>
+          <p className="mt-1 max-w-sm text-sm text-on-surface-muted">
+            {searchQuery.trim()
+              ? `Nothing matched "${searchQuery.trim()}".`
+              : "No businesses in this view right now."}
           </p>
-          {searchQuery && (
+          {(searchQuery.trim() || statusFilter !== "all") && (
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand-accent/50 bg-brand-accent/10 px-4 py-2 text-xs font-semibold text-brand-accent hover:bg-brand-accent/15 transition-all cursor-pointer"
+              onClick={() => {
+                setSearchQuery("");
+                setStatusFilter("all");
+              }}
+              className="mt-4 inline-flex min-h-10 items-center rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
             >
-              Clear filter
+              Show all businesses
             </button>
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <ul className="divide-y divide-outline-variant/35 overflow-hidden rounded-2xl bg-surface-container-low">
           {filteredTenants.map((tenant) => {
-            const isVerified = tenant.status === "verified";
-            const isSuspended = tenant.deleted_at || tenant.status === "suspended" || (!tenant.is_active && tenant.status !== "pending");
+            const status = getStatusMeta(tenant);
             const isPending = tenant.status === "pending";
+            const isBusy = busyId === tenant.id;
+            const businessType = formatBusinessType(tenant.business_type);
+            const initial = tenant.name.trim().slice(0, 1).toLocaleUpperCase() || "B";
 
             return (
-              <div
+              <li
                 key={tenant.id}
-                className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-surface-container-low p-4 sm:p-5 hover:border-brand-accent/40 hover:bg-surface-container/70 transition-all shadow-xs"
+                className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-surface-container/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
-                {/* Store Profile Column */}
-                <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-accent/10 text-brand-accent border border-brand-accent/20">
-                    <Store size={20} />
-                  </div>
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span
+                    aria-hidden
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-sm font-bold text-on-surface-muted"
+                  >
+                    {initial}
+                  </span>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/admin/businesses/${tenant.id}`}
-                        className="text-base font-bold text-on-surface hover:text-brand-accent transition-colors truncate"
+                        className="truncate text-base font-semibold text-on-surface transition-colors hover:text-brand-accent"
                       >
                         {tenant.name}
                       </Link>
-
-                      {/* Status Badge */}
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[length:var(--font-size-caption)] font-semibold border ${
-                          isVerified
-                            ? "bg-success/10 text-success border-success/30"
-                            : isSuspended
-                            ? "bg-danger/10 text-danger border-danger/30"
-                            : "bg-warning/10 text-warning border-warning/30"
-                        }`}
+                        className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[length:var(--font-size-caption)] font-semibold ${status.badgeClass}`}
                       >
-                        {isVerified ? (
-                          <CheckCircle2 size={11} />
-                        ) : isSuspended ? (
-                          <XCircle size={11} />
-                        ) : (
-                          <Clock size={11} />
-                        )}
-                        <span>{tenant.deleted_at ? "Removed" : tenant.status ?? (tenant.is_active ? "verified" : "suspended")}</span>
-                      </span>
-
-                      {/* Business Type Badge */}
-                      <span className="rounded-md bg-surface-container px-2 py-0.5 text-[length:var(--font-size-caption)] font-medium text-on-surface-muted uppercase tracking-wider">
-                        {tenant.business_type.replace("_", " ")}
+                        {status.label}
                       </span>
                     </div>
 
-                    {/* Metadata Subtitle */}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-y-1 gap-x-3 text-xs text-on-surface-muted">
-                      <span className="flex items-center gap-1 text-on-surface">
-                        <Users size={12} className="text-on-surface-muted" />
-                        <span className="font-medium">{tenant.owner_name || "Unknown Owner"}</span>
-                      </span>
-
-                      {tenant.owner_email && (
-                        <>
-                          <span>•</span>
-                          <span className="flex items-center gap-1 break-all">
-                            <Mail size={12} aria-hidden />
-                            {tenant.owner_email}
-                          </span>
-                        </>
-                      )}
-
-                      <span>•</span>
-
-                      <span>Registered: {formatShortDate(tenant.created_at.split("T")[0])}</span>
-
-                      <span>•</span>
-
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-on-surface-muted">
+                      <span>{tenant.owner_name || "No owner"}</span>
+                      {tenant.owner_email && <span className="break-all">{tenant.owner_email}</span>}
+                      {businessType && <span>{businessType}</span>}
+                      <span>{formatShortDate(tenant.created_at.split("T")[0])}</span>
                       <button
                         type="button"
-                        onClick={(e) => handleCopyId(tenant.id, e)}
-                        className="inline-flex items-center gap-1 text-[length:var(--font-size-caption)] font-mono text-on-surface-muted hover:text-on-surface transition-colors cursor-pointer"
-                        title="Click to copy full ID"
+                        onClick={() => void handleCopyId(tenant.id)}
+                        className="inline-flex items-center gap-1 rounded px-1 font-mono text-[11px] text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
+                        title="Copy business ID"
                       >
                         {copiedId === tenant.id ? (
-                          <Check size={11} className="text-success" />
+                          <Check size={11} className="text-success" aria-hidden />
                         ) : (
-                          <Copy size={11} />
+                          <Copy size={11} aria-hidden />
                         )}
-                        <span>{tenant.id.slice(0, 8)}…</span>
+                        <span>{tenant.id.slice(0, 8)}</span>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Actions Column */}
-                <div className="flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border/50">
-                  {/* View Details Link */}
+                <div className="flex shrink-0 items-center justify-end gap-2 pl-[3.25rem] sm:pl-0">
+                  {isPending ? (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void updateStatus(tenant.id, true, true)}
+                      className="inline-flex min-h-10 items-center rounded-full bg-brand-accent px-4 text-xs font-semibold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+                    >
+                      {isBusy ? "Approving…" : "Approve"}
+                    </button>
+                  ) : tenant.deleted_at ? (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void restoreTenant(tenant)}
+                      className="inline-flex min-h-10 items-center rounded-full bg-success-container px-4 text-xs font-semibold text-on-success-container transition-all hover:brightness-95 disabled:opacity-50"
+                    >
+                      {isBusy ? "Restoring…" : "Restore"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void updateStatus(tenant.id, !tenant.is_active, false)}
+                      className={`inline-flex min-h-10 items-center rounded-full px-4 text-xs font-semibold transition-all disabled:opacity-50 ${
+                        tenant.is_active
+                          ? "bg-danger-container/80 text-on-danger-container hover:bg-danger-container"
+                          : "bg-success-container text-on-success-container hover:brightness-95"
+                      }`}
+                    >
+                      {isBusy ? "Updating…" : tenant.is_active ? "Suspend" : "Activate"}
+                    </button>
+                  )}
+
                   <Link
                     href={`/admin/businesses/${tenant.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors shadow-xs"
+                    className="inline-flex min-h-10 items-center gap-0.5 rounded-full bg-surface-container-high pl-3.5 pr-2.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
                   >
-                    <span>Inspect</span>
-                    <ExternalLink size={13} />
+                    <span>Open</span>
+                    <ChevronRight size={14} aria-hidden />
                   </Link>
-
-                  {/* Status Toggle / Approve Button */}
-                  {isPending ? (
-                    <RippleButton
-                      type="button"
-                      onClick={(e) => approveTenant(tenant.id, e)}
-                      disabled={approvingId === tenant.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border border-success/40 bg-success/10 text-success hover:bg-success/20 transition-all cursor-pointer shadow-xs"
-                      title="Approve this store"
-                    >
-                      <CheckCircle2 size={13} />
-                      <span>{approvingId === tenant.id ? "Approving…" : "Approve"}</span>
-                    </RippleButton>
-                  ) : tenant.deleted_at ? (
-                    <RippleButton
-                      type="button"
-                      onClick={(event) => void restoreTenant(tenant, event)}
-                      disabled={togglingId === tenant.id}
-                      className="inline-flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs font-semibold text-success disabled:opacity-50"
-                    >
-                      <Power size={13} aria-hidden />
-                      <span>{togglingId === tenant.id ? "Restoring…" : "Restore"}</span>
-                    </RippleButton>
-                  ) : (
-                    <RippleButton
-                      type="button"
-                      onClick={(e) => toggleTenantStatus(tenant.id, tenant.is_active, e)}
-                      disabled={togglingId === tenant.id}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold border transition-all cursor-pointer shadow-xs ${
-                        tenant.is_active
-                          ? "border-danger/40 bg-danger/10 text-danger hover:bg-danger/20"
-                          : "border-success/40 bg-success/10 text-success hover:bg-success/20"
-                      }`}
-                      title={tenant.is_active ? "Suspend this business" : "Activate this business"}
-                    >
-                      <Power size={13} />
-                      <span>{tenant.is_active ? "Suspend" : "Activate"}</span>
-                    </RippleButton>
-                  )}
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

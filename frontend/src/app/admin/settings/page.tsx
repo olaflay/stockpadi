@@ -11,10 +11,6 @@ import {
   Zap,
   RefreshCw,
   CheckCircle2,
-  HardDrive,
-  Cpu,
-  Layers,
-  Lock,
   Download,
 } from "lucide-react";
 import { getBrandingConfig } from "@/config/branding";
@@ -36,6 +32,7 @@ export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState<SystemStats | null>(null);
+  const brand = getBrandingConfig().businessName;
 
   const fetchStats = useCallback(async (isSilent = false) => {
     if (!isSilent) setLoading(true);
@@ -46,7 +43,7 @@ export default function AdminSettingsPage() {
       });
       setStats(res.stats);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to load platform stats.", "danger");
+      showToast(err instanceof Error ? err.message : "Failed to load platform health.", "danger");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -62,7 +59,7 @@ export default function AdminSettingsPage() {
         });
         if (!ignore) setStats(res.stats);
       } catch (err) {
-        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load platform stats.", "danger");
+        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load platform health.", "danger");
       } finally {
         if (!ignore) {
           setLoading(false);
@@ -76,7 +73,6 @@ export default function AdminSettingsPage() {
 
   function handleExportAudit() {
     if (!stats) return;
-    const brand = getBrandingConfig().businessName;
     const exportData = {
       system: `${brand} Platform`,
       exported_at: new Date().toISOString(),
@@ -87,232 +83,191 @@ export default function AdminSettingsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${brand.toLowerCase()}-platform-audit-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${brand.toLowerCase()}-platform-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("Audit file downloaded.", "success");
+    showToast("Snapshot downloaded.", "success");
   }
 
+  const healthLabel = loading
+    ? "Checking…"
+    : stats?.status === "degraded"
+      ? "Degraded"
+      : stats
+        ? "Healthy"
+        : "Unavailable";
+
+  const services = [
+    { label: "Database", detail: "Supabase Cloud", icon: Server, state: healthLabel },
+    { label: "Access rules", detail: "Row-level security", icon: ShieldCheck, state: "Active" },
+    { label: "Stock ledger", detail: "Append-only history", icon: Database, state: "Active" },
+    { label: "Hosting", detail: "Vercel", icon: Zap, state: "Active" },
+  ];
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Title & Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface">
-            Platform Health & Infrastructure
-          </h1>
-          <p className="text-xs sm:text-sm text-on-surface-muted mt-0.5">
-            Operational status and telemetry for the shared multi-tenant cloud cluster.
+          <h1 className="text-2xl font-bold tracking-tight text-on-surface">Health</h1>
+          <p className="mt-0.5 text-sm text-on-surface-muted">
+            Platform status and summary for {brand}.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => fetchStats(true)}
+          onClick={() => void fetchStats(true)}
           disabled={refreshing}
-          className="inline-flex items-center self-start sm:self-auto gap-2 rounded-lg border border-border/80 bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
         >
-          <RefreshCw size={13} className={refreshing ? "animate-spin text-brand-accent" : ""} />
-          <span>{refreshing ? "Checking…" : "Run Health Check"}</span>
+          <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-accent" : ""} aria-hidden />
+          <span>{refreshing ? "Checking…" : "Refresh"}</span>
         </button>
       </div>
 
-      {/* Infrastructure Core Services Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Service 1 */}
-        <div className="flex flex-col justify-between rounded-xl border border-success/30 bg-success/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-success">Managed Backend</span>
-            <Server size={16} className="text-success" />
+      {/* Core service tiles */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        {services.map(({ label, detail, icon: Icon, state }) => (
+          <div
+            key={label}
+            className="flex flex-col justify-between rounded-2xl bg-success-container/55 p-4 text-on-success-container"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium opacity-85">{label}</span>
+              <Icon size={16} className="shrink-0 opacity-85" aria-hidden />
+            </div>
+            <div className="mt-3">
+              <p className="text-sm font-semibold text-on-surface">{detail}</p>
+              <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium">
+                <CheckCircle2 size={12} aria-hidden />
+                <span>{state}</span>
+              </p>
+            </div>
           </div>
-          <div className="mt-3">
-            <p className="text-sm font-bold text-on-surface">Supabase Cloud</p>
-            <p className="text-[length:var(--font-size-caption)] text-success flex items-center gap-1 mt-0.5 font-medium">
-              <CheckCircle2 size={12} />
-              <span>Operational (Healthy)</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Service 2 */}
-        <div className="flex flex-col justify-between rounded-xl border border-success/30 bg-success/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-success">Tenant Isolation</span>
-            <ShieldCheck size={16} className="text-success" />
-          </div>
-          <div className="mt-3">
-            <p className="text-sm font-bold text-on-surface">Postgres RLS</p>
-            <p className="text-[length:var(--font-size-caption)] text-success flex items-center gap-1 mt-0.5 font-medium">
-              <CheckCircle2 size={12} />
-              <span>Zero-Leak Partitioning</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Service 3 */}
-        <div className="flex flex-col justify-between rounded-xl border border-success/30 bg-success/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-success">Ledger System</span>
-            <Database size={16} className="text-success" />
-          </div>
-          <div className="mt-3">
-            <p className="text-sm font-bold text-on-surface">Append-Only Delta</p>
-            <p className="text-[length:var(--font-size-caption)] text-success flex items-center gap-1 mt-0.5 font-medium">
-              <CheckCircle2 size={12} />
-              <span>Immutable Ledger</span>
-            </p>
-          </div>
-        </div>
-
-        {/* Service 4 */}
-        <div className="flex flex-col justify-between rounded-xl border border-success/30 bg-success/5 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-success">Application Host</span>
-            <Zap size={16} className="text-success" />
-          </div>
-          <div className="mt-3">
-            <p className="text-sm font-bold text-on-surface">Vercel Edge</p>
-            <p className="text-[length:var(--font-size-caption)] text-success flex items-center gap-1 mt-0.5 font-medium">
-              <CheckCircle2 size={12} />
-              <span>Git-Push Automated</span>
-            </p>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Cluster Telemetry */}
-      <div className="rounded-2xl border border-border/80 bg-surface-container-low p-5 sm:p-6 shadow-xs">
-        <div className="flex items-center justify-between pb-3 border-b border-border/60">
-          <div className="flex items-center gap-2">
-            <Layers size={18} className="text-brand-accent" />
-            <span className="text-sm font-bold text-on-surface">Cluster Telemetry</span>
-          </div>
+      {/* Summary counts */}
+      <section className="rounded-2xl bg-surface-container-low p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-on-surface">Summary</h2>
           {stats?.checked_at && (
-            <span className="text-[length:var(--font-size-caption)] text-on-surface-muted">
-              Last probe: {new Date(stats.checked_at).toLocaleTimeString()}
+            <span className="text-xs tabular-nums text-on-surface-muted">
+              Updated {new Date(stats.checked_at).toLocaleTimeString()}
             </span>
           )}
         </div>
 
         {loading ? (
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Skeleton className="h-20 w-full rounded-xl" />
-            <Skeleton className="h-20 w-full rounded-xl" />
-            <Skeleton className="h-20 w-full rounded-xl" />
-            <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
           </div>
         ) : (
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-surface p-3.5 border border-border/60">
-              <span className="text-xs font-medium text-on-surface-muted">Total Businesses</span>
-              <p className="mt-1 text-2xl font-bold text-on-surface">{stats?.total_tenants ?? 0}</p>
-              <p className="text-[length:var(--font-size-caption)] text-success mt-0.5 font-medium">
-                {stats?.verified_tenants ?? 0} active & verified
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <div className="rounded-xl bg-surface p-4">
+              <span className="text-xs font-medium text-on-surface-muted">Businesses</span>
+              <p className="mt-1 font-number text-2xl font-bold leading-none tabular-nums text-on-surface">
+                {stats?.total_tenants ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-success">
+                {stats?.verified_tenants ?? 0} active
               </p>
             </div>
 
-            <div className="rounded-xl bg-surface p-3.5 border border-border/60">
-              <span className="text-xs font-medium text-on-surface-muted">Total Users</span>
-              <p className="mt-1 text-2xl font-bold text-on-surface">{stats?.total_users ?? 0}</p>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">Across all tenants</p>
+            <div className="rounded-xl bg-surface p-4">
+              <span className="text-xs font-medium text-on-surface-muted">Users</span>
+              <p className="mt-1 font-number text-2xl font-bold leading-none tabular-nums text-on-surface">
+                {stats?.total_users ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-on-surface-muted">All stores</p>
             </div>
 
-            <div className="rounded-xl bg-surface p-3.5 border border-border/60">
-              <span className="text-xs font-medium text-on-surface-muted">Total Products</span>
-              <p className="mt-1 text-2xl font-bold text-on-surface">{stats?.total_products ?? 0}</p>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">Catalog items tracked</p>
+            <div className="rounded-xl bg-surface p-4">
+              <span className="text-xs font-medium text-on-surface-muted">Products</span>
+              <p className="mt-1 font-number text-2xl font-bold leading-none tabular-nums text-on-surface">
+                {stats?.total_products ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-on-surface-muted">Tracked items</p>
             </div>
 
-            <div className="rounded-xl bg-surface p-3.5 border border-border/60">
-              <span className="text-xs font-medium text-on-surface-muted">Broadcast Alerts</span>
-              <p className="mt-1 text-2xl font-bold text-on-surface">{stats?.total_broadcasts ?? 0}</p>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">Platform announcements</p>
+            <div className="rounded-xl bg-surface p-4">
+              <span className="text-xs font-medium text-on-surface-muted">Announcements</span>
+              <p className="mt-1 font-number text-2xl font-bold leading-none tabular-nums text-on-surface">
+                {stats?.total_broadcasts ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-on-surface-muted">Sent</p>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Security & Architectural Invariants */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Architectural Card */}
-        <div className="rounded-xl border border-border/80 bg-surface-container-low p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-on-surface pb-3 border-b border-border/60">
-              <Lock size={16} className="text-brand-accent" />
-              <span>Locked Architectural Decisions</span>
-            </div>
-            <ul className="mt-3 flex flex-col gap-2 text-xs text-on-surface-muted">
-              <li className="flex items-start gap-2">
-                <span className="text-brand-accent font-bold">•</span>
-                <span>
-                  <strong className="text-on-surface">Append-Only Stock Movements:</strong> Zero mutable quantity columns. Stock totals are derived from delta mergings.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-brand-accent font-bold">•</span>
-                <span>
-                  <strong className="text-on-surface">Zero PCI Scope:</strong> Payment methods are saved purely as tags. Live card data is never processed or stored.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-brand-accent font-bold">•</span>
-                <span>
-                  <strong className="text-on-surface">Online-Only Voids & Refunds:</strong> To preserve ledger integrity, voids require an online connection.
-                </span>
-              </li>
-            </ul>
-          </div>
-          <div className="mt-4 rounded-lg bg-surface-container p-2.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
-            Governed strictly by `.agents/rules/` within the repository root.
-          </div>
-        </div>
+      {/* Safeguards & tools */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <section className="rounded-2xl bg-surface-container-low p-5">
+          <h2 className="text-base font-semibold text-on-surface">Key safeguards</h2>
+          <ul className="mt-3 flex flex-col gap-3 text-sm text-on-surface-muted">
+            <li>
+              <strong className="font-semibold text-on-surface">Stock history is append-only.</strong>{" "}
+              Quantities are calculated from movements, never overwritten.
+            </li>
+            <li>
+              <strong className="font-semibold text-on-surface">No card data stored.</strong>{" "}
+              Payment methods are saved as labels only.
+            </li>
+            <li>
+              <strong className="font-semibold text-on-surface">Voids require internet.</strong>{" "}
+              Refunds and voids stay online-only to keep totals accurate.
+            </li>
+          </ul>
+        </section>
 
-        {/* Administrative Actions */}
-        <div className="rounded-xl border border-border/80 bg-surface-container-low p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-on-surface pb-3 border-b border-border/60">
-              <Cpu size={16} className="text-brand-accent" />
-              <span>Administrative Tools</span>
-            </div>
-            <div className="mt-4 flex flex-col gap-3">
-              <button
-                type="button"
-                onClick={handleExportAudit}
-                className="w-full flex items-center justify-between rounded-lg border border-border bg-surface p-3 text-xs font-semibold text-on-surface hover:bg-surface-container transition-all cursor-pointer shadow-xs"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Download size={15} className="text-brand-accent" />
-                  <div className="text-left">
-                    <p className="font-bold">Export Diagnostic Snapshot</p>
-                    <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Download platform stats and timestamp (JSON)</p>
-                  </div>
+        <section className="rounded-2xl bg-surface-container-low p-5">
+          <h2 className="text-base font-semibold text-on-surface">Tools</h2>
+          <div className="mt-3 flex flex-col gap-2.5">
+            <button
+              type="button"
+              disabled={!stats}
+              onClick={handleExportAudit}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface p-3.5 text-left transition-colors hover:bg-surface-container disabled:opacity-50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface">
+                  <Download size={16} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-on-surface">Download snapshot</p>
+                  <p className="text-xs text-on-surface-muted">Save current counts as JSON</p>
                 </div>
-                <span className="text-xs text-brand-accent font-semibold">Download</span>
-              </button>
+              </div>
+              <span className="shrink-0 rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface">
+                JSON
+              </span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  showToast("Local data refreshed.", "success");
-                }}
-                className="w-full flex items-center justify-between rounded-lg border border-border bg-surface p-3 text-xs font-semibold text-on-surface hover:bg-surface-container transition-all cursor-pointer shadow-xs"
-              >
-                <div className="flex items-center gap-2.5">
-                  <HardDrive size={15} className="text-brand-accent" />
-                  <div className="text-left">
-                    <p className="font-bold">Revalidate Local Cache</p>
-                    <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Sync local IndexedDB store with platform</p>
-                  </div>
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => void fetchStats(true)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-surface p-3.5 text-left transition-colors hover:bg-surface-container disabled:opacity-50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface">
+                  <RefreshCw size={16} className={refreshing ? "animate-spin text-brand-accent" : ""} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-on-surface">Refresh live stats</p>
+                  <p className="text-xs text-on-surface-muted">Fetch the latest counts from the server</p>
                 </div>
-                <span className="text-xs text-on-surface-muted font-semibold">Revalidate</span>
-              </button>
-            </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-surface-container-high px-3 py-1 text-xs font-semibold text-on-surface">
+                {refreshing ? "Checking…" : "Run"}
+              </span>
+            </button>
           </div>
-
-          <div className="mt-4 rounded-lg bg-surface-container p-2.5 text-[length:var(--font-size-caption)] text-on-surface-muted">
-            Platform operations are logged to the Postgres `audit_logs` table.
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );

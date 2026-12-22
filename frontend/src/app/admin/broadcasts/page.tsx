@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { callBackend } from "@/features/auth/backend-client";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { RippleButton } from "@/components/ui/Ripple";
 import {
   Radio,
   Send,
@@ -13,8 +12,6 @@ import {
   Info,
   Clock,
   RefreshCw,
-  Eye,
-  CheckCircle2,
 } from "lucide-react";
 import { formatShortDate } from "@/lib/format";
 import { getBrandingConfig } from "@/config/branding";
@@ -47,7 +44,7 @@ export default function AdminBroadcastsPage() {
       });
       setBroadcasts(res.broadcasts || []);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to load broadcast history.", "danger");
+      showToast(err instanceof Error ? err.message : "Failed to load announcements.", "danger");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -63,7 +60,7 @@ export default function AdminBroadcastsPage() {
         });
         if (!ignore) setBroadcasts(res.broadcasts || []);
       } catch (err) {
-        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load broadcast history.", "danger");
+        if (!ignore) showToast(err instanceof Error ? err.message : "Failed to load announcements.", "danger");
       } finally {
         if (!ignore) {
           setLoading(false);
@@ -78,7 +75,7 @@ export default function AdminBroadcastsPage() {
   async function handlePublish() {
     const trimmed = content.trim();
     if (!trimmed) {
-      showToast("Broadcast message cannot be empty.", "warning");
+      showToast("Write a message first.", "warning");
       return;
     }
 
@@ -91,7 +88,7 @@ export default function AdminBroadcastsPage() {
 
       setContent("");
       showToast("Message sent to all stores.", "success");
-      fetchBroadcasts(true);
+      void fetchBroadcasts(true);
     } catch {
       showToast("Couldn't send the message. Try again.", "danger");
     } finally {
@@ -100,231 +97,219 @@ export default function AdminBroadcastsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-on-surface">
-            Platform Broadcasts
+          <h1 className="text-2xl font-bold tracking-tight text-on-surface">
+            Announcements
           </h1>
-          <p className="text-xs sm:text-sm text-on-surface-muted mt-0.5">
-            Deliver immediate platform-wide announcements, maintenance notices, and news to all merchants.
+          <p className="mt-0.5 text-sm text-on-surface-muted">
+            Send a message to all active stores.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => fetchBroadcasts(true)}
+          onClick={() => void fetchBroadcasts(true)}
           disabled={refreshing}
-          className="inline-flex items-center self-start sm:self-auto gap-2 rounded-lg border border-border/80 bg-surface-container-low px-3.5 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
         >
-          <RefreshCw size={13} className={refreshing ? "animate-spin text-brand-accent" : ""} />
+          <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-accent" : ""} aria-hidden />
           <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
         </button>
       </div>
 
-      {/* Grid: Composer (Left) & Live Preview (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Composer Card */}
-        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-border/80 bg-surface-container-low p-5 sm:p-6 shadow-xs">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-border/60">
-              <div className="flex items-center gap-2">
-                <Radio size={18} className="text-brand-accent" />
-                <span className="text-sm font-bold text-on-surface">New Announcement</span>
-              </div>
-              <span className="rounded-full bg-brand-accent/10 px-2 py-0.5 text-[length:var(--font-size-caption)] font-semibold text-brand-accent">
-                Target: All Tenants
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Composer */}
+        <section className="flex flex-col justify-between gap-5 rounded-2xl bg-surface-container-low p-5 lg:col-span-7">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-on-surface">New announcement</h2>
+              <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[length:var(--font-size-caption)] font-medium text-on-surface-muted">
+                All stores
               </span>
             </div>
 
-            {/* Message Input */}
-            <div className="mt-4 flex flex-col gap-2">
-              <label htmlFor="broadcast-content" className="text-xs font-semibold text-on-surface">
-                Announcement Message
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="broadcast-content" className="text-xs font-medium text-on-surface-muted">
+                Message
               </label>
               <textarea
                 id="broadcast-content"
                 value={content}
                 onChange={(e) => setContent(e.target.value.slice(0, 500))}
                 rows={4}
-                placeholder="Type your platform announcement here (e.g. Scheduled maintenance tonight at 2:00 AM UTC)…"
-                className="w-full rounded-xl border border-border bg-surface p-3.5 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-muted/60 focus:border-brand-accent focus:outline-none focus:ring-1 focus:ring-brand-accent transition-all resize-none"
+                placeholder="Write a short update for store owners and staff…"
+                className="w-full resize-none rounded-xl bg-surface p-3.5 text-sm text-on-surface placeholder:text-on-surface-muted/65 transition-shadow focus:outline-none focus:ring-2 focus:ring-brand-accent/40"
               />
-              <div className="flex justify-between items-center text-[length:var(--font-size-caption)] text-on-surface-muted">
-                <span>Direct delivery to active merchant sessions.</span>
-                <span className={content.length >= 480 ? "text-danger font-semibold" : ""}>
+              <div className="flex items-center justify-between text-[length:var(--font-size-caption)] text-on-surface-muted">
+                <span>Shown to active online stores.</span>
+                <span className={`tabular-nums ${content.length >= 480 ? "font-semibold text-danger" : ""}`}>
                   {content.length} / 500
                 </span>
               </div>
             </div>
 
-            {/* Priority Selector */}
-            <div className="mt-4 flex flex-col gap-2">
-              <span className="text-xs font-semibold text-on-surface">Priority Level</span>
-              <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-medium text-on-surface-muted">Preview style</span>
+              <div className="inline-flex w-fit items-center gap-1 rounded-full bg-surface-container p-1" role="group" aria-label="Announcement preview style">
                 <button
                   type="button"
                   onClick={() => setPriority(0)}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                  aria-pressed={priority === 0}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                     priority === 0
-                      ? "border-brand-accent bg-brand-accent/10 text-brand-accent"
-                      : "border-border bg-surface text-on-surface-muted hover:text-on-surface"
+                      ? "bg-secondary-container text-on-secondary-container"
+                      : "text-on-surface-muted hover:text-on-surface"
                   }`}
                 >
-                  <Info size={16} />
-                  <div className="text-left">
-                    <p className="font-bold">Standard</p>
-                    <p className="text-[length:var(--font-size-caption)] opacity-70 font-normal">Informational banner</p>
-                  </div>
+                  <Info size={14} aria-hidden />
+                  <span>Standard</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setPriority(1)}
-                  className={`flex items-center gap-2 rounded-xl border p-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                  aria-pressed={priority === 1}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
                     priority === 1
-                      ? "border-warning bg-warning/10 text-warning"
-                      : "border-border bg-surface text-on-surface-muted hover:text-on-surface"
+                      ? "bg-warning-container text-on-warning-container"
+                      : "text-on-surface-muted hover:text-on-surface"
                   }`}
                 >
-                  <AlertTriangle size={16} />
-                  <div className="text-left">
-                    <p className="font-bold">Urgent / Alert</p>
-                    <p className="text-[length:var(--font-size-caption)] opacity-70 font-normal">Highlighted notice</p>
-                  </div>
+                  <AlertTriangle size={14} aria-hidden />
+                  <span>Urgent</span>
                 </button>
               </div>
+              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">
+                Preview only — messages are sent as standard notices.
+              </p>
             </div>
           </div>
 
-          {/* Action Row */}
-          <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-2">
             {content.trim() && (
               <button
                 type="button"
                 onClick={() => setContent("")}
-                className="text-xs font-semibold text-on-surface-muted hover:text-on-surface cursor-pointer"
+                className="inline-flex min-h-10 items-center rounded-full bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
               >
                 Clear
               </button>
             )}
 
-            <RippleButton
+            <button
               type="button"
               disabled={publishing || !content.trim()}
-              onClick={handlePublish}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-accent px-5 py-2.5 text-xs sm:text-sm font-semibold text-brand-accent-contrast shadow-sm hover:opacity-95 active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
+              onClick={() => void handlePublish()}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-brand-accent px-5 text-xs font-semibold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
             >
-              <Send size={14} />
-              <span>{publishing ? "Publishing…" : "Publish Announcement"}</span>
-            </RippleButton>
+              <Send size={14} aria-hidden />
+              <span>{publishing ? "Sending…" : "Send announcement"}</span>
+            </button>
           </div>
-        </div>
+        </section>
 
-        {/* Live Preview Card */}
-        <div className="lg:col-span-5 flex flex-col rounded-2xl border border-border/80 bg-surface-container-low p-5 sm:p-6 shadow-xs">
-          <div className="flex items-center gap-2 pb-3 border-b border-border/60 text-xs font-bold text-on-surface uppercase tracking-wider">
-            <Eye size={15} className="text-brand-accent" />
-            <span>Live Merchant Preview</span>
-          </div>
-
-          <div className="mt-4 flex-1 flex flex-col justify-center">
-            <p className="text-xs text-on-surface-muted mb-2">
-              Preview of how this alert renders on the store cashier & manager dashboard:
+        {/* Live Preview */}
+        <section className="flex flex-col justify-between gap-4 rounded-2xl bg-surface-container-low p-5 lg:col-span-5">
+          <div className="flex flex-col gap-3">
+            <h2 className="text-base font-semibold text-on-surface">Preview</h2>
+            <p className="text-xs text-on-surface-muted">
+              How this notice looks inside a store.
             </p>
 
             <div
-              className={`rounded-xl border p-4 shadow-sm transition-all ${
+              className={`rounded-2xl p-4 transition-colors ${
                 priority === 1
-                  ? "border-warning/50 bg-warning/10 text-warning"
-                  : "border-brand-accent/40 bg-brand-accent/10 text-brand-accent"
+                  ? "bg-warning-container/80 text-on-warning-container"
+                  : "bg-brand-container/75 text-on-brand-container"
               }`}
             >
               <div className="flex items-start gap-3">
-                <div className="mt-0.5 shrink-0">
-                  {priority === 1 ? <AlertTriangle size={18} /> : <Sparkles size={18} />}
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      {getBrandingConfig().businessName} Announcement
+                <span className="mt-0.5 shrink-0">
+                  {priority === 1 ? <AlertTriangle size={18} aria-hidden /> : <Sparkles size={18} aria-hidden />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">
+                      {getBrandingConfig().businessName} update
                     </span>
-                    <span className="text-[length:var(--font-size-caption)] opacity-70">Just now</span>
+                    <span className="text-[length:var(--font-size-caption)] opacity-75">Just now</span>
                   </div>
-                  <p className="mt-1 text-xs text-on-surface leading-relaxed">
-                    {content.trim() || "Your broadcast announcement text will appear here in real time."}
+                  <p className="mt-1 break-words text-sm leading-relaxed text-on-surface">
+                    {content.trim() || "Your message will appear here as you type."}
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 rounded-lg bg-surface-container p-3 text-[length:var(--font-size-caption)] text-on-surface-muted flex items-center gap-2">
-            <CheckCircle2 size={13} className="text-success shrink-0" />
-            <span>Online-only push. Does not affect offline sales operations.</span>
-          </div>
-        </div>
+          <p className="rounded-xl bg-surface-container px-3.5 py-2.5 text-xs text-on-surface-muted">
+            Online only. Offline sales continue normally.
+          </p>
+        </section>
       </div>
 
-      {/* Past Broadcast History */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-on-surface">Broadcast Log</h2>
-          <span className="text-xs text-on-surface-muted">{broadcasts.length} past announcement(s)</span>
+      {/* Past Announcements */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-on-surface">Past announcements</h2>
+          <span className="text-xs tabular-nums text-on-surface-muted">
+            {broadcasts.length} sent
+          </span>
         </div>
 
         {loading ? (
-          <div className="flex flex-col gap-2.5">
-            <Skeleton className="h-20 w-full rounded-xl" />
-            <Skeleton className="h-20 w-full rounded-xl" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-20 w-full rounded-2xl" />
+            <Skeleton className="h-20 w-full rounded-2xl" />
           </div>
         ) : broadcasts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-surface-container-low/40 py-10 px-4 text-center">
-            <Radio size={32} className="text-on-surface-muted opacity-40 mb-2" />
-            <p className="text-sm font-semibold text-on-surface">No platform broadcasts sent yet</p>
-            <p className="text-xs text-on-surface-muted mt-0.5">
-              Compose your first announcement using the composer above.
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-surface-container-low px-6 py-12 text-center">
+            <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-container-high text-on-surface-muted">
+              <Radio size={22} aria-hidden />
+            </span>
+            <p className="text-base font-semibold text-on-surface">No announcements yet</p>
+            <p className="mt-1 text-sm text-on-surface-muted">
+              Write your first message above to notify all active stores.
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-2.5">
+          <ul className="divide-y divide-outline-variant/35 overflow-hidden rounded-2xl bg-surface-container-low">
             {broadcasts.map((item) => (
-              <div
+              <li
                 key={item.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface-container-low p-4 shadow-xs hover:border-brand-accent/30 transition-all"
+                className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-accent/10 text-brand-accent">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span
+                    aria-hidden
+                    className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-on-surface-muted"
+                  >
                     <Radio size={16} />
-                  </div>
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-sm font-medium text-on-surface leading-snug break-words">
+                    <p className="break-words text-sm font-medium leading-snug text-on-surface">
                       {item.content}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[length:var(--font-size-caption)] text-on-surface-muted">
-                      <span className="flex items-center gap-1">
-                        <Clock size={11} />
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-on-surface-muted">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={12} aria-hidden />
                         <span>{formatShortDate(item.created_at.split("T")[0])}</span>
                       </span>
-                      <span>•</span>
-                      <span className="capitalize">Status: {item.status}</span>
-                      <span>•</span>
-                      <span className="font-mono text-[length:var(--font-size-caption)]">ID: {item.id.slice(0, 8)}</span>
+                      <span className="font-mono text-[11px]">{item.id.slice(0, 8)}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="self-end sm:self-center shrink-0">
-                  <span className="rounded-md bg-surface-container px-2.5 py-1 text-[length:var(--font-size-caption)] font-semibold text-on-surface-muted">
-                    Published
-                  </span>
-                </div>
-              </div>
+                <span className="ml-12 inline-flex w-fit shrink-0 items-center rounded-full bg-surface-container-high px-2.5 py-0.5 text-[length:var(--font-size-caption)] font-semibold capitalize text-on-surface-muted sm:ml-0 sm:self-center">
+                  {item.status || "Published"}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

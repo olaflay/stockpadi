@@ -96,16 +96,16 @@ export function isSecondaryDestination(pathname: string | null | undefined): boo
 
 const OWNER_PRIMARY: readonly NavDestination[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: House },
-  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
   { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
+  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
   { key: "reports", href: "/reports", label: "Reports", icon: BarChart3, capability: "VIEW_REPORTS" },
   { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
 ];
 
 const WORKER_PRIMARY: readonly NavDestination[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: House },
-  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
   { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
+  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
   { key: "stock", href: "/stock-count", label: "Stock", icon: ClipboardCheck, capability: "SUBMIT_STOCK_COUNT" },
   { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
 ];
