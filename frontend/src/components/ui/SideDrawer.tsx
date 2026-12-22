@@ -5,38 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  Truck,
   Store,
-  Users,
-  FileSpreadsheet,
-  HelpCircle,
-  CalendarCheck,
-  Settings,
   X,
-  ReceiptText,
-  TrendingDown,
+  HelpCircle,
+  Download,
 } from "lucide-react";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { getBrandingConfig } from "@/config/branding";
 import { useSideDrawer } from "@/components/ui/DrawerContext";
 import { useCurrentUser } from "@/features/auth/use-current-user";
-import { hasCapability } from "@/features/auth/authorization";
-import type { WorkerCapability } from "@/features/auth/authorization";
 import { useIsStandalone, openInstallPrompt } from "@/lib/pwa-install";
-import { Download } from "lucide-react";
 import { acquireOverlayScrollLock } from "@/components/ui/overlay-scroll-lock";
-
-interface NavItem {
-  label: string;
-  href: string;
-  icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
-  capability?: WorkerCapability;
-}
-
-interface DrawerSection {
-  title: string;
-  items: NavItem[];
-}
+import { getSecondaryNavSections, getShellPrefix } from "@/components/ui/navigation-registry";
 
 export function SideDrawer() {
   const { isOpen, closeDrawer } = useSideDrawer();
@@ -100,68 +80,7 @@ export function SideDrawer() {
     };
   }, [isOpen]);
 
-  /**
-   * Material UI / M3 standard grouped drawer navigation:
-   * Categorized into concise, non-overwhelming sections with clear hierarchy.
-   */
-  const sections: DrawerSection[] = [
-    {
-      title: "Daily operations",
-      items: [
-        {
-          label: "Sales history",
-          href: "/sales",
-          icon: ReceiptText,
-          capability: "VIEW_OWN_SALES",
-        },
-        {
-          label: "Expenses",
-          href: "/expenses",
-          icon: TrendingDown,
-          capability: "MANAGE_EXPENSES",
-        },
-        {
-          label: "Restock history",
-          href: "/purchases",
-          icon: Truck,
-          capability: "RECEIVE_STOCK",
-        },
-        {
-          label: "Close day",
-          href: "/close-day",
-          icon: CalendarCheck,
-          capability: "SUBMIT_RECONCILIATION",
-        },
-      ],
-    },
-    {
-      title: "People",
-      items: [
-        {
-          label: "Contacts and debtors",
-          href: "/contacts",
-          icon: Users,
-          capability: "VIEW_CUSTOMERS",
-        },
-      ],
-    },
-    {
-      title: "Business tools",
-      items: [
-        {
-          label: "Import catalog",
-          href: "/more/import-catalog",
-          icon: FileSpreadsheet,
-          capability: "MANAGE_PRODUCTS",
-        },
-        {
-          label: "Settings",
-          href: "/settings",
-          icon: Settings,
-        },
-      ],
-    },
-  ];
+  const sections = getSecondaryNavSections(user, getShellPrefix(pathname));
 
   return (
     <>
@@ -225,9 +144,7 @@ export function SideDrawer() {
         {/* Grouped Navigation Items (Material UI standard) */}
         <nav aria-label="Shop workflows" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-4">
           {sections.map((section, sIdx) => {
-            const visibleItems = section.items.filter(
-              (item) => !item.capability || hasCapability(user, item.capability)
-            );
+            const visibleItems = section.items;
 
             if (visibleItems.length === 0) return null;
 

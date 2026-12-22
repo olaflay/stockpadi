@@ -583,7 +583,8 @@ button:focus-visible,
   .animate-page-crossfade,
   .animate-nav-icon-morph,
   .animate-modal-scrim-in,
-  .animate-sheet-up {
+  .animate-sheet-up,
+  .animate-count-pop {
     animation: none;
   }
 }
@@ -709,10 +710,13 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 .app-search-header .app-header-utilities { gap: .125rem; }
 .app-search-header .app-header-utilities > * { width: 1.875rem; height: 3rem; }
 .app-search-header .app-header-utilities svg { width: 1.125rem; height: 1.125rem; }
-.app-search-header .search-bar-input { font-size: var(--font-size-search); padding-left: 2rem; padding-right: 0; }
+.app-search-header .search-bar-input { font-size: var(--font-size-search); padding-left: 2.625rem; padding-right: 0.75rem; }
 .app-search-header .search-bar-input::placeholder { font-size: var(--font-size-search); }
-.app-search-header .app-header-search svg { left: .625rem; width: 1rem; }
-.app-search-header .app-header-search input:placeholder-shown { text-align: center; }
+.app-search-header .app-header-search svg { left: 1rem; width: 1.125rem; }
+@media (max-width: 359px) {
+  .app-search-header .search-bar-input { padding-left: 2.375rem; padding-right: 0.5rem; }
+  .app-search-header .app-header-search svg { left: 0.875rem; width: 1rem; }
+}
 
 /* The shared clear control owns search dismissal, including installed Chrome. */
 .search-bar-input::-webkit-search-cancel-button,
@@ -730,4 +734,382 @@ main:has([data-dashboard-canvas]) {
 /* Remove main's top padding when a page mounts a sticky filter bar so it stays flush under the header while scrolling. */
 main:has([data-sticky-filter-bar]) {
   padding-top: 0;
+}
+
+/* ==========================================================
+   UNIFIED ADAPTIVE SHELL (ADR 0002)
+   Single nav DOM tree morphs cleanly via CSS across:
+   - Phone portrait (<600px, height >=480px): bottom bar
+   - Phone landscape (height <480px, coarse pointer): slim side icon rail
+   - Tablet (600-1199px): collapsible icon rail (left default, right via data-nav-side="end")
+   - Laptop (1200-1599px): expanded left sidebar (228px) + 3-pane Dashboard
+   - Desktop (>=1600px): expanded left sidebar (240px), centered max 1600px
+   ========================================================== */
+.app-shell {
+  padding-left: calc(var(--shell-nav-start) + var(--shell-safe-left));
+  padding-right: calc(var(--shell-nav-end) + var(--shell-safe-right));
+}
+
+.app-shell:not(:has(nav[data-bottom-nav])) {
+  --shell-nav-start: 0px;
+  --shell-nav-end: 0px;
+  --shell-nav-bottom: 0px;
+}
+
+/* When the mobile bottom bar hides (e.g. active POS sale), collapse bottom offset on body so both inline controls and portaled FABs sit cleanly in the thumb zone. */
+body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
+  --shell-nav-bottom: 0px;
+}
+
+/* Mobile portrait keeps the scrim off the expanded rail helper unless side-rail mode is active. */
+.app-nav-scrim {
+  display: none;
+}
+
+/* Side-rail shared rules (phone landscape, tablet, laptop, desktop) */
+@media (min-width: 600px), ((max-height: 479px) and (pointer: coarse)) {
+  :root {
+    --shell-nav-bottom: 0px;
+    --shell-nav-start: var(--nav-rail-collapsed);
+    --shell-nav-end: 0px;
+    --shell-content-max: 72rem;
+  }
+
+  :root[data-nav-side="end"] {
+    --shell-nav-start: 0px;
+    --shell-nav-end: var(--nav-rail-collapsed);
+  }
+
+  .app-shell-bottom-blanket,
+  .app-nav-blanket,
+  .app-header-drawer-btn {
+    display: none;
+  }
+
+  .app-nav {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: calc(var(--nav-rail-collapsed) + var(--shell-safe-left));
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: max(var(--space-3), var(--shell-safe-top));
+    padding-bottom: max(var(--space-3), var(--shell-safe-bottom)) !important;
+    padding-left: calc(var(--space-2) + var(--shell-safe-left));
+    padding-right: var(--space-2);
+    border-right: 1px solid color-mix(in srgb, var(--color-outline-variant) 55%, transparent);
+    overflow-y: auto;
+    translate: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* When the hamburger menu button is hidden on side-rail viewports, collapse its empty grid slot. */
+  .app-search-header:not(:has(.app-header-leading > .app-header-drawer-btn)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .app-search-header:not(:has(.app-header-leading > .app-header-drawer-btn)) .app-header-search {
+    grid-column: 1;
+  }
+  .app-search-header:not(:has(.app-header-leading > .app-header-drawer-btn)) .app-header-utilities {
+    grid-column: 2;
+  }
+
+  :root[data-nav-side="end"] .app-nav {
+    left: auto;
+    right: 0;
+    width: calc(var(--nav-rail-collapsed) + var(--shell-safe-right));
+    padding-left: var(--space-2);
+    padding-right: calc(var(--space-2) + var(--shell-safe-right));
+    border-right: 0;
+    border-left: 1px solid color-mix(in srgb, var(--color-outline-variant) 55%, transparent);
+  }
+
+  .app-nav-expand-btn {
+    display: flex;
+    width: 100%;
+    gap: 0.625rem;
+    margin-bottom: var(--space-2);
+  }
+
+  .app-nav-primary {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .app-nav-item {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 2.75rem;
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.625rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: var(--radius-full);
+  }
+
+  .app-nav-pill {
+    width: 2.75rem;
+    height: 2rem;
+    flex-shrink: 0;
+  }
+
+  /* Collapsed rail hides labels cleanly; expanding reveals full labels + secondary links. */
+  .app-nav[data-expanded="false"] .app-nav-label {
+    display: none;
+  }
+
+  .app-nav[data-expanded="true"] {
+    width: calc(var(--nav-rail-expanded) + var(--shell-safe-left));
+    box-shadow: var(--elevation-3);
+  }
+
+  :root[data-nav-side="end"] .app-nav[data-expanded="true"] {
+    width: calc(var(--nav-rail-expanded) + var(--shell-safe-right));
+  }
+
+  .app-nav[data-expanded="true"] .app-nav-expand-btn,
+  .app-nav[data-expanded="true"] .app-nav-item {
+    justify-content: flex-start;
+    padding-inline: var(--space-3);
+  }
+
+  .app-nav[data-expanded="true"] .app-nav-secondary-list {
+    display: flex;
+  }
+
+  .app-nav[data-expanded="true"] .app-nav-more-btn {
+    display: none;
+  }
+
+  /* Below 1024px the expanded tablet rail overlays content cleanly with a scrim. */
+  .app-nav-scrim {
+    display: block;
+  }
+}
+
+/* Slimmer rail on short landscape phones to maximize vertical working area. */
+@media (max-height: 479px) and (pointer: coarse) {
+  :root {
+    --shell-nav-start: var(--nav-short-rail-width);
+  }
+  :root[data-nav-side="end"] {
+    --shell-nav-start: 0px;
+    --shell-nav-end: var(--nav-short-rail-width);
+  }
+  .app-nav {
+    width: calc(var(--nav-short-rail-width) + var(--shell-safe-left));
+    padding-top: max(var(--space-1), var(--shell-safe-top));
+    padding-bottom: max(var(--space-1), var(--shell-safe-bottom)) !important;
+  }
+  :root[data-nav-side="end"] .app-nav {
+    width: calc(var(--nav-short-rail-width) + var(--shell-safe-right));
+  }
+  .app-nav-expand-btn {
+    margin-bottom: var(--space-1);
+    min-height: 2.25rem;
+  }
+  .app-nav-item {
+    min-height: 2.25rem;
+  }
+  .app-shell-main {
+    padding-top: var(--space-1);
+  }
+}
+
+/* At 1024-1199px expanding the rail pushes content inline with no scrim overlay. */
+@media (min-width: 1024px) and (max-width: 1199px) {
+  :root[data-nav-expanded="true"] {
+    --shell-nav-start: var(--nav-rail-expanded);
+  }
+  :root[data-nav-side="end"][data-nav-expanded="true"] {
+    --shell-nav-start: 0px;
+    --shell-nav-end: var(--nav-rail-expanded);
+  }
+  .app-nav[data-expanded="true"] {
+    box-shadow: none;
+  }
+  .app-nav-scrim {
+    display: none;
+  }
+}
+
+/* Laptop (1200-1599px): persistent expanded left sidebar; right-side setting scopes to tablets/landscape phones. */
+@media (min-width: 1200px) {
+  :root,
+  :root[data-nav-side="end"] {
+    --shell-nav-start: var(--nav-rail-expanded);
+    --shell-nav-end: 0px;
+    --shell-nav-bottom: 0px;
+    --shell-content-max: 90rem;
+  }
+
+  .app-nav,
+  :root[data-nav-side="end"] .app-nav {
+    left: 0;
+    right: auto;
+    width: calc(var(--nav-rail-expanded) + var(--shell-safe-left));
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+    border-left: 0;
+    border-right: 1px solid color-mix(in srgb, var(--color-outline-variant) 55%, transparent);
+    box-shadow: none;
+  }
+
+  .app-nav-scrim,
+  .app-nav-more-btn {
+    display: none;
+  }
+
+  .app-nav-label {
+    display: inline !important;
+  }
+
+  .app-nav-expand-btn,
+  .app-nav-item {
+    justify-content: flex-start !important;
+    padding-inline: var(--space-3) !important;
+  }
+
+  .app-nav-secondary-list {
+    display: flex !important;
+  }
+
+  /* Allow collapsing the laptop sidebar to icon-only rail when toggled on. */
+  :root[data-nav-expanded="true"] {
+    --shell-nav-start: var(--nav-rail-collapsed);
+  }
+  .app-nav[data-expanded="true"] {
+    width: calc(var(--nav-rail-collapsed) + var(--shell-safe-left));
+    padding-inline: var(--space-2);
+  }
+  .app-nav[data-expanded="true"] .app-nav-label {
+    display: none !important;
+  }
+  .app-nav[data-expanded="true"] .app-nav-secondary-list {
+    display: none !important;
+  }
+  .app-nav[data-expanded="true"] .app-nav-expand-btn,
+  .app-nav[data-expanded="true"] .app-nav-item {
+    justify-content: center !important;
+    padding-inline: var(--space-2) !important;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root,
+  :root[data-nav-side="end"] {
+    --shell-nav-start: var(--nav-rail-xl);
+    --shell-content-max: 100rem;
+  }
+  .app-nav,
+  :root[data-nav-side="end"] .app-nav {
+    width: calc(var(--nav-rail-xl) + var(--shell-safe-left));
+  }
+  :root[data-nav-expanded="true"] {
+    --shell-nav-start: var(--nav-rail-collapsed);
+  }
+  .app-nav[data-expanded="true"] {
+    width: calc(var(--nav-rail-collapsed) + var(--shell-safe-left));
+  }
+}
+
+/* Dashboard 3-pane layout (>=1200px): center metrics + sticky right supporting pane.
+   Below 1200px, display:contents interleaves children in exact mobile vertical order with zero duplicated DOM. */
+@media (max-width: 1199px) {
+  .dashboard-layout-grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .dashboard-main-pane,
+  .dashboard-side-pane {
+    display: contents;
+  }
+}
+@media (min-width: 1200px) {
+  .dashboard-layout-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: var(--space-6);
+    align-items: start;
+  }
+  .dashboard-main-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .dashboard-side-pane {
+    position: sticky;
+    top: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .dashboard-quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .dashboard-side-pane section,
+  .dashboard-side-pane > *,
+  .dashboard-main-pane section,
+  .dashboard-main-pane > * {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .dashboard-close-day-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dashboard-close-day-card p {
+    white-space: normal;
+  }
+}
+@media (min-width: 1600px) {
+  .dashboard-layout-grid {
+    grid-template-columns: minmax(0, 1fr) 22.5rem;
+    gap: var(--space-8);
+  }
+}
+
+/* Canonical multi-pane layouts (>=840px Expanded and above) */
+.pos-cart-pane,
+.split-detail-pane {
+  display: none;
+}
+
+@media (min-width: 840px) {
+  .pos-split-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 36%, 25.5rem);
+    gap: var(--space-6);
+    align-items: start;
+  }
+  .pos-cart-pane {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: var(--space-2);
+    max-height: calc(100dvh - 6.5rem);
+  }
+  .pos-mobile-review-bar {
+    display: none !important;
+  }
+  .split-list-detail {
+    display: grid;
+    grid-template-columns: minmax(20rem, 38%) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+  .split-detail-pane {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: var(--space-2);
+    max-height: calc(100dvh - 6.5rem);
+    overflow-y: auto;
+  }
 }

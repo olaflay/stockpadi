@@ -13,15 +13,17 @@ for (const width of [320, 390, 768]) {
       });db.close();
     });
     await page.goto("/products");
-    await expect(page.getByText("Test item", { exact: true })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText("Test item", { exact: true }).first()).toBeVisible({ timeout: 20000 });
     const search = page.getByPlaceholder("Search for products");
-    const menu = page.getByRole("button", { name: "Open navigation menu" });
-    const center = (r: { y: number; height: number }) => r.y + r.height / 2;
-    expect(Math.abs(center((await search.boundingBox())!) - center((await menu.boundingBox())!))).toBeLessThan(3);
-    const searchBox = (await search.boundingBox())!;
-    const menuBox = (await menu.boundingBox())!;
     const syncBox = (await page.getByRole("status", { name: /saved|sync|offline/i }).first().boundingBox())!;
-    expect(searchBox.x - (menuBox.x + menuBox.width)).toBeGreaterThanOrEqual(8);
+    const searchBox = (await search.boundingBox())!;
+    if (width < 600) {
+      const menu = page.getByRole("button", { name: "Open navigation menu" });
+      const center = (r: { y: number; height: number }) => r.y + r.height / 2;
+      const menuBox = (await menu.boundingBox())!;
+      expect(Math.abs(center(searchBox) - center(menuBox))).toBeLessThan(3);
+      expect(searchBox.x - (menuBox.x + menuBox.width)).toBeGreaterThanOrEqual(8);
+    }
     expect(syncBox.x - (searchBox.x + searchBox.width)).toBeGreaterThanOrEqual(8);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`catalogue-${width}.png`), fullPage: true });
@@ -67,7 +69,7 @@ for (const width of [320, 390, 768]) {
 test("offline Add product stays in-app with a reconnect dialog", async ({ page }) => {
   await seedLocalOwner(page);
   await page.goto("/products");
-  await expect(page.getByText("Test item", { exact: true })).toBeVisible();
+  await expect(page.getByText("Test item", { exact: true }).first()).toBeVisible();
   await page.evaluate(() => { Object.defineProperty(navigator, "onLine", { configurable: true, value: false }); window.dispatchEvent(new Event("offline")); });
   await page.getByRole("button", { name: "Product actions", exact: true }).click();
   await page.getByRole("link", { name: "Add product", exact: true }).click();
@@ -417,4 +419,185 @@ test("Reports period filter menu stays inside the viewport on mobile widths", as
       await page.screenshot({ path: testInfo.outputPath("reports-filter-open-390.png") });
     }
   }
+});
+
+test("Contacts owing card scrolls away while search and filter pills stick flush under header", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await seedLocalOwner(page);
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open("stockpadi");
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const now = new Date().toISOString();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["customers", "customerCreditMovements"], "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      for (let i = 0; i < 18; i++) {
+        tx.objectStore("customers").put({
+          id: `cust-sticky-${i}`,
+          businessId: "dashboard-browser-business",
+          name: `Customer ${String(i + 1).padStart(2, "0")}`,
+          phone: `080300000${String(i).padStart(2, "0")}`,
+          notes: "",
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      for (let i = 0; i < 15; i++) {
+        tx.objectStore("customerCreditMovements").put({
+          id: `credit-sticky-${i}`,
+          clientId: `credit-sticky-${i}`,
+          businessId: "dashboard-browser-business",
+          customerId: `cust-sticky-${i}`,
+          amountDelta: 300,
+          sourceReferenceId: null,
+          createdAtLocal: now,
+          createdByUserId: "owner-1",
+        });
+      }
+    });
+    db.close();
+  });
+
+  await page.goto("/contacts");
+  await expect(page.getByText("Money outside (customer debt)")).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("button", { name: /Who owes you 15/i })).toBeVisible();
+
+  const initial = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const bar = document.querySelector("[data-sticky-filter-bar]")!;
+    const owingCard = Array.from(main.querySelectorAll("p")).find((p) => p.textContent?.includes("Money outside"))?.closest("div.rounded-2xl");
+    return {
+      mainTop: main.getBoundingClientRect().top,
+      barTop: bar.getBoundingClientRect().top,
+      owingTop: owingCard?.getBoundingClientRect().top ?? -1,
+      owingBottom: owingCard?.getBoundingClientRect().bottom ?? -1,
+    };
+  });
+  expect(initial.owingTop).toBeGreaterThanOrEqual(initial.mainTop);
+  expect(initial.barTop).toBeGreaterThanOrEqual(initial.owingBottom);
+
+  await page.locator("main").evaluate((el) => { el.scrollTop = 320; });
+  await page.waitForTimeout(100);
+  const metrics = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const bar = document.querySelector("[data-sticky-filter-bar]")!;
+    const owingCard = Array.from(main.querySelectorAll("p")).find((p) => p.textContent?.includes("Money outside"))?.closest("div.rounded-2xl");
+    return {
+      mainTop: main.getBoundingClientRect().top,
+      barTop: bar.getBoundingClientRect().top,
+      owingBottom: owingCard?.getBoundingClientRect().bottom ?? -1,
+      scrollTop: main.scrollTop,
+    };
+  });
+  expect(metrics.scrollTop).toBeGreaterThan(200);
+  expect(metrics.owingBottom).toBeLessThanOrEqual(metrics.mainTop + 1);
+  expect(Math.abs(metrics.barTop - metrics.mainTop)).toBeLessThanOrEqual(1.5);
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: testInfo.outputPath("contacts-sticky-scrolled-390.png") });
+
+  await page.locator("main").evaluate((el) => { el.scrollTop = 0; });
+  await page.waitForTimeout(100);
+  const restored = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const bar = document.querySelector("[data-sticky-filter-bar]")!;
+    const owingCard = Array.from(main.querySelectorAll("p")).find((p) => p.textContent?.includes("Money outside"))?.closest("div.rounded-2xl");
+    return {
+      mainTop: main.getBoundingClientRect().top,
+      barTop: bar.getBoundingClientRect().top,
+      owingTop: owingCard?.getBoundingClientRect().top ?? -1,
+      owingBottom: owingCard?.getBoundingClientRect().bottom ?? -1,
+      scrollTop: main.scrollTop,
+    };
+  });
+  expect(restored.scrollTop).toBe(0);
+  expect(restored.owingTop).toBeGreaterThanOrEqual(restored.mainTop);
+  expect(restored.barTop).toBeGreaterThanOrEqual(restored.owingBottom);
+  await page.screenshot({ path: testInfo.outputPath("contacts-sticky-top-390.png") });
+});
+
+test("Add and Edit product forms keep compact photo row above name and single-line actions", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await seedLocalOwner(page);
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/products/new");
+    const photoSection = page.locator('section[aria-label="Product photo"]');
+    await expect(photoSection).toBeVisible({ timeout: 20000 });
+
+    const addInput = photoSection.getByLabel("Add photo");
+    const takeInput = photoSection.getByLabel("Take photo");
+    expect(await addInput.getAttribute("capture")).toBeNull();
+    expect(await takeInput.getAttribute("capture")).toBe("environment");
+
+    const addMetrics = await page.evaluate(() => {
+      const photo = document.querySelector('section[aria-label="Product photo"]')!;
+      const nameInput = document.querySelector("#field-product-name")!;
+      const labels = Array.from(photo.querySelectorAll("label"));
+      const thumb = photo.querySelector('[aria-label^="Image for"]')!;
+      const center = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      const footerBtns = Array.from(document.querySelectorAll("form .fixed button"));
+      const footerRects = footerBtns.map((b) => ({
+        text: b.textContent?.trim(),
+        height: b.getBoundingClientRect().height,
+        right: b.getBoundingClientRect().right,
+      }));
+      return {
+        photoHeight: photo.getBoundingClientRect().height,
+        photoBottom: photo.getBoundingClientRect().bottom,
+        nameTop: nameInput.getBoundingClientRect().top,
+        thumbCenter: center(thumb),
+        labelCenters: labels.map(center),
+        labelHeights: labels.map((l) => l.getBoundingClientRect().height),
+        footerRects,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+
+    expect(addMetrics.overflowX).toBe(false);
+    expect(addMetrics.photoHeight).toBeLessThanOrEqual(52);
+    expect(addMetrics.photoBottom).toBeLessThanOrEqual(addMetrics.nameTop);
+    for (const c of addMetrics.labelCenters) {
+      expect(Math.abs(c - addMetrics.thumbCenter)).toBeLessThanOrEqual(1.5);
+    }
+    for (const h of addMetrics.labelHeights) {
+      expect(h).toBeLessThanOrEqual(50);
+    }
+    for (const btn of addMetrics.footerRects) {
+      expect(btn.height).toBeLessThanOrEqual(48);
+      expect(btn.right).toBeLessThanOrEqual(width + 1);
+    }
+
+    await page.screenshot({ path: testInfo.outputPath(`add-product-${width}.png`) });
+  }
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/products/fixture-product");
+  const editPhoto = page.locator('section[aria-label="Product photo"]');
+  await expect(editPhoto).toBeVisible({ timeout: 20000 });
+  expect(await editPhoto.getByLabel("Add photo").getAttribute("capture")).toBeNull();
+  expect(await editPhoto.getByLabel("Take photo").getAttribute("capture")).toBe("environment");
+
+  const editMetrics = await page.evaluate(() => {
+    const photo = document.querySelector('section[aria-label="Product photo"]')!;
+    const nameInput = document.querySelector("#field-product-name")!;
+    return {
+      photoHeight: photo.getBoundingClientRect().height,
+      photoBottom: photo.getBoundingClientRect().bottom,
+      nameTop: nameInput.getBoundingClientRect().top,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  expect(editMetrics.overflowX).toBe(false);
+  expect(editMetrics.photoHeight).toBeLessThanOrEqual(52);
+  expect(editMetrics.photoBottom).toBeLessThanOrEqual(editMetrics.nameTop);
+  await page.screenshot({ path: testInfo.outputPath("edit-product-390.png") });
 });

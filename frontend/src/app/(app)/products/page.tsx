@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -67,6 +68,8 @@ export default function ProductsPage() {
     filterParam !== null && filterParam in FILTER_LABELS ? (filterParam as ProductFilter) : "all"
   );
   const [categoryId, setCategoryId] = useState("all");
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(() => searchParams.get("selected"));
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const user = useCurrentUser();
   const canViewProducts = hasCapability(user, "VIEW_PRODUCTS");
   const canEditProducts = hasCapability(user, "MANAGE_PRODUCTS");
@@ -566,10 +569,14 @@ export default function ProductsPage() {
           )}
         </div>
       ) : (
-        <div>
-          <ul className="divide-y divide-outline-variant/30 rounded-[var(--radius-card)] bg-surface-container-low overflow-hidden">
-            {filtered.slice(0, visibleLimit).map((product) => (
-              <li key={product.id} className="contain-list-item transition-colors hover:bg-surface-container-high/40">
+        <div className="split-list-detail">
+          <div className="min-w-0">
+            <ul className="divide-y divide-outline-variant/30 rounded-[var(--radius-card)] bg-surface-container-low overflow-hidden">
+              {filtered.slice(0, visibleLimit).map((product) => (
+                <li
+                  key={product.id}
+                  className={`contain-list-item transition-colors hover:bg-surface-container-high/40 ${(selectedProductId ?? filtered[0]?.id) === product.id ? "lg:bg-surface-container-high/55" : ""}`}
+                >
                 {deleteMode ? (
                   <button
                     type="button"
@@ -620,7 +627,17 @@ export default function ProductsPage() {
                     <ProductImagePlaceholder name={product.name} productId={product.id} imageUrl={product.imageUrl} imagePending={product.imagePending} />
                     <RippleLink
                       href={`/products/${product.id}`}
-                      onClick={suppressLongPressNavigation}
+                      onClick={(event) => {
+                        suppressLongPressNavigation(event);
+                        if (event.defaultPrevented) return;
+                        if (typeof window !== "undefined" && window.innerWidth >= 840 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+                          event.preventDefault();
+                          setSelectedProductId(product.id);
+                          const url = new URL(window.location.href);
+                          url.searchParams.set("selected", product.id);
+                          window.history.replaceState(null, "", url.toString());
+                        }
+                      }}
                       className="min-w-0 flex-1 flex flex-col gap-0.5 text-left"
                     >
                       <p className="truncate text-[length:var(--font-size-body)] font-medium text-on-surface">{product.name}</p>
@@ -644,6 +661,81 @@ export default function ProductsPage() {
               Loading more...
             </div>
           )}
+          </div>
+
+          {/* Tablet/desktop persistent product detail pane */}
+          {isSplitView && (() => {
+            const activeProduct = filtered.find((p) => p.id === selectedProductId) ?? filtered[0];
+            if (!activeProduct) return null;
+            return (
+              <aside aria-label="Selected product details" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+                <div className="flex items-start gap-3.5 border-b border-outline-variant/40 pb-4">
+                  <ProductImagePlaceholder name={activeProduct.name} productId={activeProduct.id} imageUrl={activeProduct.imageUrl} imagePending={activeProduct.imagePending} />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-lg font-bold text-on-surface">{activeProduct.name}</h2>
+                    <p className="text-xs text-on-surface-muted">
+                      SKU: {activeProduct.sku || "—"}{activeProduct.barcode ? ` · Barcode: ${activeProduct.barcode}` : ""}
+                    </p>
+                    <p className={`mt-1 text-xs font-semibold ${stockToneFor(activeProduct)}`}>
+                      {stockTextFor(activeProduct)}
+                    </p>
+                  </div>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded-xl bg-surface-container p-3">
+                    <dt className="text-xs text-on-surface-muted">Selling price</dt>
+                    <dd className="mt-0.5 font-number text-lg font-bold tabular-nums text-on-surface">
+                      {formatCurrency(activeProduct.sellPrice)}
+                    </dd>
+                  </div>
+                  {isOwner && (
+                    <div className="rounded-xl bg-surface-container p-3">
+                      <dt className="text-xs text-on-surface-muted">Cost price</dt>
+                      <dd className="mt-0.5 font-number text-lg font-bold tabular-nums text-on-surface">
+                        {formatCurrency(activeProduct.costPrice)}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="rounded-xl bg-surface-container p-3">
+                    <dt className="text-xs text-on-surface-muted">Unit</dt>
+                    <dd className="mt-0.5 font-medium text-on-surface">{activeProduct.unitLabel || "unit"}</dd>
+                  </div>
+                  {activeProduct.expiryDate && (
+                    <div className="rounded-xl bg-surface-container p-3">
+                      <dt className="text-xs text-on-surface-muted">Expiry date</dt>
+                      <dd className="mt-0.5 font-medium text-on-surface">{activeProduct.expiryDate}</dd>
+                    </div>
+                  )}
+                </dl>
+
+                <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                  <Link
+                    href={`/products/${activeProduct.id}`}
+                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
+                  >
+                    {canEditProducts ? "Edit product" : "View details"}
+                  </Link>
+                  {hasCapability(user, "RECEIVE_STOCK") && (
+                    <Link
+                      href={`/purchases/new?product=${encodeURIComponent(activeProduct.id)}`}
+                      className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high"
+                    >
+                      Restock
+                    </Link>
+                  )}
+                  {hasCapability(user, "POS_SELL") && (
+                    <Link
+                      href={`/pos?add=${encodeURIComponent(activeProduct.id)}`}
+                      className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-secondary-container px-4 text-sm font-semibold text-on-secondary-container hover:brightness-95"
+                    >
+                      Sell now
+                    </Link>
+                  )}
+                </div>
+              </aside>
+            );
+          })()}
         </div>
       )}
 
@@ -675,7 +767,7 @@ export default function ProductsPage() {
 
       {/* Batch archive/restore floating action bar with Select All */}
       {deleteMode && (
-        <div className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] md:bottom-8 left-3 right-3 sm:left-0 sm:right-0 sm:mx-auto z-40 flex max-w-xl md:max-w-2xl items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-elevated animate-step-in">
+        <div className="fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] left-[calc(var(--shell-nav-start)+var(--shell-safe-left)+0.75rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+0.75rem)] sm:mx-auto z-40 flex max-w-xl md:max-w-2xl items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-elevated animate-step-in">
           <div className="flex items-center gap-2">
             <button
               type="button"

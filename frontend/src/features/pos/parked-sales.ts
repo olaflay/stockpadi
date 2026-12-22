@@ -1,8 +1,11 @@
 import type { CartLine } from "@/features/pos/complete-sale";
 
+export const MAX_PARKED_SALES = 1;
+
 export interface ParkedSale {
   id: string;
   businessId?: string;
+  userId?: string;
   label: string;
   lines: CartLine[];
   discount: number;
@@ -16,58 +19,76 @@ function isTestRuntime(): boolean {
   return typeof process !== "undefined" && process.env.NODE_ENV === "test";
 }
 
-function scopeSales(sales: ParkedSale[], businessId?: string): ParkedSale[] {
-  if (businessId) return sales.filter((sale) => sale.businessId === businessId);
+function scopeSales(sales: ParkedSale[], businessId?: string, userId?: string): ParkedSale[] {
+  if (businessId) {
+    return sales.filter(
+      (sale) => sale.businessId === businessId && (!userId || !sale.userId || sale.userId === userId)
+    );
+  }
   // Production callers must always provide the authenticated tenant. The
   // unscoped branch is retained only for legacy unit fixtures.
   return isTestRuntime() ? sales : [];
 }
 
 /**
- * Retrieves all currently held/parked sales from local storage.
- * Cashiers park sales when a customer steps aside to grab another item,
+ * Retrieves currently held sales from local storage (max 1 per active cashier/till).
+ * Cashiers hold a sale when a customer steps aside to grab another item,
  * freeing the till for the next customer in queue.
  */
-export function getParkedSales(businessId?: string): ParkedSale[] {
+export function getParkedSales(businessId?: string, userId?: string): ParkedSale[] {
   if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(PARKED_SALES_STORAGE_KEY);
-    return raw ? scopeSales(JSON.parse(raw) as ParkedSale[], businessId) : [];
+    return raw ? scopeSales(JSON.parse(raw) as ParkedSale[], businessId, userId) : [];
   } catch {
     return [];
   }
 }
 
-export function saveParkedSales(sales: ParkedSale[]): void {
+export function saveParkedSales(sales: ParkedSale[], options?: { throwOnError?: boolean }): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.setItem(PARKED_SALES_STORAGE_KEY, JSON.stringify(sales));
-  } catch {
-    // Fail silently if localStorage quota is exceeded or unavailable in private browsing
+  } catch (err) {
+    if (options?.throwOnError) {
+      throw err instanceof Error
+        ? new Error("Could not hold this sale because device storage is full or unavailable. Your items are still in the cart.")
+        : new Error("Could not hold this sale. Your items are still in the cart.");
+    }
   }
 }
 
 /**
- * Holds/parks the active cart locally so the cashier can proceed with another sale.
+ * Holds the active cart locally so the cashier can proceed with another sale.
+ * Enforces a maximum of one held sale per cashier/till and throws if storage
+ * cannot persist the sale so the caller never clears the active cart on error.
  */
 export function parkSale(params: {
   businessId?: string;
+  userId?: string;
   lines: CartLine[];
   discount?: number;
   customerId?: string | null;
   label?: string;
 }): ParkedSale {
   if (!params.lines || params.lines.length === 0) {
-    throw new Error("Cannot park an empty cart.");
+    throw new Error("Cannot hold an empty cart.");
   }
+  const raw = readParkedSalesRaw();
+  const existing = scopeSales(raw, params.businessId, params.userId);
+  if (existing.length >= MAX_PARKED_SALES) {
+    throw new Error("You already have 1 held sale. Resume or discard it before holding another.");
+  }
+
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const label = params.label?.trim() || `Parked at ${timeStr}`;
+  const label = params.label?.trim() || `Held at ${timeStr}`;
 
   const parked: ParkedSale = {
     id,
     ...(params.businessId ? { businessId: params.businessId } : {}),
+    ...(params.userId ? { userId: params.userId } : {}),
     label,
     lines: params.lines,
     discount: params.discount && params.discount > 0 ? params.discount : 0,
@@ -75,25 +96,16 @@ export function parkSale(params: {
     createdAt: now,
   };
 
-  const raw = typeof window === "undefined" ? [] : (() => {
-    try {
-      const value = window.localStorage.getItem(PARKED_SALES_STORAGE_KEY);
-      return value ? (JSON.parse(value) as ParkedSale[]) : [];
-    } catch {
-      return [];
-    }
-  })();
-  const existing = scopeSales(raw, params.businessId);
   const otherTenants = raw.filter((sale) => !existing.some((current) => current.id === sale.id));
-  saveParkedSales([...otherTenants, parked, ...existing]);
+  saveParkedSales([...otherTenants, parked, ...existing], { throwOnError: true });
   return parked;
 }
 
 /**
- * Resumes a parked sale and removes it from the held queue.
+ * Resumes a held sale and removes it from the held slot.
  */
-export function resumeParkedSale(id: string, businessId?: string): ParkedSale | null {
-  const existing = getParkedSales(businessId);
+export function resumeParkedSale(id: string, businessId?: string, userId?: string): ParkedSale | null {
+  const existing = getParkedSales(businessId, userId);
   const target = existing.find((s) => s.id === id);
   if (!target) return null;
 
@@ -107,10 +119,10 @@ export function resumeParkedSale(id: string, businessId?: string): ParkedSale | 
 }
 
 /**
- * Discards a parked sale without restoring it to the till.
+ * Discards a held sale without restoring it to the till.
  */
-export function deleteParkedSale(id: string, businessId?: string): void {
-  const existing = getParkedSales(businessId);
+export function deleteParkedSale(id: string, businessId?: string, userId?: string): void {
+  const existing = getParkedSales(businessId, userId);
   const remaining = existing.filter((s) => s.id !== id);
   const all = readParkedSalesRaw();
   saveParkedSales([

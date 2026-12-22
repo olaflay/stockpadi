@@ -4,6 +4,7 @@ import { GeistMono } from "geist/font/mono";
 import { getBrandingConfig } from "@/config/branding";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ThemeProvider } from "@/features/settings/ThemeProvider";
+import { NavLayoutProvider } from "@/features/settings/NavLayoutProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { PwaReadiness } from "@/components/pwa/PwaReadiness";
 import { InstallBanner } from "@/components/ui/InstallBanner";
@@ -53,6 +54,8 @@ try {
     // prefers-color-scheme query keeps following the device.
     document.documentElement.style.colorScheme = isDark ? "dark" : "light";
   }
+  var ns = localStorage.getItem("stockpadi-nav-side");
+  document.documentElement.setAttribute("data-nav-side", ns === "end" ? "end" : "start");
 } catch (e) {}
 `;
 
@@ -266,10 +269,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface">
         <ThemeProvider>
-          <ServiceWorkerRegister />
-          <PwaReadiness />
-          <InstallBanner />
-          <ToastProvider>{children}</ToastProvider>
+          <NavLayoutProvider>
+            <ServiceWorkerRegister />
+            <PwaReadiness />
+            <InstallBanner />
+            <ToastProvider>{children}</ToastProvider>
+          </NavLayoutProvider>
         </ThemeProvider>
       </body>
     </html>

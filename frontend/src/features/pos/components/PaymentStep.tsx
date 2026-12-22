@@ -51,6 +51,7 @@ export function PaymentStep(props: {
   onUpdatePaymentNote: (index: number, note: string) => void;
   onAddPaymentLine: () => void;
   onRemovePaymentLine: (index: number) => void;
+  onMatchPaymentTotal?: () => void;
   isSubmitting: boolean;
   isOnline: boolean;
   onBack: () => void;
@@ -75,6 +76,7 @@ export function PaymentStep(props: {
     onUpdatePaymentNote,
     onAddPaymentLine,
     onRemovePaymentLine,
+    onMatchPaymentTotal,
     isSubmitting,
     isOnline,
     onBack,
@@ -394,21 +396,32 @@ export function PaymentStep(props: {
               <button
                 type="button"
                 onClick={onAddPaymentLine}
-                className="min-h-[var(--touch-target-min)] min-h-[44px] flex items-center text-[length:var(--font-size-caption)] font-semibold text-brand-accent active:scale-95 touch-manipulation select-none"
+                className="min-h-[var(--touch-target-min)] flex items-center text-[length:var(--font-size-caption)] font-semibold text-brand-accent active:scale-95 touch-manipulation select-none"
               >
                 + Split across another method
               </button>
             )}
             {Math.abs(remaining) > AMOUNT_EPSILON && (
-              <span
-                className={`text-[length:var(--font-size-caption)] font-medium ${
-                  remaining > 0 ? "text-warning" : "text-danger"
-                }`}
-              >
-                {remaining > 0 ? (
-                  <>Remaining <span className="font-number tabular-nums font-bold">{formatCurrency(remaining)}</span></>
-                ) : (
-                  <>Over by <span className="font-number tabular-nums font-bold">{formatCurrency(-remaining)}</span></>
+              <span className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`text-[length:var(--font-size-caption)] font-medium ${
+                    remaining > 0 ? "text-warning" : "text-danger"
+                  }`}
+                >
+                  {remaining > 0 ? (
+                    <>Remaining <span className="font-number tabular-nums font-bold">{formatCurrency(remaining)}</span></>
+                  ) : (
+                    <>Over by <span className="font-number tabular-nums font-bold">{formatCurrency(-remaining)}</span></>
+                  )}
+                </span>
+                {onMatchPaymentTotal && (
+                  <button
+                    type="button"
+                    onClick={onMatchPaymentTotal}
+                    className="inline-flex min-h-[44px] items-center rounded-full bg-surface-container-high px-3 text-xs font-semibold text-brand-accent hover:bg-surface-container-highest"
+                  >
+                    Match total
+                  </button>
                 )}
               </span>
             )}
@@ -484,7 +497,7 @@ export function PaymentStep(props: {
                     <span className="text-[length:var(--font-size-caption)] font-bold uppercase tracking-wider text-on-success-container">
                       Change to return
                     </span>
-                    <span className="font-number text-2xl sm:text-3xl font-black tabular-nums text-on-success-container">
+                    <span className="font-number text-[clamp(1.25rem,6vw,1.875rem)] font-black tabular-nums break-all text-on-success-container">
                       {formatCurrency(changeDue)}
                     </span>
                   </div>
@@ -546,13 +559,13 @@ export function PaymentStep(props: {
                           if (e.key === "Enter") (e.target as HTMLElement).blur();
                         }}
                         placeholder="e.g. 0803 123 4567"
-                        className="min-h-[36px] flex-1 rounded-[var(--radius-control)] bg-surface px-2.5 text-xs text-on-surface outline-none border border-border"
+                        className="min-h-[44px] flex-1 rounded-[var(--radius-control)] bg-surface px-2.5 text-xs text-on-surface outline-none border border-border"
                       />
                       <button
                         type="button"
                         disabled={isSavingCustomerPhone || !missingPhoneInput.trim()}
                         onClick={handleSavePhoneToCustomer}
-                        className="px-3 py-1 bg-brand-accent text-brand-accent-contrast rounded-[var(--radius-control)] text-xs font-semibold disabled:opacity-50 hover:brightness-105 transition-all"
+                        className="min-h-[44px] px-3 py-1 bg-brand-accent text-brand-accent-contrast rounded-[var(--radius-control)] text-xs font-semibold disabled:opacity-50 hover:brightness-105 transition-all"
                       >
                         {isSavingCustomerPhone ? "Saving…" : "Save Phone"}
                       </button>
@@ -667,10 +680,17 @@ export function PaymentStep(props: {
       </div>
 
       <div
-        className={`mt-auto shrink-0 flex-col gap-1.5 pt-2.5 pb-[max(0.75rem,calc(env(safe-area-inset-bottom,0px)+0.5rem))] ${
-          isKeyboardOpen ? "hidden pointer-events-none" : "flex"
-        }`}
+        className="mt-auto flex shrink-0 flex-col gap-1.5 pt-2.5 pb-[max(0.75rem,calc(env(safe-area-inset-bottom,0px)+0.5rem))]"
       >
+        {isKeyboardOpen ? (
+          <button
+            type="button"
+            onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
+            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-surface-container-high px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-highest"
+          >
+            Done typing · show Complete sale
+          </button>
+        ) : (
         <RippleButton
           id="tour-pos-checkout"
           type="button"
@@ -685,6 +705,7 @@ export function PaymentStep(props: {
         >
           {isSubmitting ? "Completing sale…" : "Complete sale"}
         </RippleButton>
+        )}
 
         {hasCreditLine && creditCustomerId && !creditCustomerHasPhone && (
           <p className="text-center text-xs font-medium text-warning">

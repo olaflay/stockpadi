@@ -92,7 +92,7 @@ describe("Bottom Navigation Safe Area & Dynamic Theme Synchronization", () => {
   });
 
   it("asserts identical bg-surface-container token alignment between BottomNav and layout safe-area chin blankets", () => {
-    const layoutPath = path.resolve(__dirname, "../../../app/(app)/layout.tsx");
+    const layoutPath = path.resolve(__dirname, "../../shells/AppShell.tsx");
     const bottomNavPath = path.resolve(__dirname, "../../../components/ui/BottomNav.tsx");
 
     const layoutContent = fs.readFileSync(layoutPath, "utf-8");
@@ -116,14 +116,15 @@ describe("Bottom Navigation Safe Area & Dynamic Theme Synchronization", () => {
   });
 
   it("keeps app content above the passive safe-area blanket", () => {
-    const layoutPath = path.resolve(__dirname, "../../../app/(app)/layout.tsx");
+    const layoutPath = path.resolve(__dirname, "../../shells/AppShell.tsx");
     const layoutContent = fs.readFileSync(layoutPath, "utf-8");
 
     // Checkout panes animate with transforms, which create a stacking context.
     // The passive chin must stay behind that context so it can never cover a
     // cart or payment CTA in either theme.
-    expect(layoutContent).toContain("relative z-20 min-h-0");
-    expect(layoutContent).toContain("pointer-events-none z-0 bg-surface-container");
+    expect(layoutContent).toContain("app-shell-main relative z-20 mx-auto flex min-h-0");
+    expect(layoutContent).toContain("pointer-events-none fixed");
+    expect(layoutContent).toContain("z-0 bg-surface-container");
   });
 
   it("generates accessible standalone manifest properties from configuration", () => {

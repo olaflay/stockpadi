@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense, useMemo, useDeferredValue } from "react";
+import { useState, useEffect, useRef, Suspense, useMemo, useDeferredValue } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { SelectInput } from "@/components/ui/SelectInput";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { useNavigation } from "@/components/ui/NavigationContext";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -19,20 +20,24 @@ import { hasCapability } from "@/features/auth/authorization";
 import { completeSale } from "@/features/pos/complete-sale";
 import { resolveStatusMessage } from "@/features/sync/statusMessages";
 import { resolveStockStatus, LOW_STOCK_THRESHOLD } from "@/features/inventory/product-insights";
-import { useCart } from "@/features/pos/use-cart";
+import { cartLineKey, useCart } from "@/features/pos/use-cart";
 import { parsePosQuery } from "@/lib/parse-pos-query";
 import { useSplitPayment, AMOUNT_EPSILON } from "@/features/pos/use-split-payment";
 import { BrowseStep } from "@/features/pos/components/BrowseStep";
 import { CheckoutContainer } from "@/features/pos/components/CheckoutContainer";
 import { ParkedSalesModal } from "@/features/pos/components/ParkedSalesModal";
 import {
+  MAX_PARKED_SALES,
   getParkedSales,
   parkSale,
   resumeParkedSale,
   deleteParkedSale,
   type ParkedSale,
 } from "@/features/pos/parked-sales";
+import { fromKobo, toKobo } from "@/lib/kobo";
 import { formatCurrency } from "@/lib/format";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { Minus, PauseCircle, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { tenantArray } from "@/lib/local-tenant";
 import { getCurrentStock } from "@/features/inventory/stock";
@@ -47,6 +52,7 @@ function PosPageContent() {
   const searchParams = useSearchParams();
   const addProductId = searchParams.get("add");
   const isOnline = useOnlineStatus();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const { showToast } = useToast();
   const [step, setStep] = useState<"browse" | "cart" | "payment">("browse");
   const { setOverrideHidden } = useNavigation();
@@ -58,11 +64,26 @@ function PosPageContent() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const checkoutAttemptRef = useRef<{ fingerprint: string; saleId: string } | null>(null);
+  const [paymentSessionKey, setPaymentSessionKey] = useState(0);
   const [showParkedSales, setShowParkedSales] = useState(false);
+  const [showSplitClearConfirm, setShowSplitClearConfirm] = useState(false);
 
   const cart = useCart();
   const payment = useSplitPayment(cart.total);
-  const [parkedSales, setParkedSales] = useState<ParkedSale[]>(() => getParkedSales(user.businessId));
+  const [parkedSales, setParkedSales] = useState<ParkedSale[]>(() => getParkedSales(user.businessId, user.id));
+
+  function resetPaymentAndAttempt() {
+    payment.reset();
+    checkoutAttemptRef.current = null;
+    setPaymentSessionKey((k) => k + 1);
+  }
+
+  function handleClearCart() {
+    cart.clearCart();
+    resetPaymentAndAttempt();
+  }
 
   useEffect(() => {
     const shouldHideNav = step === "cart" || step === "payment" || cart.itemCount > 0;
@@ -72,45 +93,50 @@ function PosPageContent() {
 
   useEffect(() => {
     const refreshTimer = window.setTimeout(() => {
-      setParkedSales(getParkedSales(user.businessId));
+      setParkedSales(getParkedSales(user.businessId, user.id));
       setShowParkedSales(false);
     }, 0);
     return () => window.clearTimeout(refreshTimer);
-  }, [user.businessId]);
+  }, [user.businessId, user.id]);
 
   function handleParkSale() {
     try {
       parkSale({
         businessId: user.businessId,
+        userId: user.id,
         lines: cart.cartLines,
         discount: cart.discount,
         customerId: payment.hasCreditLine ? payment.creditCustomerId : null,
       });
-      setParkedSales(getParkedSales(user.businessId));
+      setParkedSales(getParkedSales(user.businessId, user.id));
       cart.clearCart();
+      resetPaymentAndAttempt();
       setStep("browse");
-      showToast("Cart held. Ready for next customer.", "success");
+      showToast("Sale held. Ready for next customer.", "success");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not hold cart", "warning");
+      showToast(err instanceof Error ? err.message : "Could not hold sale", "warning");
     }
   }
 
   function handleResumeParkedSale(id: string) {
-    const resumed = resumeParkedSale(id, user.businessId);
+    const resumed = resumeParkedSale(id, user.businessId, user.id);
     if (resumed) {
+      const subtotalKobo = resumed.lines.reduce((sum, line) => sum + toKobo(line.unitPrice) * line.quantity, 0);
+      const resumedTotal = Math.max(0, fromKobo(subtotalKobo - toKobo(resumed.discount)));
       cart.loadCart(resumed.lines, resumed.discount);
+      resetPaymentAndAttempt();
       if (resumed.customerId) {
-        payment.setCreditCustomerId(resumed.customerId);
+        payment.restoreCreditCustomer(resumed.customerId, resumedTotal);
       }
-      setParkedSales(getParkedSales(user.businessId));
-      showToast("Held cart restored to till.", "success");
+      setParkedSales(getParkedSales(user.businessId, user.id));
+      showToast("Held sale restored.", "success");
     }
   }
 
   function handleDeleteParkedSale(id: string) {
-    deleteParkedSale(id, user.businessId);
-    setParkedSales(getParkedSales(user.businessId));
-    showToast("Held cart discarded.", "neutral");
+    deleteParkedSale(id, user.businessId, user.id);
+    setParkedSales(getParkedSales(user.businessId, user.id));
+    showToast("Held sale discarded.", "neutral");
   }
 
   const parkedSalesModal = (
@@ -118,6 +144,7 @@ function PosPageContent() {
       isOpen={showParkedSales}
       onClose={() => setShowParkedSales(false)}
       parkedSales={parkedSales}
+      hasActiveCart={cart.itemCount > 0}
       onResume={handleResumeParkedSale}
       onDelete={handleDeleteParkedSale}
     />
@@ -215,7 +242,7 @@ function PosPageContent() {
     );
   }
 
-  if (result.products.length === 0) {
+  if (result.products.length === 0 || result.products.every((p) => p.archived)) {
     return (
       <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
         <ScreenHeader title="Sell" hideBack={true} />
@@ -232,6 +259,7 @@ function PosPageContent() {
   }
 
   async function handleCompleteSale() {
+    if (submittingRef.current) return;
     if (cart.cartLines.length === 0) return;
     const branchId = activeBranchId;
     if (!branchId && user.accountType !== "WORKER") {
@@ -256,8 +284,21 @@ function PosPageContent() {
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     const soldLines = [...cart.cartLines];
+    const saleTotal = cart.total;
+    const fingerprint = JSON.stringify({
+      branchId,
+      customerId: payment.hasCreditLine ? payment.creditCustomerId : null,
+      payments: payment.effectivePayments,
+      lines: soldLines,
+      discount: cart.discount,
+    });
+    if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
+      checkoutAttemptRef.current = { fingerprint, saleId: crypto.randomUUID() };
+    }
+    const attemptSaleId = checkoutAttemptRef.current.saleId;
 
     // The save is isolated in its own try/catch on purpose. It used to share
     // one block with the low-stock advisory below, so any failure in that
@@ -267,10 +308,11 @@ function PosPageContent() {
     let savedSaleId: string;
     try {
       const sale = await completeSale({
+        saleId: attemptSaleId,
         branchId,
         customerId: payment.hasCreditLine ? payment.creditCustomerId : null,
         payments: payment.effectivePayments,
-        lines: cart.cartLines,
+        lines: soldLines,
         discount: cart.discount,
         createdByUserId: user.id,
         actor: user,
@@ -278,9 +320,13 @@ function PosPageContent() {
       savedSaleId = sale.id;
     } catch (err) {
       console.error("Failed to complete sale:", err);
+      const isConstraintError =
+        err instanceof Error && (err.name === "ConstraintError" || err.message.includes("Key already exists"));
       const isStockError = err instanceof Error && err.message.toLowerCase().includes("stock");
       let message: string;
-      if (isStockError) {
+      if (isConstraintError) {
+        message = "This sale may already be saved. Check Sales before trying again.";
+      } else if (isStockError) {
         message = err.message;
       } else if (err instanceof Error && err.message.startsWith("SYNC_REQUIRED")) {
         const status = resolveStatusMessage("SYNC_REQUIRED", { accountType: user.accountType });
@@ -301,6 +347,7 @@ function PosPageContent() {
             }
           : undefined
       );
+      submittingRef.current = false;
       setIsSubmitting(false);
       return;
     }
@@ -309,12 +356,13 @@ function PosPageContent() {
     // Tappable but non-blocking: a cashier mid-queue keeps selling, but the
     // receipt this sale produced is never just a toast that vanishes in 3
     // seconds. See finding 3.1/#4 in docs/RESEARCH-AND-PLAN.md.
-    showToast(`Sale completed: ${formatCurrency(cart.total)} · Tap to view receipt`, "success", () =>
+    showToast(`Sale completed: ${formatCurrency(saleTotal)} · Tap to view receipt`, "success", () =>
       router.push(`/sales/${savedSaleId}`)
     );
     cart.clearCart();
-    payment.reset();
+    resetPaymentAndAttempt();
     setStep("browse");
+    submittingRef.current = false;
     setIsSubmitting(false);
 
     // Advisory only. The sale is already saved and the cart already cleared,
@@ -359,7 +407,7 @@ function PosPageContent() {
         onParkSale={handleParkSale}
         onBackToBrowse={() => setStep("browse")}
         onClearCart={() => {
-          cart.clearCart();
+          handleClearCart();
           setStep("browse");
         }}
         onIncrement={cart.incrementLine}
@@ -380,9 +428,12 @@ function PosPageContent() {
         onUpdatePaymentNote={payment.updatePaymentNote}
         onAddPaymentLine={payment.addPaymentLine}
         onRemovePaymentLine={payment.removePaymentLine}
+        onMatchPaymentTotal={payment.matchTotal}
+        paymentSessionKey={paymentSessionKey}
         isSubmitting={isSubmitting}
         isOnline={isOnline}
         onCompleteSale={handleCompleteSale}
+        canParkSale={parkedSales.length < MAX_PARKED_SALES}
         initialTab={step}
         />
         {parkedSalesModal}
@@ -411,27 +462,217 @@ function PosPageContent() {
           </SelectInput>
         </div>
       )}
-      <BrowseStep
-        query={query}
-        onQueryChange={setQuery}
-        categories={categories}
-        selectedCategoryId={selectedCategoryId}
-        onSelectCategory={setSelectedCategoryId}
-        filteredProducts={filtered}
-        allProducts={result.products}
-        bestSellerIds={bestSellerIds}
-        cart={cart.cart}
-        onAddToCart={cart.addToCart}
-        onIncrementLine={cart.incrementLine}
-        onDecrementLine={cart.decrementLine}
-        itemCount={cart.itemCount}
-        total={cart.total}
-        onReviewCart={() => setStep("cart")}
-        onClearCart={cart.clearCart}
-        parkedSalesCount={parkedSales.length}
-        onOpenParkedSales={() => setShowParkedSales(true)}
-        onGoToSettings={() => router.push("/settings/branches")}
-        stockByProduct={stockByProduct}
+      <div className="pos-split-grid">
+        <div className="min-w-0">
+          <BrowseStep
+            query={query}
+            onQueryChange={setQuery}
+            categories={categories}
+            selectedCategoryId={selectedCategoryId}
+            onSelectCategory={setSelectedCategoryId}
+            filteredProducts={filtered}
+            allProducts={result.products}
+            bestSellerIds={bestSellerIds}
+            cart={cart.cart}
+            onAddToCart={cart.addToCart}
+            onIncrementLine={cart.incrementLine}
+            onDecrementLine={cart.decrementLine}
+            itemCount={cart.itemCount}
+            total={cart.total}
+            onReviewCart={() => setStep("cart")}
+            onParkSale={handleParkSale}
+            onClearCart={handleClearCart}
+            parkedSalesCount={parkedSales.length}
+            canParkSale={parkedSales.length < MAX_PARKED_SALES}
+            onOpenParkedSales={() => setShowParkedSales(true)}
+            onGoToSettings={() => router.push("/settings/branches")}
+            stockByProduct={stockByProduct}
+          />
+        </div>
+
+        {/* Tablet/desktop persistent live cart pane (Square / Toast / Shopify POS pattern) */}
+        {isSplitView && (() => {
+          const isSplitStockResolved = stockByProduct !== undefined;
+          const splitInvalidLines = isSplitStockResolved
+            ? cart.cartLines.filter((line) => {
+                const stock = stockByProduct?.[line.productId];
+                return stock !== undefined && stock < line.quantity * line.conversionFactor;
+              })
+            : [];
+          const hasSplitOverStock = splitInvalidLines.length > 0;
+          const canHold = parkedSales.length < MAX_PARKED_SALES;
+          return (
+        <aside
+          aria-label="Current sale cart"
+          className="pos-cart-pane overflow-hidden rounded-[var(--radius-focus-block)] bg-surface-container-low p-4 shadow-elevation-1"
+        >
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant/40">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShoppingCart size={18} className="shrink-0 text-brand-accent" aria-hidden />
+              <h2 className="truncate text-base font-bold text-on-surface">
+                Current sale {cart.itemCount > 0 ? `(${cart.itemCount})` : ""}
+              </h2>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {parkedSales.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowParkedSales(true)}
+                  aria-label={`Open ${parkedSales.length} held sale`}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-brand-container px-3 text-xs font-semibold text-on-brand-container transition-opacity hover:opacity-90"
+                >
+                  <PauseCircle size={15} aria-hidden />
+                  <span>Held</span>
+                </button>
+              )}
+              {cart.itemCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowSplitClearConfirm(true)}
+                  aria-label="Cancel sale"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-medium text-danger hover:bg-danger/10 transition-colors"
+                >
+                  <Trash2 size={15} aria-hidden />
+                  <span>Cancel</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {cart.cartLines.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-12 text-center">
+              <ShoppingCart size={28} className="text-on-surface-muted/50" aria-hidden />
+              <p className="text-sm font-medium text-on-surface-muted">Tap products on the left to add them to this sale.</p>
+            </div>
+          ) : (
+            <ul className="min-h-0 flex-1 divide-y divide-outline-variant/30 overflow-y-auto py-1">
+              {cart.cartLines.map((line) => {
+                const key = cartLineKey(line.productId, line.unitLabel);
+                const productName = result.products.find((p) => p.id === line.productId)?.name ?? "Product";
+                const stock = stockByProduct?.[line.productId];
+                const requestedBase = line.quantity * line.conversionFactor;
+                const isOverStock = isSplitStockResolved && stock !== undefined && requestedBase > stock;
+                const maxAvailableQty = stock !== undefined ? Math.max(0, Math.floor(stock / line.conversionFactor)) : line.quantity;
+                const canIncrement = !isSplitStockResolved
+                  ? false
+                  : stock === undefined
+                    ? true
+                    : (line.quantity + 1) * line.conversionFactor <= stock;
+                return (
+                  <li key={key} className={`flex flex-col gap-1.5 py-2.5 ${isOverStock ? "rounded-xl bg-danger-container/60 px-2" : ""}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-sm font-semibold leading-snug text-on-surface">{productName}</p>
+                        <p className="truncate font-number text-xs tabular-nums text-on-surface-muted">
+                          {formatCurrency(line.unitPrice)} × {line.quantity} · {line.unitLabel}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => cart.decrementLine(key)}
+                          aria-label={`Remove one ${productName}`}
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface hover:bg-surface-container-highest"
+                        >
+                          <Minus size={16} aria-hidden />
+                        </button>
+                        <span className="w-6 text-center font-number text-xs font-semibold tabular-nums text-on-surface">
+                          {line.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => canIncrement && cart.incrementLine(key)}
+                          disabled={!canIncrement}
+                          aria-label={`Add one ${productName}`}
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Plus size={16} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+                    {isOverStock && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-danger">
+                        <span className="font-semibold">
+                          {stock <= 0 ? "Out of stock" : `Only ${stock} left`}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {stock > 0 && maxAvailableQty > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => cart.setLineQuantity(key, maxAvailableQty)}
+                              className="min-h-8 rounded px-2 font-semibold underline hover:bg-danger/10"
+                            >
+                              Set to {maxAvailableQty}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => cart.removeLine(key)}
+                            className="min-h-8 rounded px-2 font-medium underline hover:bg-danger/10"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div className="mt-auto shrink-0 border-t border-outline-variant/40 pt-3">
+            {hasSplitOverStock && (
+              <p className="mb-2 rounded-lg bg-danger/10 px-2.5 py-1.5 text-xs font-medium text-danger">
+                Adjust or remove out-of-stock items before charging.
+              </p>
+            )}
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-on-surface-muted">Total</span>
+              <span className="font-number text-[clamp(1.05rem,1.4vw,1.3rem)] font-bold tabular-nums text-on-surface">
+                {formatCurrency(cart.total)}
+              </span>
+            </div>
+            <div className="flex gap-2">
+              {cart.itemCount > 0 && (
+                <button
+                  type="button"
+                  disabled={!canHold}
+                  onClick={handleParkSale}
+                  title={!canHold ? "Resume or discard the held sale first" : undefined}
+                  className="flex min-h-[var(--touch-target-min)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <PauseCircle size={16} aria-hidden />
+                  <span>Hold sale</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={cart.itemCount === 0 || !isSplitStockResolved || hasSplitOverStock}
+                onClick={() => setStep("payment")}
+                className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-3 text-sm font-semibold text-brand-accent-contrast transition-opacity hover:opacity-95 disabled:opacity-40"
+              >
+                <span className="truncate">Charge {cart.itemCount > 0 ? formatCurrency(cart.total) : ""}</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+          );
+        })()}
+      </div>
+      <ConfirmDialog
+        isOpen={showSplitClearConfirm}
+        onClose={() => setShowSplitClearConfirm(false)}
+        onConfirm={() => {
+          handleClearCart();
+          setShowSplitClearConfirm(false);
+          showToast("Sale cancelled.", "neutral");
+        }}
+        title="Cancel current sale?"
+        description="All selected items will be removed from this order."
+        confirmLabel="Cancel sale"
+        cancelLabel="Keep items"
+        variant="danger"
       />
       {parkedSalesModal}
     </div>

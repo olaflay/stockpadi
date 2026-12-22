@@ -290,13 +290,13 @@ export default function SuperAdminTenantsPage() {
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         {/* Search Input */}
         <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-muted" />
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted" />
           <input
             type="search"
             placeholder="Search stores by name, owner, type, or ID…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full min-h-[42px] rounded-lg border border-border bg-surface pl-10 pr-4 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all"
+            className="w-full min-h-[42px] rounded-lg border border-border bg-surface pl-[2.625rem] pr-4 text-xs sm:text-sm text-on-surface placeholder:text-on-surface-muted/60 focus:outline-none focus:border-brand-accent focus:ring-1 focus:ring-brand-accent transition-all"
           />
         </div>
 

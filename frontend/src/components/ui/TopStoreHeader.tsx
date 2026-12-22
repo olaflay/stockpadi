@@ -171,7 +171,7 @@ export function TopStoreHeader() {
       role="banner"
       aria-label="Application header"
     >
-      <div className={`w-full flex ${isProductList || isSalesList || isSell ? "app-search-header" : "min-h-16"} items-center justify-between gap-3 px-4 sm:px-6 max-w-xl md:max-w-2xl mx-auto`}>
+      <div className={`w-full flex ${isProductList || isSalesList || isSell ? "app-search-header" : "min-h-16"} items-center justify-between gap-3 px-4 sm:px-6 max-w-[var(--shell-content-max)] mx-auto`}>
         {/* Left: Navigation Affordance (Back Chevron on subpages, Hamburger Drawer on root tabs) + Page Name */}
         <div className="app-header-leading flex items-center gap-3 min-w-0 flex-1">
           {showBack ? (
@@ -179,7 +179,7 @@ export function TopStoreHeader() {
               type="button"
               onClick={handleBack}
               aria-label="Go back"
-              className="touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+              className="app-header-back-btn touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <ChevronLeft size={22} aria-hidden />
             </button>
@@ -188,7 +188,7 @@ export function TopStoreHeader() {
               type="button"
               onClick={openDrawer}
               aria-label="Open navigation menu"
-              className="touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+              className="app-header-drawer-btn touch-hitbox flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-secondary-container active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
             >
               <Menu size={20} aria-hidden />
             </button>
