@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import dynamic from "next/dynamic";
-import { Plus, Truck, Upload, MoreVertical, Archive, RotateCcw, X, Camera } from "lucide-react";
+import { Plus, Truck, Upload, MoreVertical, Pencil, Archive, RotateCcw, X, Camera } from "lucide-react";
 
 const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").then((m) => m.BarcodeScanner), {
   ssr: false,
@@ -651,6 +651,9 @@ export default function ProductsPage() {
         !deleteMode &&
         !scanning &&
         !menuOpen &&
+        !scanModeOpen &&
+        !receiptCaptureOpen &&
+        !actionProduct &&
         !showBulkConfirm &&
         !isKeyboardVisible &&
         !isSearchActive && (
@@ -710,10 +713,10 @@ export default function ProductsPage() {
       )}
 
       <Modal isOpen={Boolean(actionProduct)} onClose={() => setActionProduct(null)} title={actionProduct?.name ?? "Product actions"}>
-        {actionProduct && <div className="flex flex-col gap-1 p-2">
-          <RippleLink href={`/products/${actionProduct.id}`} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 hover:bg-surface-container">{canEditProducts ? "View or edit product" : "View product"}</RippleLink>
-          {hasCapability(user, "RECEIVE_STOCK") && <RippleLink href="/purchases/new" className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 hover:bg-surface-container">Receive stock</RippleLink>}
-          {canEditProducts && <RippleButton onClick={() => { setSelectedIds(new Set([actionProduct.id])); setDeleteMode(true); setActionProduct(null); }} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-4 text-danger hover:bg-danger-container">Select for {actionProduct.archived ? "restore" : "archive"}</RippleButton>}
+        {actionProduct && <div className="flex flex-col gap-1">
+          <RippleLink href={`/products/${actionProduct.id}`} className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"><Pencil size={19} aria-hidden className="text-on-surface-muted" />{canEditProducts ? "View or edit product" : "View product"}</RippleLink>
+          {hasCapability(user, "RECEIVE_STOCK") && <RippleLink href="/purchases/new" className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"><Truck size={19} aria-hidden className="text-on-surface-muted" />Receive stock</RippleLink>}
+          {canEditProducts && <RippleButton onClick={() => { setSelectedIds(new Set([actionProduct.id])); setDeleteMode(true); setActionProduct(null); }} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-3 gap-3 text-sm font-medium text-danger hover:bg-danger-container"><Archive size={19} aria-hidden />Select for {actionProduct.archived ? "restore" : "archive"}</RippleButton>}
         </div>}
       </Modal>
 

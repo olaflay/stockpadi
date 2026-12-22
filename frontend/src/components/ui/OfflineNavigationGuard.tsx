@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
 import { isOfflineRoute, offlineDocumentCacheKey, OFFLINE_WARM_ROUTES } from "@/lib/offline-routes";
 import { resolveRouteWarmingStrategy, type ConnectionHints } from "@/lib/route-warming";
+import { db } from "@/lib/db";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
 
 interface NavigatorWithConnection extends Navigator {
@@ -44,6 +45,20 @@ export function OfflineNavigationGuard() {
   const frameworkOffline = useOffline();
   const pathname = usePathname();
   const syncPhase = useSyncRuntimePhase();
+  useEffect(() => {
+    // Owner policy: discard photo cache/queue only, never products or sales.
+    void db.productImages.clear().catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const showNotice = () => setBlockedPath("online-action");
+    const guardSubmit = (event: SubmitEvent) => {
+      const route = pathname.replace(/^\/(business|work)(?=\/|$)/, "");
+      if (!navigator.onLine && route !== "/pos") { event.preventDefault(); event.stopPropagation(); showNotice(); }
+    };
+    window.addEventListener("online-action-required", showNotice);
+    document.addEventListener("submit", guardSubmit, true);
+    return () => { window.removeEventListener("online-action-required", showNotice); document.removeEventListener("submit", guardSubmit, true); };
+  }, [pathname]);
 
   const handleDocumentClick = useCallback((event: MouseEvent) => {
     if ((!frameworkOffline && navigator.onLine) || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -57,6 +72,7 @@ export function OfflineNavigationGuard() {
     if (!destination) return;
 
     event.preventDefault();
+    event.stopPropagation();
     if (!isOfflineRoute(destination.pathname)) {
       setBlockedPath(destination.pathname);
       return;

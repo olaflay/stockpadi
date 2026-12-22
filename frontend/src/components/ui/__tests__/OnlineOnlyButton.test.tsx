@@ -17,8 +17,8 @@ describe("OnlineOnlyButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refund" }));
 
     expect(action).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "This action needs a connection" })).toBeInTheDocument();
-    expect(screen.getByText(/can't work offline/i)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Connect to continue" })).toBeInTheDocument();
+    expect(screen.getByText(/keep selling offline/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Got it" })).toBeInTheDocument();
   });
 

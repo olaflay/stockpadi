@@ -110,7 +110,7 @@ export function FilterDropdownBar({
         <div
           role="listbox"
           aria-label={activeGroup.label}
-          className={`${size === "compact" ? "absolute right-0 top-[calc(100%+0.5rem)] z-[30] w-[min(20rem,calc(100vw-2rem))]" : ""} rounded-2xl bg-surface-container-low p-3 shadow-[var(--shadow-elevation-2)] animate-step-in`}
+          className={`${size === "compact" ? "absolute left-0 top-[calc(100%+0.5rem)] z-[30] w-[min(20rem,calc(100vw-2rem))]" : ""} rounded-2xl bg-surface-container-low p-3 shadow-[var(--shadow-elevation-2)] animate-step-in`}
         >
           <div className="flex flex-wrap gap-2">
             {activeGroup.options.map((option) => {

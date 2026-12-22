@@ -1,5 +1,5 @@
 .crop {
-  --storefront-size: 5rem;
+  --storefront-size: 7rem;
   flex: none;
   overflow: hidden;
   inline-size: var(--storefront-size);

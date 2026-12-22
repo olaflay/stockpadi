@@ -689,14 +689,30 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 /* Search never competes for a narrow row with three independent utilities. */
 .app-search-header {
   display: grid;
-  grid-template-columns: var(--touch-target-min) minmax(0, 1fr) auto;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   gap: var(--header-search-gap);
   padding-block: var(--space-2) var(--space-3);
 }
 .app-search-header .app-header-leading { display: contents; }
 .app-search-header .app-header-leading > button { grid-column: 1; grid-row: 1; }
 .app-search-header .app-header-utilities { grid-column: 3; grid-row: 1; }
-.app-search-header .app-header-search { grid-column: 1 / -1; grid-row: 2; }
+.app-search-header .app-header-search { grid-column: 2; grid-row: 1; }
 @media (min-width: 36rem) {
   .app-search-header .app-header-search { grid-column: 2; grid-row: 1; }
 }
+
+.app-search-header { gap: .625rem; }
+.app-search-header .app-header-leading > button { width: 2.5rem; }
+.app-search-header .app-header-utilities { gap: .125rem; }
+.app-search-header .app-header-utilities > * { width: 1.875rem; height: 3rem; }
+.app-search-header .app-header-utilities svg { width: 1.125rem; height: 1.125rem; }
+.app-search-header .search-bar-input { font-size: .8125rem; padding-left: 2rem; padding-right: 0; }
+.app-search-header .app-header-search svg { left: .625rem; width: 1rem; }
+.app-search-header .app-header-search input:placeholder-shown { text-align: center; }
+
+/* The shared clear control owns search dismissal, including installed Chrome. */
+.search-bar-input::-webkit-search-cancel-button,
+.search-bar-input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+
+.dashboard-art-glow::before { content: ""; position: absolute; inset: 18% 10% 2%; z-index: 0; border-radius: 50%; background: radial-gradient(ellipse, var(--color-secondary-container) 0%, transparent 72%); filter: blur(12px); opacity: .72; pointer-events: none; }
+.dashboard-art-glow > img { position: relative; z-index: 1; }

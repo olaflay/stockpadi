@@ -24,7 +24,7 @@ import { PRODUCT_CAP } from "@/config/limits";
 import { loadDraft, saveDraft, clearDraftStorage } from "@/hooks/use-draft";
 import { accountDraftKey } from "@/hooks/use-account-draft";
 import { getLocalBusinessId } from "@/lib/local-tenant";
-import { queueProductImage } from "@/features/inventory/product-image-queue";
+import { uploadProductImage } from "@/features/inventory/product-image-upload";
 
 const PRODUCT_FORM_DRAFT_KEY = "stockpadi-draft-product-new";
 
@@ -181,6 +181,7 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
   }
 
   async function executeSave(values: ProductFormValues, addAnother: boolean) {
+    if (!navigator.onLine) { window.dispatchEvent(new Event("online-action-required")); return; }
     try {
       const stockResult = validateStartingStock(initialStock, effectiveStockBranchId, branches?.length ?? 0);
       if (!stockResult.ok) {
@@ -253,9 +254,9 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
       if (productImageFile) {
         try {
           const businessId = await getLocalBusinessId();
-          if (businessId) await queueProductImage(product.id, businessId, productImageFile);
+          if (businessId) await uploadProductImage(product.id, businessId, productImageFile);
         } catch (error) {
-          showToast(`Product saved, but its photo could not be queued: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
+          showToast(`Product saved, but its photo could not be uploaded: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
         }
       }
 

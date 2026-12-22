@@ -8,12 +8,11 @@ export const OFFLINE_ROUTES = [
   "/products",
   "/sales",
   "/contacts",
-  "/close-day",
   "/reports",
   "/settings/data",
 ] as const;
 
-const OFFLINE_ROUTE_PREFIXES = ["/sales/", "/customers/"] as const;
+const OFFLINE_ROUTE_PREFIXES = ["/sales/"] as const;
 
 /** Minimum shell needed for a cashier to reopen and sell. Warm this small set
  * first; the remaining offline routes wait until the app and sync engine are
@@ -26,12 +25,12 @@ export const OFFLINE_WARM_ROUTES = [
   "/products",
   "/sales",
   "/contacts",
-  "/close-day",
   "/reports",
   "/settings/data",
 ] as const;
 
 export function isOfflineRoute(pathname: string): boolean {
+  pathname = pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
   return OFFLINE_ROUTES.includes(pathname as (typeof OFFLINE_ROUTES)[number]) ||
     OFFLINE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }

@@ -129,7 +129,7 @@ export function StepEducationSuperpowers({
           disabled={isSaving}
           className="min-h-[var(--touch-target-min)] text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:text-on-surface transition-colors"
         >
-          Go to dashboard
+          Go to Home
         </button>
       </div>
     </div>

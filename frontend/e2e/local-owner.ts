@@ -27,7 +27,7 @@ export async function seedLocalOwner(page: Page, origin = "") {
           isActive: true, emailVerified: true, businessStatus: "verified", updatedAt: time,
         });
         transaction.objectStore("session").put({
-          id: "current", userId: owner, deviceId: "fixture", expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          id: "current", userId: owner, deviceId: "fixture", expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
         });
         transaction.objectStore("syncPullState").put({
           id: `${businessId}:session`, businessId, completedAt: time, lastCompletePullAt: time,

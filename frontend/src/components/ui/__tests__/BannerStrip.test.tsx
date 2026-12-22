@@ -64,6 +64,6 @@ describe("BannerStrip connection status", () => {
     state.failed = 1;
     rerender(<BannerStrip />);
     expect(screen.getByText("Offline · Changes need review")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View details" })).toHaveAttribute("href", "/settings/sync-health");
+    expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/settings/sync-health");
   });
 });

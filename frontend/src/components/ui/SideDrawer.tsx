@@ -167,7 +167,7 @@ export function SideDrawer() {
     <>
       {/* Backdrop overlay */}
       <div
-        className={`fixed inset-0 z-[var(--z-drawer)] bg-[var(--color-scrim)] transition-opacity duration-[280ms] ease-out ${
+        className={`fixed inset-0 z-[var(--z-drawer)] bg-[var(--color-scrim)] transition-opacity duration-[var(--motion-duration-medium)] motion-reduce:transition-none ease-out ${
           isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
         onClick={closeDrawer}
@@ -177,7 +177,7 @@ export function SideDrawer() {
       {/* Slide-out Drawer Panel (M3 / Material UI specification, 60fps GPU accelerated) */}
       <aside
         ref={drawerRef}
-        className={`fixed inset-y-0 top-0 bottom-0 left-0 z-[var(--z-drawer)] flex h-dvh max-h-dvh min-h-0 w-[310px] max-w-[85vw] flex-col bg-surface shadow-2xl transition-transform duration-[280ms] ${
+        className={`fixed inset-y-0 top-0 bottom-0 left-0 z-[var(--z-drawer)] flex h-dvh max-h-dvh min-h-0 w-[310px] max-w-[85vw] flex-col bg-surface shadow-2xl transition-transform duration-[var(--motion-duration-medium)] motion-reduce:transition-none ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         style={{
@@ -188,17 +188,17 @@ export function SideDrawer() {
         inert={!isOpen || undefined}
       >
         {/* Drawer Header: Clean Identity Banner */}
-        <div className="flex shrink-0 items-center justify-between px-4 pt-5 pb-4 bg-brand-accent text-brand-accent-contrast select-none shadow-sm">
+        <div className="flex shrink-0 items-center justify-between px-4 pt-5 pb-4 bg-surface-container-low text-on-surface select-none">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-container text-on-brand-container">
               <Store size={20} aria-hidden />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
-                <p className="truncate text-base font-bold text-white tracking-tight" title={storeName}>
+                <p className="truncate text-base font-semibold text-on-surface tracking-tight" title={storeName}>
                   {storeName}
                 </p>
-                <span className="shrink-0 inline-flex items-center rounded-full bg-white/20 px-2 py-0.5 text-[length:var(--font-size-caption)] font-semibold text-white uppercase tracking-wider">
+                <span className="shrink-0 inline-flex items-center rounded-full bg-surface-container-high px-2 py-0.5 text-[length:var(--font-size-caption)] font-medium text-on-surface-muted">
                   {user.accountType === "ADMIN"
                     ? "Admin"
                     : user.accountType === "BUSINESS_OWNER"
@@ -206,7 +206,7 @@ export function SideDrawer() {
                     : "Staff"}
                 </span>
               </div>
-              <p className="truncate text-xs text-white/80 font-medium mt-0.5" title={user.fullName || "User"}>
+              <p className="truncate text-xs text-on-surface-muted font-medium mt-0.5" title={user.fullName || "User"}>
                 {user.fullName || "User"}
               </p>
             </div>
@@ -216,7 +216,7 @@ export function SideDrawer() {
             ref={closeButtonRef}
             onClick={closeDrawer}
             aria-label="Close navigation drawer"
-            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 active:scale-95 transition-all shrink-0 ml-2"
+            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-lg bg-white/10 text-white hover:bg-surface-container-high active:scale-95 transition-all shrink-0 ml-2"
           >
             <X size={18} aria-hidden />
           </button>
@@ -233,8 +233,8 @@ export function SideDrawer() {
 
             return (
               <div key={section.title} className="space-y-1">
-                {sIdx > 0 && <div className="border-t border-border/40 my-2.5 mx-2" />}
-                <p className="px-3 pb-1 text-[length:var(--font-size-caption)] font-bold uppercase tracking-wider text-on-surface-muted">
+                {sIdx > 0 && <div className="h-px bg-outline-variant/30 my-2.5 mx-2" />}
+                <p className="px-3 pb-1 text-[length:var(--font-size-caption)] font-medium text-on-surface-muted">
                   {section.title}
                 </p>
                 {visibleItems.map((item) => {

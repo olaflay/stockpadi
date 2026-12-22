@@ -10,13 +10,13 @@ export function OfflineNotice({ isOpen, onClose, navigation = false }: {
   isOpen: boolean; onClose: () => void; navigation?: boolean;
 }) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={navigation ? "This page needs a connection" : "This action needs a connection"} variant="dialog">
+    <Modal isOpen={isOpen} onClose={onClose} title={navigation ? "Connect to continue" : "Connect to continue"} variant="dialog">
       <div className="flex flex-col gap-4">
         <Wifi size={28} className="text-on-surface-muted" aria-hidden />
         <p className="text-[length:var(--font-size-body)] text-on-surface-muted">
           {navigation
-            ? "You're offline and this screen was not saved for offline use yet. Connect to the internet and try again."
-            : "This action can't work offline. Connect to Wi-Fi or mobile data and try again."}
+            ? "You can keep selling offline. Connect to Wi-Fi or mobile data to use this feature, then try again."
+            : "You can keep selling offline. Connect to Wi-Fi or mobile data to make this change."}
         </p>
         <RippleButton type="button" onClick={onClose} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-5 text-on-brand">
           {navigation ? "Stay here" : "Got it"}

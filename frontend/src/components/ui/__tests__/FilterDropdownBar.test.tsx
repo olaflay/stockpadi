@@ -74,7 +74,7 @@ describe("FilterDropdownBar", () => {
 
     expect(screen.getByRole("listbox")).toHaveClass(
       "absolute",
-      "right-0",
+      "left-0",
       "w-[min(20rem,calc(100vw-2rem))]",
     );
   });

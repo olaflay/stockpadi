@@ -23,8 +23,8 @@ describe("OfflineNavigationGuard", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Staff" }));
 
-    expect(screen.getByRole("dialog", { name: "This page needs a connection" })).toBeInTheDocument();
-    expect(screen.getByText(/screen was not saved for offline use yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Connect to continue" })).toBeInTheDocument();
+    expect(screen.getByText(/keep selling offline/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stay here" })).toBeInTheDocument();
   });
 
@@ -38,7 +38,7 @@ describe("OfflineNavigationGuard", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Sell" }));
 
-    await waitFor(() => expect(screen.getByRole("dialog", { name: "This page needs a connection" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Connect to continue" })).toBeInTheDocument());
     expect(window.location.pathname).not.toBe("/pos");
   });
 

@@ -60,6 +60,7 @@ const serwist = new Serwist({
   clientsClaim: false,
   navigationPreload: true,
   runtimeCaching: [
+    { matcher: ({ request, url }) => request.destination === "image" || url.pathname.includes("/product-images/"), handler: new NetworkOnly() },
     {
       // API and sync responses may contain tenant data and must always use the
       // network. Mutation replay belongs exclusively to the durable outbox.

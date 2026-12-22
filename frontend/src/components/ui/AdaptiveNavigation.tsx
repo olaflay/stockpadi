@@ -75,7 +75,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
   const primary = useMemo(() => primaryItems(shell), [shell]);
   const secondary = SECONDARY_PATHS[shell].filter((item) => !primary.some((tab) => tab.href === item.href));
   const selectedSecondary = secondary.find((item) => pathMatches(pathname, item.href, root));
-  const MoreIcon = isMoreOpen ? X : Menu;
+  const MoreIcon = isMoreOpen ? X : selectedSecondary?.icon ?? Menu;
 
   useEffect(() => {
     if (!isMoreOpen) return;
@@ -135,7 +135,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-20 min-w-0 flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] px-2 py-3 text-center transition-[background-color,color,transform] duration-[var(--motion-duration-short)] active:scale-[0.96] ${
                   active
-                    ? "bg-secondary-container text-on-secondary-container"
+                    ? "bg-brand-container text-on-brand-container"
                     : "bg-surface-container-low text-on-surface hover:bg-surface-container"
                 }`}
               >
@@ -162,7 +162,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
               prefetch={false}
               aria-current={active ? "page" : undefined}
               className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-lg)] text-[length:var(--font-size-caption)] transition-colors duration-[var(--motion-duration-short)] md:min-h-16 md:flex-none ${
-                active ? "bg-secondary-container font-semibold text-on-secondary-container" : "text-on-surface-muted hover:bg-surface-container-low"
+                active ? "bg-brand-container font-semibold text-on-brand-container" : "text-on-surface-muted hover:bg-surface-container-low"
               }`}
             >
               <Icon size={20} strokeWidth={active ? 2.3 : 1.8} aria-hidden />
@@ -180,7 +180,7 @@ export function AdaptiveNavigation({ shell }: { shell: Shell }) {
           onClick={() => setIsMoreOpen((open) => !open)}
           className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-lg)] text-[length:var(--font-size-caption)] transition-colors duration-[var(--motion-duration-short)] md:min-h-16 md:flex-none ${
             isMoreOpen || selectedSecondary
-              ? "bg-secondary-container font-semibold text-on-secondary-container"
+              ? "bg-brand-container font-semibold text-on-brand-container"
               : "text-on-surface-muted hover:bg-surface-container-low"
           }`}
         >

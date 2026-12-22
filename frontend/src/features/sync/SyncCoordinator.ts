@@ -213,7 +213,7 @@ function clearTimer(timer: number | null): void {
 async function nextWakeAt(): Promise<number | null> {
   const businessId = await getLocalBusinessId();
   if (!businessId) return null;
-  const outbox = (await db.outbox.toArray()).filter((item) => item.businessId === businessId && ["pending", "blocked"].includes(item.status));
+  const outbox = await db.outbox.where("status").anyOf("pending", "blocked").filter((item) => item.businessId === businessId).toArray();
   const state = await db.syncPullState.get(`${businessId}:session`);
   const dates = [
     ...outbox.map((item) => item.nextAttemptAt ? Date.parse(item.nextAttemptAt) : Number.POSITIVE_INFINITY),
@@ -262,6 +262,8 @@ export function startSyncCoordinator(): () => void {
 
   let stopped = false;
   let wakeTimer: number | null = null;
+  let failedBackgroundCycles = 0;
+  let nextBackgroundAttemptAt = 0;
   let realtimeController: ReturnType<typeof startSyncRealtime> | null = null;
 
   const scheduleWake = async (): Promise<void> => {
@@ -272,7 +274,7 @@ export function startSyncCoordinator(): () => void {
     if (stopped || document.visibilityState !== "visible") return;
     const delay = dueAt === null
       ? ACTIVE_RECONCILIATION_MS
-      : Math.max(1000, dueAt - Date.now());
+      : Math.max(15_000, nextBackgroundAttemptAt - Date.now(), dueAt - Date.now());
     wakeTimer = window.setTimeout(() => {
       const nextTrigger: SyncPullTrigger = dueAt !== null && dueAt <= Date.now() ? "retry" : "reconciliation";
       requestSync(nextTrigger);
@@ -281,11 +283,19 @@ export function startSyncCoordinator(): () => void {
 
   const requestSync = (trigger: SyncPullTrigger): void => {
     if (stopped) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) { void scheduleWake(); return; }
+    if (!["manual", "sale", "online"].includes(trigger) && Date.now() < nextBackgroundAttemptAt) { void scheduleWake(); return; }
     // A suspended Realtime connection is re-enabled only by a lifecycle
     // recovery signal, never by every routine reconciliation cycle.
     if (["online", "resume", "focus"].includes(trigger)) realtimeController?.refresh(true);
     const cycle = triggerSync(trigger);
-    void cycle.catch(() => undefined).finally(() => {
+    void cycle.then((result) => {
+      if (result?.pullResult.fullySynced) { failedBackgroundCycles = 0; nextBackgroundAttemptAt = 0; }
+      else { failedBackgroundCycles = Math.min(failedBackgroundCycles + 1, 4); nextBackgroundAttemptAt = Date.now() + Math.min(120_000, 15_000 * 2 ** (failedBackgroundCycles - 1)); }
+    }, () => {
+      failedBackgroundCycles = Math.min(failedBackgroundCycles + 1, 4);
+      nextBackgroundAttemptAt = Date.now() + Math.min(120_000, 15_000 * 2 ** (failedBackgroundCycles - 1));
+    }).finally(() => {
       realtimeController?.refresh();
       void scheduleWake();
     });

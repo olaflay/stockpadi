@@ -11,25 +11,7 @@ import { formatCurrency } from "@/lib/format";
 import { tenantArray } from "@/lib/local-tenant";
 import { fromKobo, toKobo } from "@/lib/kobo";
 import type { Sale } from "@/types/sale";
-import storefront from "./storefront.module.css";
-
-function StorefrontIllustration() {
-  return (
-    <div aria-hidden="true" className={storefront.storefront}>
-      <span className={storefront.ground} />
-      <span className={storefront.sign} />
-      <span className={storefront.building} />
-      <span className={storefront.window} />
-      <span className={storefront.door} />
-      <span className={storefront.awning}>
-        <span /><span /><span /><span /><span /><span /><span />
-      </span>
-      <span className={storefront.plant} />
-    </div>
-  );
-}
-
-
+import Image from "next/image";
 
 export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = false }: {
   branchId: string | null;
@@ -75,12 +57,12 @@ export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = fa
   if (viewerId) filters.set("own", "1");
 
   return (
-    <section aria-labelledby="dashboard-sales-title" className="financial-surfaces mb-3 rounded-[var(--radius-focus-block)] bg-brand-container px-3 py-3 text-on-brand-container shadow-elevation-1 sm:px-4">
+    <section aria-labelledby="dashboard-sales-title" className="financial-surfaces mb-3 rounded-[var(--radius-focus-block)] bg-brand-container px-3 py-2.5 text-on-brand-container shadow-elevation-1 sm:px-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="dashboard-sales-title" className="text-[length:var(--font-size-title)] font-bold tracking-tight">
+        <h2 id="dashboard-sales-title" className="text-lg font-bold tracking-tight">
           {day === today ? (viewerId ? "Your sales today" : "Today's sales") : (viewerId ? "Your sales for the day" : "Sales for the day")}
         </h2>
-        <label className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container px-2.5 text-xs font-semibold text-on-surface has-[:active]:bg-surface-container-high ${pickerUsedByPointer ? "" : "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent"}`}>
+        <label className={`relative inline-flex min-h-12 items-center gap-1.5 rounded-full bg-surface-container px-3 text-sm font-semibold text-on-surface has-[:active]:bg-surface-container-high ${pickerUsedByPointer ? "" : "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent"}`}>
           <CalendarDays size={15} aria-hidden />
           <span aria-hidden>{bounds.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(bounds.date.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) })}</span>
           <input
@@ -101,18 +83,18 @@ export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = fa
           />
         </label>
       </div>
-      <div aria-live="polite" aria-busy={!current} className="mt-1 min-w-0">
+      <div aria-live="polite" aria-busy={!current} className="mt-0.5 min-w-0">
         {!current ? (
           <Skeleton className="mt-2 h-10 w-36 rounded-xl" />
         ) : totals ? (
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 wrap-anywhere font-number text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatCurrency(totals.total)}</p>
-            <div className="w-20 shrink-0 overflow-hidden"><div className={storefront.crop}><StorefrontIllustration /></div></div>
+            <span className="dashboard-art-glow relative shrink-0"><Image src="/illustrations/retail-store.webp" alt="" aria-hidden width={320} height={320} unoptimized className="h-20 w-24 shrink-0 object-contain opacity-65" /></span>
           </div>
         ) : <p className="mt-2 text-sm">Couldn&apos;t load sales for this day. Open sales history to try again.</p>}
       </div>
       {current && totals && (
-        <ul className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--font-size-caption)] font-semibold tabular-nums">
+        <ul className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--font-size-caption)] font-semibold tabular-nums">
           <li className="min-w-0 truncate">{totals.count} {totals.count === 1 ? "sale" : "sales"}</li>
           <li aria-hidden="true">·</li><li>{formatCurrency(totals.cash)} cash</li>
           <li aria-hidden="true">·</li><li>{formatCurrency(totals.credit)} credit</li>
@@ -122,7 +104,7 @@ export function DashboardSalesCard({ branchId, viewerId, branchIds, canSell = fa
       {current && totals && (() => {
         const hasNoSales = totals.count === 0 && totals.total === 0 && totals.cash === 0 && totals.credit === 0 && totals.other === 0;
         return (
-          <RippleLink href={canSell && hasNoSales ? "/pos" : `/sales?${filters}`} className="mt-2 flex min-h-9 items-center justify-center rounded-full bg-brand-accent px-4 py-1.5 text-sm font-semibold text-brand-accent-contrast transition-colors hover:brightness-105">
+          <RippleLink href={canSell && hasNoSales ? "/pos" : `/sales?${filters}`} className="mt-1.5 flex min-h-12 items-center justify-center rounded-[calc(var(--radius-focus-block)-0.75rem)] sm:rounded-[calc(var(--radius-focus-block)-1rem)] bg-brand-accent px-4 py-1.5 text-sm font-semibold text-brand-accent-contrast transition-colors hover:brightness-105">
             {canSell && hasNoSales ? "Make first sale" : "View sales & receipts"}
           </RippleLink>
         );

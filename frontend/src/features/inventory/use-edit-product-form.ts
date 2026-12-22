@@ -17,7 +17,7 @@ import { findProductReferenceConflict } from "@/features/inventory/product-refer
 import { writeStockAdjustment } from "@/features/inventory/write-stock-adjustment";
 import { resolveDefaultBranch } from "@/features/branches/resolve-default-branch";
 import { getLocalBusinessId } from "@/lib/local-tenant";
-import { queueProductImage } from "@/features/inventory/product-image-queue";
+import { uploadProductImage } from "@/features/inventory/product-image-upload";
 
 /**
  * All state and write-path logic for the Edit Product screen: loading the
@@ -89,6 +89,7 @@ export function useEditProductForm(id: string) {
   }, [product, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
+    if (!navigator.onLine) { window.dispatchEvent(new Event("online-action-required")); return; }
 
     const newStockQty = Number(stockInput.trim());
     const stockChanges =
@@ -149,9 +150,9 @@ export function useEditProductForm(id: string) {
     if (productImageFile || imageRemoved) {
       try {
         const businessId = await getLocalBusinessId();
-        if (businessId) await queueProductImage(id, businessId, imageRemoved ? null : productImageFile);
+        if (businessId) await uploadProductImage(id, businessId, imageRemoved ? null : productImageFile);
       } catch (error) {
-        showToast(`Product saved, but its photo could not be queued: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
+        showToast(`Product saved, but its photo could not be uploaded: ${error instanceof Error ? error.message : "choose the photo again"}`, "warning");
       }
       setProductImageFile(null);
       setImageRemoved(false);

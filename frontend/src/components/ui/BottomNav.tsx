@@ -4,13 +4,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
+  House,
   Package,
   Receipt,
   BarChart3,
   Menu,
   X,
   ClipboardCheck,
+  Users,
+  Settings,
+  ShoppingCart,
+  TrendingDown,
+  CalendarCheck,
 } from "lucide-react";
 
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -63,7 +68,7 @@ function isSecondaryDestination(pathname: string): boolean {
  * - Worker: Dashboard | Sell | Products | Stock | More
  */
 const OWNER_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Home", icon: House },
   { href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" as const },
   { href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" as const },
   { href: "/reports", label: "Reports", icon: BarChart3, capability: "VIEW_REPORTS" as const },
@@ -71,7 +76,7 @@ const OWNER_NAV = [
 ] as const;
 
 const WORKER_NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Home", icon: House },
   { href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" as const },
   { href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" as const },
   { href: "/stock-count", label: "Stock", icon: ClipboardCheck, capability: "SUBMIT_STOCK_COUNT" as const },
@@ -96,6 +101,16 @@ export function BottomNav() {
     (item) => !("capability" in item) || hasCapability(user, item.capability as WorkerCapability),
   );
   const isSecondary = isSecondaryDestination(pathname);
+  const secondaryItems = [
+    { prefix: "/sales", label: "Sales", icon: Receipt },
+    { prefix: "/expenses", label: "Expenses", icon: TrendingDown },
+    { prefix: "/purchases", label: "Stock", icon: ShoppingCart },
+    { prefix: "/contacts", label: "Contacts", icon: Users },
+    { prefix: "/customers", label: "Contacts", icon: Users },
+    { prefix: "/settings", label: "Settings", icon: Settings },
+    { prefix: "/close-day", label: "Close day", icon: CalendarCheck },
+  ];
+  const secondary = secondaryItems.find((item) => pathname === item.prefix || pathname.startsWith(`${item.prefix}/`));
   const connection = typeof navigator === "undefined" ? undefined :
     (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   const canPrefetch = isOnline && !connection?.saveData && !connection?.effectiveType?.endsWith("2g");
@@ -128,7 +143,7 @@ export function BottomNav() {
               isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
             }
           }
-          const Icon = isMore && isMoreOpen ? X : item.icon;
+          const Icon = isMore ? isMoreOpen ? X : secondary?.icon ?? Menu : item.icon;
 
           if (isMore) {
             return (
@@ -146,12 +161,12 @@ export function BottomNav() {
               >
                 <span
                   className={`relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
-                    isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-muted"
+                    isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
                   }`}
                 >
                   <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
                 </span>
-                {item.label}
+                {secondary?.label ?? item.label}
               </button>
             );
           }
@@ -169,7 +184,7 @@ export function BottomNav() {
             >
               <span
                 className={`relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
-                  isActive ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-muted"
+                  isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
                 }`}
               >
                 <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />

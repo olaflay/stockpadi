@@ -214,7 +214,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
                   }`}
                 >
                   <Icon size={22} className={isActive ? "text-brand-accent" : "text-on-surface-muted"} />
-                  <span className="w-full min-w-0 truncate text-xs font-medium text-center">
+                  <span className="w-full min-w-0 text-xs font-medium text-center leading-snug">
                     {item.label}
                   </span>
                 </Link>

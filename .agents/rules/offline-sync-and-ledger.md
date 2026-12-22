@@ -16,7 +16,7 @@ Why this matters concretely: two cashiers at the same branch can both sell the l
 | Customer credit balance | Delta merge, same mechanism as stock | Same overselling/overstating risk if treated as an absolute value |
 | Sales and sale line items | Append-only, immutable once created. No edit path exists after creation, only a void (online-only) | Removes the conflict entirely, nothing to merge if it never changes |
 | Product name, price, description | Last-write-wins by field, with a version counter. Show a "changed while you were offline" notice if the version on sync differs from the version the device started with | Low stakes if a stale edit is lost, does not justify ledger-level complexity |
-| New product or new customer created offline | Allowed. Use a client-generated UUID, never a server-assigned sequential ID, to avoid collisions on sync | Collision risk is low at this transaction volume, restricting this the way some competitors do would hurt daily usability for no real benefit here |
+| New products and non-sale entry | Online-only entry per owner decision. Product writes retain the durable local outbox after an online submission; no photo bytes are queued. | Offline selling stays available; reconnect notice guards online-only entry. |
 | Refund or void | Online-only. Disabled in the UI while offline, not merely discouraged | Adopted directly from how Loyverse and Square both treat this exact operation |
 
 ## What every stock-affecting feature must do
@@ -63,3 +63,5 @@ See `.agents/skills/write-offline-conflict-test.md`. A change here without a pas
 ## If asked to change this
 
 If a request would require treating stock or credit balance as a mutable, overwritable value (for speed, for simplicity, for "just this once"), surface the tradeoff explicitly before writing any code. Do not silently comply and do not silently refuse, name the risk and get confirmation.
+
+Owner policy update: product photos are online-only display/upload, never an IndexedDB blob cache or background photo queue. Offline product rows show their normal text placeholder.

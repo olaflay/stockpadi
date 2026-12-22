@@ -19,7 +19,6 @@ import { TooltipProvider } from "@/components/ui/TooltipContext";
 import { KeyboardScrollHandler } from "@/components/ui/KeyboardScrollHandler";
 import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
-import { flushProductImageQueue } from "@/features/inventory/product-image-queue";
 
 type Shell = "business" | "work";
 
@@ -35,16 +34,7 @@ function ShellContent({ shell, children }: { shell: Shell; children: React.React
   const user = useCurrentUser();
   const accountType = user.accountType ?? "WORKER";
 
-  useEffect(() => {
-    const flush = () => { void flushProductImageQueue().catch(() => undefined); };
-    flush();
-    const timer = window.setInterval(flush, 20_000);
-    window.addEventListener("online", flush);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("online", flush);
-    };
-  }, []);
+
 
   useEffect(() => {
     if (shell === "business" && accountType === "WORKER") router.replace("/work");

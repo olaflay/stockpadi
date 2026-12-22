@@ -82,14 +82,14 @@ describe("BottomNav component", () => {
     currentPath = "/dashboard";
     render(<BottomNav />);
 
-    expect(screen.getByText("Dashboard")).toBeDefined();
+    expect(screen.getByText("Home")).toBeDefined();
     expect(screen.getByText("Sell")).toBeDefined();
     expect(screen.getByText("Products")).toBeDefined();
     expect(screen.getByText("Reports")).toBeDefined();
     expect(screen.getByText("More")).toBeDefined();
 
     // Active tab has aria-current="page"
-    const dashboardLink = screen.getByRole("link", { name: /dashboard/i });
+    const dashboardLink = screen.getByRole("link", { name: /home/i });
     expect(dashboardLink.getAttribute("aria-current")).toBe("page");
 
     const sellLink = screen.getByRole("link", { name: /sell/i });
@@ -107,7 +107,7 @@ describe("BottomNav component", () => {
 
     render(<BottomNav />);
 
-    expect(screen.getByText("Dashboard")).toBeDefined();
+    expect(screen.getByText("Home")).toBeDefined();
     expect(screen.getByText("Sell")).toBeDefined();
     expect(screen.getByText("Products")).toBeDefined();
     expect(screen.getByText("Stock")).toBeDefined();
@@ -129,7 +129,7 @@ describe("BottomNav component", () => {
 
     render(<BottomNav />);
 
-    expect(screen.getByText("Dashboard")).toBeDefined();
+    expect(screen.getByText("Home")).toBeDefined();
     expect(screen.getByText("More")).toBeDefined();
     expect(screen.queryByText("Sell")).toBeNull();
     expect(screen.queryByText("Stock")).toBeNull();
