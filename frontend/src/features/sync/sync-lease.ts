@@ -1,7 +1,7 @@
 import { db, withDatabaseClosedRecovery } from "@/lib/db";
 import { getLocalBusinessId } from "@/lib/local-tenant";
 
-const LEASE_ID = "global-sync";
+const LEASE_ID_PREFIX = "global-sync";
 const LEASE_TTL_MS = 45_000;
 
 export interface SyncLeaseOptions {
@@ -23,25 +23,28 @@ function getOwnerId(): string {
 
 async function acquireDurableLease(): Promise<boolean> {
   const businessId = (await getLocalBusinessId()) ?? "unknown";
+  const leaseId = `${LEASE_ID_PREFIX}:${businessId}`;
   const now = Date.now();
   const currentOwnerId = getOwnerId();
   const acquiredAt = new Date(now).toISOString();
   const expiresAt = new Date(now + LEASE_TTL_MS).toISOString();
 
   return withDatabaseClosedRecovery(() => db.transaction("rw", db.syncLeases, async () => {
-    const current = await db.syncLeases.get(LEASE_ID);
+    const current = await db.syncLeases.get(leaseId);
     if (current && current.ownerId !== currentOwnerId && current.expiresAt > acquiredAt) return false;
-    await db.syncLeases.put({ id: LEASE_ID, businessId, ownerId: currentOwnerId, acquiredAt, expiresAt });
+    await db.syncLeases.put({ id: leaseId, businessId, ownerId: currentOwnerId, acquiredAt, expiresAt });
     return true;
   }));
 }
 
 async function renewDurableLease(): Promise<void> {
   const currentOwnerId = getOwnerId();
+  const businessId = (await getLocalBusinessId()) ?? "unknown";
+  const leaseId = `${LEASE_ID_PREFIX}:${businessId}`;
   const expiresAt = new Date(Date.now() + LEASE_TTL_MS).toISOString();
   await withDatabaseClosedRecovery(() => db.transaction("rw", db.syncLeases, async () => {
-    const current = await db.syncLeases.get(LEASE_ID);
-    if (current?.ownerId === currentOwnerId) await db.syncLeases.update(LEASE_ID, { expiresAt });
+    const current = await db.syncLeases.get(leaseId);
+    if (current?.ownerId === currentOwnerId) await db.syncLeases.update(leaseId, { expiresAt });
   }));
 }
 
@@ -98,9 +101,11 @@ async function waitForLeaseReleaseOrTimeout(timeoutMs: number): Promise<void> {
 
 async function releaseDurableLease(): Promise<void> {
   const currentOwnerId = getOwnerId();
+  const businessId = (await getLocalBusinessId()) ?? "unknown";
+  const leaseId = `${LEASE_ID_PREFIX}:${businessId}`;
   await withDatabaseClosedRecovery(() => db.transaction("rw", db.syncLeases, async () => {
-    const current = await db.syncLeases.get(LEASE_ID);
-    if (current?.ownerId === currentOwnerId) await db.syncLeases.delete(LEASE_ID);
+    const current = await db.syncLeases.get(leaseId);
+    if (current?.ownerId === currentOwnerId) await db.syncLeases.delete(leaseId);
   }));
   broadcastLeaseRelease();
 }
@@ -126,11 +131,12 @@ export async function withSyncLease<T>(work: () => Promise<T>, options: SyncLeas
   const MAX_LEASE_WAIT_MS = 5_000;
 
   if (typeof navigator !== "undefined" && navigator.locks) {
+    const businessId = (await getLocalBusinessId()) ?? "unknown";
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), MAX_LEASE_WAIT_MS) : null;
     try {
       return await navigator.locks.request(
-        "stockpadi-sync-coordinator",
+        `stockpadi-sync-coordinator:${businessId}`,
         {
           ifAvailable: !options.waitForLease,
           ...(options.waitForLease && controller ? { signal: controller.signal } : {}),

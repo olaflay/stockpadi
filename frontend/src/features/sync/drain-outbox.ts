@@ -82,9 +82,11 @@ function includesDrainType(item: SyncQueueItem, types: Set<SyncEntityType> | nul
 }
 
 let activeDrainPromise: Promise<{ drained: number; pendingRemaining: number }> | null = null;
+let activeDrainBusinessId: string | undefined;
 
 export async function drainOutbox(options: DrainOptions = {}): Promise<{ drained: number; pendingRemaining: number }> {
-  if (activeDrainPromise) {
+  const requestedBusinessId = await getLocalBusinessId();
+  if (activeDrainPromise && activeDrainBusinessId === requestedBusinessId) {
     const prior = await activeDrainPromise;
     const types = options.types ? new Set(options.types) : null;
     const remaining = (await db.outbox.where("status").anyOf("pending", "blocked").toArray())
@@ -121,9 +123,11 @@ export async function drainOutbox(options: DrainOptions = {}): Promise<{ drained
   })();
 
   activeDrainPromise = promise;
+  activeDrainBusinessId = requestedBusinessId;
   promise.finally(() => {
     if (activeDrainPromise === promise) {
       activeDrainPromise = null;
+      activeDrainBusinessId = undefined;
     }
   });
   return promise;
