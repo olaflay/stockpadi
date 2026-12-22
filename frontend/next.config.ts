@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import withSerwistInit from "@serwist/next";
-import { getEnvironmentIdentity, validateRuntimeEnvironment } from "@stockpadi/contracts/config";
+import { getEnvironmentIdentity, validateRuntimeEnvironment } from "../packages/contracts/dist/environment.js";
 
 const configuredDevOrigins = (process.env.NEXT_PUBLIC_DEV_ORIGINS ?? "")
   .split(",")

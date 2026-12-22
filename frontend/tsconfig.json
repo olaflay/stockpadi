@@ -20,8 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@stockpadi/contracts": ["../packages/contracts/src/index.ts"],
-      "@stockpadi/contracts/config": ["../packages/contracts/src/environment.ts"]
+      "@stockpadi/contracts": ["../packages/contracts/dist/index.d.ts"],
+      "@stockpadi/contracts/config": ["../packages/contracts/dist/environment.d.ts"]
     }
   },
   "include": [
