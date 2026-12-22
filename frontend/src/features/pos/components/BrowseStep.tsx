@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Camera, ChevronRight, MoreVertical, PauseCircle, X } from "lucide-react";
@@ -24,7 +25,6 @@ import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
 import type { LocalCategory } from "@/lib/db";
 import { useNavigation } from "@/components/ui/NavigationContext";
-import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
 
 export function BrowseStep(props: {
   query: string;
@@ -77,7 +77,6 @@ export function BrowseStep(props: {
   const router = useRouter();
   const { showToast } = useToast();
   const { setSearchActive } = useNavigation();
-  const isKeyboardOpen = useKeyboardOpen();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showSaleActions, setShowSaleActions] = useState(false);
   const saleActionsRef = useRef<HTMLDivElement | null>(null);
@@ -233,30 +232,11 @@ export function BrowseStep(props: {
     <div key="browse" className={`flex flex-col gap-3 animate-step-in ${bottomPaddingClass}`}>
       <h1 className="sr-only">Sell</h1>
 
-      {!scanning && isKeyboardOpen && itemCount > 0 && (
-        <button
-          type="button"
-          onClick={onReviewCart}
-          aria-label={`Open cart with ${itemCount} ${itemCount === 1 ? "item" : "items"} totaling ${formatCurrency(total)}`}
-          className="pos-mobile-review-bar fixed bottom-0 left-0 right-0 z-[var(--z-fab)] flex min-h-[var(--touch-target-min)] items-center justify-between gap-3 bg-brand-accent px-4 py-2 text-left text-brand-accent-contrast shadow-[var(--shadow-elevation-3)]"
-        >
-          <span className="min-w-0 flex items-center gap-2" aria-live="polite">
-            <span className="rounded-full bg-brand-accent-contrast px-2 py-0.5 text-xs font-bold tabular-nums text-brand-accent">
-              {itemCount} {itemCount === 1 ? "item" : "items"}
-            </span>
-            <span className="font-number text-base font-bold tabular-nums text-brand-accent-contrast">
-              {formatCurrency(total)}
-            </span>
-          </span>
-          <span className="shrink-0 rounded-full bg-brand-accent-contrast/18 px-3.5 py-1.5 text-xs font-semibold text-brand-accent-contrast">
-            View cart
-          </span>
-        </button>
-      )}
-
-      {!scanning && !isKeyboardOpen && (
+      {!scanning && (
         <>
+          {(parkedSalesCount > 0 || itemCount > 0) && typeof document !== "undefined" && createPortal(
           <div
+            data-pos-floating-stack=""
             className="pos-mobile-review-bar fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+var(--fab-offset-bottom)+var(--fab-size)+0.625rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1rem)] z-[var(--z-fab)] flex flex-col items-end gap-2 sm:right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1.5rem)]"
           >
             {parkedSalesCount > 0 && (
@@ -360,12 +340,14 @@ export function BrowseStep(props: {
                 )}
               </div>
             )}
-          </div>
+          </div>,
+          document.body
+          )}
 
           <ExpandableActionMenu
             id="sell-camera"
             label="Scan barcode"
-            autoHideOnScroll={itemCount === 0}
+            autoHideOnScroll={itemCount === 0 && parkedSalesCount === 0}
             singleAction
             triggerIcon={Camera}
             actions={[{ label: "Scan barcode", icon: Camera, onSelect: () => setScanning(true) }]}
