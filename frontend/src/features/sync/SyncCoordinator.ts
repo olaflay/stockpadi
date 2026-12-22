@@ -262,6 +262,7 @@ export function startSyncCoordinator(): () => void {
 
   let stopped = false;
   let wakeTimer: number | null = null;
+  let startupTimer: number | null = null;
   let failedBackgroundCycles = 0;
   let nextBackgroundAttemptAt = 0;
   let realtimeController: ReturnType<typeof startSyncRealtime> | null = null;
@@ -321,7 +322,11 @@ export function startSyncCoordinator(): () => void {
   };
 
   realtimeController = startSyncRealtime(requestSync);
-  requestSync("startup");
+  // Let the first screen paint and accept navigation before background
+  // recovery starts. Sync is deliberately secondary to the cashier's first
+  // interaction; the coordinator remains armed and will repair in the
+  // background immediately after this short yield.
+  startupTimer = window.setTimeout(() => requestSync("startup"), 250);
   window.addEventListener("online", onOnline);
   window.addEventListener("focus", onFocus);
   window.addEventListener("pageshow", onPageShow);
@@ -338,6 +343,8 @@ export function startSyncCoordinator(): () => void {
     navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     clearTimer(wakeTimer);
     wakeTimer = null;
+    clearTimer(startupTimer);
+    startupTimer = null;
     realtimeController?.();
   };
   activeCoordinatorStop = stop;

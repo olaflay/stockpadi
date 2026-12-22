@@ -11,8 +11,9 @@ import {
   Receipt,
   ClipboardCheck,
 } from "lucide-react";
-import { BUSINESS_PROFILE_SINGLETON_ID, db } from "@/lib/db";
+import { db } from "@/lib/db";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -81,7 +82,7 @@ export default function DashboardPage() {
   const [branchId, setBranchId] = useState<string | null>(null);
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
-  const businessProfile = useLiveQuery(() => db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID), []);
+  const businessProfile = useLiveQuery(() => getActiveBusinessProfile(), []);
   const dashboardTitle = branches?.find((branch) => branch.id === branchId)?.name?.trim()
     || businessProfile?.name?.trim()
     || getBrandingConfig().businessName;

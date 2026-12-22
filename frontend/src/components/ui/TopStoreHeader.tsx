@@ -8,9 +8,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useSideDrawer } from "@/components/ui/DrawerContext";
 import { useAlertBadgeCount } from "@/features/alerts/use-alert-center";
 import { SyncIndicator } from "@/components/ui/SyncIndicator";
-import { BUSINESS_PROFILE_SINGLETON_ID, db } from "@/lib/db";
+import { db } from "@/lib/db";
 import { getBrandingConfig } from "@/config/branding";
 import { tenantArray } from "@/lib/local-tenant";
+import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { hasAppBackHistory } from "@/lib/app-history";
 import { useAppScreenHeader } from "./ScreenHeaderContext";
@@ -136,7 +137,7 @@ export function TopStoreHeader() {
     return () => window.removeEventListener("products-search-display", onSearchDisplay);
   }, []);
   const businessProfile = useLiveQuery(
-    async () => isDashboard ? db.businessProfile.get(BUSINESS_PROFILE_SINGLETON_ID) : undefined,
+    async () => isDashboard ? getActiveBusinessProfile() : undefined,
     [isDashboard],
   );
   const dashboardBranches = useLiveQuery(

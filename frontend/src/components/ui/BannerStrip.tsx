@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { useFailedSyncCount, usePendingSyncCount } from "@/lib/use-pending-sync-count";
 import { useCurrentUserOptional } from "@/features/auth/use-current-user";
@@ -15,6 +16,7 @@ export function BannerStrip() {
   const pendingCount = usePendingSyncCount();
   const failedCount = useFailedSyncCount();
   const syncPhase = useSyncRuntimePhase();
+  const [showRecoveryNotice, setShowRecoveryNotice] = useState(false);
   const user = useCurrentUserOptional();
   const safety = useSyncSafety();
   const statusDetails = useLiveQuery(async () => {
@@ -26,6 +28,14 @@ export function BannerStrip() {
     ]);
     return { lastUpdated: pull?.lastCompletePullAt, failed: diagnostics.some((entry) => !entry.success) };
   }, [user?.id]);
+  useEffect(() => {
+    if (syncPhase === "idle") {
+      const timer = window.setTimeout(() => setShowRecoveryNotice(false), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => setShowRecoveryNotice(true), 1800);
+    return () => window.clearTimeout(timer);
+  }, [syncPhase]);
   const showUnverified = Boolean(
     user?.accountType === "BUSINESS_OWNER" &&
     user.businessStatus &&
@@ -49,6 +59,15 @@ export function BannerStrip() {
               : { label: "Online · Waiting for confirmation", tone: "bg-on-surface-muted", surface: neutral, action: false };
   return (
     <div className="flex w-full flex-col">
+      {showRecoveryNotice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] z-[var(--z-toast)] flex justify-center px-4 sm:justify-end sm:px-6" role="status" aria-live="polite">
+          <div className="pointer-events-auto inline-flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2.5 rounded-full bg-surface-container-high px-3.5 py-2 text-xs font-medium text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning animate-pulse motion-reduce:animate-none" />
+            <span className="truncate">Still saving in the background. You can keep working.</span>
+            <Link href="/settings/sync-health" className="shrink-0 font-semibold text-brand-accent underline-offset-2 hover:underline">Details</Link>
+          </div>
+        </div>
+      )}
       {showUnverified && (
         <div className="bg-warning-container border-b border-warning/20 px-4 py-1 text-center text-[length:var(--font-size-caption)] font-medium leading-tight text-on-warning-container">
           Store setup is waiting for approval

@@ -374,7 +374,7 @@ html {
 }
 
 .animate-page-crossfade {
-  animation: page-crossfade var(--motion-duration-medium) var(--easing-standard) both;
+  animation: page-crossfade 120ms var(--easing-standard) both;
 }
 
 /* Number "recount" pop — reaffirms a register change on the quantity badge,
