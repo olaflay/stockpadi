@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { User, Phone, Check, AlertCircle, BookUser } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { TextInput } from "@/components/ui/TextInput";
@@ -8,7 +8,7 @@ import { RippleButton } from "@/components/ui/Ripple";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { saveNewContact, type SaveContactKind } from "../contact-save";
 import { useToast } from "@/components/ui/Toast";
-import { isContactPickerSupported, openNativeContactPicker } from "@/lib/contact-picker";
+import { contactPickerErrorMessage, isContactPickerSupported, openNativeContactPicker } from "@/lib/contact-picker";
 
 interface AddContactModalProps {
   isOpen: boolean;
@@ -30,13 +30,20 @@ export function AddContactModal({
   const [phone, setPhone] = useState("");
   const [kind, setKind] = useState<SaveContactKind>(defaultKind);
   const [error, setError] = useState<string | null>(null);
+  const [pickerHint, setPickerHint] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const pickerSupported = useSyncExternalStore(
+    () => () => {},
+    () => isContactPickerSupported(),
+    () => false
+  );
 
   function resetForm() {
     setName("");
     setPhone("");
     setKind(defaultKind);
     setError(null);
+    setPickerHint(null);
     setSaving(false);
   }
 
@@ -46,16 +53,16 @@ export function AddContactModal({
   }
 
   async function handlePickContact() {
+    setPickerHint(null);
+    // Call directly inside the tap gesture so Android Chrome can prompt for Contacts permission if needed.
     const picked = await openNativeContactPicker();
     if (picked.status === "selected") {
       setName(picked.name);
       setPhone(picked.phone);
       setError(null);
-      if (!picked.name || !picked.phone) showToast("Fill in the missing contact details.", "neutral");
-    } else if (picked.status === "empty") {
-      showToast("No name or phone was shared. Type them below.", "neutral");
+      if (!picked.name || !picked.phone) setPickerHint("Some details were missing. Fill in the blank field below.");
     } else if (picked.status !== "cancelled") {
-      showToast("Phonebook isn't available here. Type the details below.", "neutral");
+      setPickerHint(contactPickerErrorMessage(picked));
     }
   }
 
@@ -97,15 +104,22 @@ export function AddContactModal({
           </div>
         )}
 
-        {isContactPickerSupported() && (
-          <button
-            type="button"
-            onClick={handlePickContact}
-            className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-xl bg-surface-container-low px-4 py-2 text-xs font-semibold text-brand-accent hover:bg-surface-container transition-colors"
-          >
-            <BookUser size={15} />
-            <span>Pick from phone contacts</span>
-          </button>
+        {pickerSupported && (
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => void handlePickContact()}
+              className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-full bg-surface-container-high px-4 py-2 text-xs font-semibold text-brand-accent transition-colors hover:bg-surface-container-highest"
+            >
+              <BookUser size={15} aria-hidden />
+              <span>Pick from phone contacts</span>
+            </button>
+            {pickerHint && (
+              <p role="status" className="rounded-xl bg-warning-container/75 px-3 py-2 text-xs leading-relaxed text-on-warning-container">
+                {pickerHint}
+              </p>
+            )}
+          </div>
         )}
 
         {/* Contact Type Chips */}

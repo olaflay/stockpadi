@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db, SESSION_SINGLETON_ID, type LocalCategory } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
+import { getBrandingConfig } from "@/config/branding";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
@@ -17,18 +18,12 @@ import {
   FirstProductDraft,
 } from "@/features/onboarding/types";
 import {
-  StepTrustMarketing,
-  StepBusinessType,
+  StepWelcomeSlide,
   StepFirstProduct,
-  StepEducationSuperpowers,
 } from "@/features/onboarding/components";
+import { isOnboardingDone, markOnboardingDone } from "@/features/onboarding/post-approval-route";
 
-const STEPS: OnboardingStep[] = [
-  "marketing",
-  "business_type",
-  "first_product",
-  "education",
-];
+const STEPS: OnboardingStep[] = ["welcome", "preview", "first_product"];
 
 function categoryKey(name: string): string {
   return name.trim().toLocaleLowerCase();
@@ -47,19 +42,24 @@ function prepareDefaultCategories(template: (typeof BUSINESS_TYPE_TEMPLATES)[num
 export default function OnboardingPage() {
   const router = useRouter();
   const { showToast } = useToast();
+  const branding = getBrandingConfig();
   const [checking, setChecking] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [step, setStep] = useState<OnboardingStep>("marketing");
+  const [step, setStep] = useState<OnboardingStep>("welcome");
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+
+  const defaultTemplate =
+    BUSINESS_TYPE_TEMPLATES.find((t) => t.id === "general_retail") ||
+    BUSINESS_TYPE_TEMPLATES[0];
 
   const [state, setState] = useState<OnboardingState>({
     businessName: "",
-    businessTypeId: BUSINESS_TYPE_TEMPLATES[0].id,
-    loadStarterPack: true,
+    businessTypeId: defaultTemplate.id,
     firstProduct: {
       name: "",
       costPrice: "",
       sellPrice: "",
+      openingStock: "",
       unitLabel: "piece",
       lowStockThreshold: 5,
     },
@@ -79,19 +79,23 @@ export default function OnboardingPage() {
         setEmailVerified(null);
       }
 
-      // Only skip onboarding if user already configured inventory or started selling
-      if (profile && (productCount > 0 || saleCount > 0)) {
+      const businessId = profile?.businessId ?? (await getLocalBusinessId());
+      const doneLocally = isOnboardingDone(businessId);
+
+      // Returning shops never re-run onboarding — even after logging out and back in.
+      if (profile && (productCount > 0 || saleCount > 0 || doneLocally)) {
         router.replace("/dashboard");
-      } else {
-        if (profile?.name) {
-          setState((prev) => ({
-            ...prev,
-            businessName: profile.name,
-            businessTypeId: profile.businessTypeId || prev.businessTypeId,
-          }));
-        }
-        setChecking(false);
+        return;
       }
+
+      if (profile?.name) {
+        setState((prev) => ({
+          ...prev,
+          businessName: profile.name,
+          businessTypeId: profile.businessTypeId || prev.businessTypeId,
+        }));
+      }
+      setChecking(false);
     }
     void init();
   }, [router]);
@@ -104,11 +108,11 @@ export default function OnboardingPage() {
     }
   }
 
-  async function handleFinish(destination: "/pos" | "/dashboard" = "/pos") {
+  async function handleFinish(destination: "/pos" | "/dashboard" = "/dashboard", includeFirstProduct = false) {
     setIsSaving(true);
     const template =
       BUSINESS_TYPE_TEMPLATES.find((t) => t.id === state.businessTypeId) ||
-      BUSINESS_TYPE_TEMPLATES[0];
+      defaultTemplate;
 
     const now = new Date().toISOString();
 
@@ -135,16 +139,16 @@ export default function OnboardingPage() {
           db.outbox,
         ],
         async () => {
-          // 1. Business Profile (Preserves businessId for multi-device sync)
+          // Preserve existing business name from registration — never overwrite with a generic placeholder.
           await db.businessProfile.put({
             id: businessId,
             businessId,
-            name: state.businessName.trim() || "My Retail Shop",
-            businessTypeId: template.id,
-            currency: "NGN",
+            name: existingProfile?.name?.trim() || state.businessName.trim() || "My Shop",
+            businessTypeId: existingProfile?.businessTypeId || template.id,
+            currency: existingProfile?.currency || "NGN",
           });
 
-          // 2. Categories
+          // Default categories only — never inject fake products into the live ledger.
           const { records: categoryRecords, created: newCategories } = prepareDefaultCategories(template, businessId, existingCategories);
           await db.categories.bulkPut(categoryRecords);
           for (const category of newCategories) {
@@ -152,7 +156,6 @@ export default function OnboardingPage() {
           }
           const defaultCategoryId = categoryRecords[0]?.id || null;
 
-          // 3. Main Branch (Only create if no branch exists yet; reuse registered branch)
           if (!primaryBranch) {
             await db.branches.add({
               id: branchId,
@@ -164,56 +167,9 @@ export default function OnboardingPage() {
             await enqueueOutboxWrite(branchId, "branch", { id: branchId, name: "Main branch", isActive: true, isPrimary: true }, now, { entityId: branchId });
           }
 
-          // 4. Starter Pack Products (if enabled) — queued to outbox for cloud sync
-          if (state.loadStarterPack && template.sampleProducts.length > 0) {
-            for (const sample of template.sampleProducts) {
-              const productId = crypto.randomUUID();
-              const product: Product = {
-                id: productId,
-                businessId,
-                sku: sample.sku,
-                barcode: null,
-                name: sample.name,
-                categoryId: defaultCategoryId,
-                brandId: null,
-                unitLabel: sample.unitLabel,
-                altUnitLabel: null,
-                altUnitConversionFactor: null,
-                altUnitSellPrice: null,
-                costPrice: sample.costPrice,
-                sellPrice: sample.sellPrice,
-                expiryTracking: template.expiryTracking,
-                expiryDate: null,
-                lowStockThreshold: sample.lowStockThreshold,
-                version: 1,
-                updatedAt: now,
-              };
-              await db.products.put(product);
-              await enqueueOutboxWrite(productId, "product", product, now, { entityId: productId, dependsOn: defaultCategoryId ? [defaultCategoryId] : undefined });
-
-              // Initial stock movement
-              const movementId = crypto.randomUUID();
-              const movement = {
-                id: movementId,
-                clientId: movementId,
-                businessId,
-                branchId,
-                productId,
-                quantityDelta: 20,
-                source: "initial_stock" as const,
-                sourceReferenceId: null,
-                reasonCode: "initial_stock" as const,
-                createdAtLocal: now,
-                createdAt: now,
-                createdByUserId: user?.id || "owner",
-              };
-              await db.stockMovements.put(movement);
-              await enqueueOutboxWrite(movementId, "stock_adjustment", movement, now, { dependsOn: [branchId, productId] });
-            }
-          }
-
-          // 5. Custom First Product (if added) — queued to outbox for cloud sync
+          // Only create a product when the vendor explicitly enters their own real item.
           if (
+            includeFirstProduct &&
             state.firstProduct.name.trim() &&
             typeof state.firstProduct.sellPrice === "number" &&
             state.firstProduct.sellPrice > 0
@@ -245,28 +201,41 @@ export default function OnboardingPage() {
             await db.products.put(firstProduct);
             await enqueueOutboxWrite(firstProdId, "product", firstProduct, now, { entityId: firstProdId, dependsOn: defaultCategoryId ? [defaultCategoryId] : undefined });
 
-            const firstMovementId = crypto.randomUUID();
-            const firstMovement = {
-              id: firstMovementId,
-              clientId: firstMovementId,
-              businessId,
-              branchId,
-              productId: firstProdId,
-              quantityDelta: 10,
-              source: "initial_stock" as const,
-              sourceReferenceId: null,
-              reasonCode: "initial_stock" as const,
-              createdAtLocal: now,
-              createdAt: now,
-              createdByUserId: user?.id || "owner",
-            };
-            await db.stockMovements.put(firstMovement);
-            await enqueueOutboxWrite(firstMovementId, "stock_adjustment", firstMovement, now, { dependsOn: [branchId, firstProdId] });
+            const openingQty =
+              typeof state.firstProduct.openingStock === "number" &&
+              Number.isInteger(state.firstProduct.openingStock) &&
+              state.firstProduct.openingStock > 0
+                ? state.firstProduct.openingStock
+                : 0;
+
+            if (openingQty > 0) {
+              const firstMovementId = crypto.randomUUID();
+              const firstMovement = {
+                id: firstMovementId,
+                clientId: firstMovementId,
+                businessId,
+                branchId,
+                productId: firstProdId,
+                quantityDelta: openingQty,
+                source: "initial_stock" as const,
+                sourceReferenceId: null,
+                reasonCode: "initial_stock" as const,
+                createdAtLocal: now,
+                createdAt: now,
+                createdByUserId: user?.id || "owner",
+              };
+              await db.stockMovements.put(firstMovement);
+              await enqueueOutboxWrite(firstMovementId, "stock_adjustment", firstMovement, now, { dependsOn: [branchId, firstProdId] });
+            }
           }
         }
       );
 
-      showToast("Shop setup complete. Ready to sell.", "success");
+      markOnboardingDone(businessId);
+
+      if (includeFirstProduct && state.firstProduct.name.trim()) {
+        showToast("First item saved. Ready to sell.", "success");
+      }
       router.push(destination);
     } catch (err) {
       console.error("Failed to complete onboarding:", err);
@@ -275,89 +244,31 @@ export default function OnboardingPage() {
     }
   }
 
-  async function handleSkip() {
-    setIsSaving(true);
-    const template =
-      BUSINESS_TYPE_TEMPLATES.find((t) => t.id === "general_retail") ||
-      BUSINESS_TYPE_TEMPLATES[0];
-
-    try {
-      const existingProfile = await getActiveBusinessProfile();
-      const session = await db.session.get(SESSION_SINGLETON_ID);
-      const user = session?.userId ? await db.localUsers.get(session.userId) : null;
-      const businessId = existingProfile?.businessId ?? user?.businessId ?? (await getLocalBusinessId());
-      if (!businessId) throw new Error("Your business account is not ready yet. Please reconnect and try again.");
-
-      const existingBranches = await tenantArray(db.branches);
-      const existingCategories = await tenantArray(db.categories);
-      const primaryBranch = existingBranches.find((branch) => branch.isActive && branch.isPrimary) ?? existingBranches.find((branch) => branch.isActive);
-      const branchId = primaryBranch?.id || crypto.randomUUID();
-
-      await db.transaction(
-        "rw",
-        db.businessProfile,
-        db.categories,
-        db.branches,
-        db.outbox,
-        async () => {
-          await db.businessProfile.put({
-            id: businessId,
-            businessId,
-            name: state.businessName.trim() || "My Retail Shop",
-            businessTypeId: template.id,
-            currency: "NGN",
-          });
-          const { records: categoryRecords, created: newCategories } = prepareDefaultCategories(template, businessId, existingCategories);
-          await db.categories.bulkPut(categoryRecords);
-          for (const category of newCategories) await enqueueOutboxWrite(category.id, "category", category, new Date().toISOString(), { entityId: category.id });
-          if (!primaryBranch) {
-            await db.branches.add({
-              id: branchId,
-              businessId,
-              name: "Main branch",
-              isActive: true,
-              isPrimary: true,
-            });
-            await enqueueOutboxWrite(branchId, "branch", { id: branchId, name: "Main branch", isActive: true, isPrimary: true }, new Date().toISOString(), { entityId: branchId });
-          }
-        }
-      );
-
-      showToast("Setup skipped. You can configure products anytime.", "success");
-      router.push("/dashboard");
-    } catch (err) {
-      console.error("Failed to skip onboarding:", err);
-      setIsSaving(false);
-    }
-  }
-
   if (checking) {
     return (
-      <div className="flex min-h-dvh w-full flex-col px-6 max-w-md mx-auto justify-center gap-4">
-        <Skeleton className="h-10 w-48 mx-auto" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-6">
+        <Skeleton className="mx-auto h-56 w-56 rounded-full" />
+        <Skeleton className="mx-auto h-8 w-52" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-dvh w-full max-w-md mx-auto flex-col px-6 relative bg-surface">
-      {/* Top Header Chrome (One UI / Minimalist M3) */}
-      <div className="flex items-center justify-between pt-6 pb-2 min-h-[48px]">
+    <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col bg-surface px-6">
+      <div className="flex min-h-[48px] items-center justify-between pt-6 pb-2">
         {currentStepIndex > 0 ? (
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center justify-center h-9 w-9 rounded-full text-on-surface hover:bg-surface-container transition-colors"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-surface-container"
             aria-label="Go back"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
         ) : (
-          <div className="w-9" />
+          <div className="w-10" />
         )}
 
-        {/* Discreet Progress Dots */}
         <div
           role="progressbar"
           aria-valuenow={currentStepIndex + 1}
@@ -380,85 +291,70 @@ export default function OnboardingPage() {
           ))}
         </div>
 
-        {/* Skip Action */}
         <button
           type="button"
-          onClick={handleSkip}
+          onClick={() => handleFinish("/dashboard", false)}
           disabled={isSaving}
-          className="text-[length:var(--font-size-caption)] font-semibold text-brand-accent hover:underline px-2 py-1"
+          className="min-h-10 rounded-full px-2.5 text-xs font-semibold text-on-surface-muted transition-colors hover:text-on-surface"
         >
           Skip
         </button>
       </div>
 
-      {/* Upfront Verification Notice: tells users what is required for cloud database sync */}
       {emailVerified === false && (
-        <div className="my-2 flex items-start gap-3 rounded-2xl bg-warning-container border border-warning/30 p-3.5 text-on-warning-container text-xs shadow-xs">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning/20 text-warning">
-            <AlertTriangle size={18} aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-on-warning-container text-xs sm:text-sm">
-              Account verification required for cloud sync
-            </p>
-            <p className="text-on-warning-container/85 mt-0.5 leading-relaxed">
-              You can set up your store and sell offline right now. To sync products and branches to your central database, verify your email.
-            </p>
-            <div className="mt-2">
-              <button
-                type="button"
-                onClick={() => router.push("/verify-email")}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-warning px-3 py-1.5 text-xs font-semibold text-on-warning hover:opacity-90 transition-opacity shadow-xs"
-              >
-                Verify Email Now
-              </button>
-            </div>
-          </div>
+        <div className="my-2 flex items-center gap-3 rounded-2xl bg-warning-container p-3 text-xs text-on-warning-container">
+          <AlertTriangle size={18} className="shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1 leading-snug">
+            Verify your email to sync across devices.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/verify-email")}
+            className="shrink-0 rounded-full bg-warning px-3 py-1.5 text-xs font-semibold text-on-warning transition-opacity hover:opacity-90"
+          >
+            Verify
+          </button>
         </div>
       )}
 
-      {/* Step Views */}
-      {step === "marketing" && (
-        <StepTrustMarketing
-          businessName={state.businessName}
-          onChangeBusinessName={(val) =>
-            setState((prev) => ({ ...prev, businessName: val }))
-          }
-          onNext={() => setStep("business_type")}
-        />
-      )}
+      <div key={step} className="flex flex-1 flex-col animate-onboarding-step-in">
+        {step === "welcome" && (
+          <StepWelcomeSlide
+            imageSrc="/illustrations/onboarding-vendor.webp"
+            eyebrow={state.businessName ? `Welcome, ${state.businessName}` : `Welcome to ${branding.businessName}`}
+            title="Your shop, right in your hand"
+            description="Record sales fast, track every item, and keep selling even when network drops."
+            priority
+            onNext={() => setStep("preview")}
+          />
+        )}
 
-      {step === "business_type" && (
-        <StepBusinessType
-          selectedId={state.businessTypeId}
-          onSelectId={(id) =>
-            setState((prev) => ({ ...prev, businessTypeId: id }))
-          }
-          loadStarterPack={state.loadStarterPack}
-          onToggleStarterPack={(val) =>
-            setState((prev) => ({ ...prev, loadStarterPack: val }))
-          }
-          onNext={() => setStep("first_product")}
-        />
-      )}
+        {step === "preview" && (
+          <StepWelcomeSlide
+            phonePreview={{
+              lightSrc: "/illustrations/onboarding-ui-light.webp",
+              darkSrc: "/illustrations/onboarding-ui-dark.webp",
+              alt: "Payment and customer credit screen preview",
+            }}
+            eyebrow="Simple & fast"
+            title="Made for everyday selling"
+            description="Tap items, take cash, transfer, POS, or credit — and see who owes you in one place."
+            onNext={() => setStep("first_product")}
+          />
+        )}
 
-      {step === "first_product" && (
-        <StepFirstProduct
-          firstProduct={state.firstProduct}
-          onChangeFirstProduct={(prod: FirstProductDraft) =>
-            setState((prev) => ({ ...prev, firstProduct: prod }))
-          }
-          businessTypeId={state.businessTypeId}
-          onNext={() => setStep("education")}
-        />
-      )}
-
-      {step === "education" && (
-        <StepEducationSuperpowers
-          onComplete={handleFinish}
-          isSaving={isSaving}
-        />
-      )}
+        {step === "first_product" && (
+          <StepFirstProduct
+            firstProduct={state.firstProduct}
+            onChangeFirstProduct={(prod: FirstProductDraft) =>
+              setState((prev) => ({ ...prev, firstProduct: prod }))
+            }
+            onFinishWithProduct={() => handleFinish("/pos", true)}
+            onSkipProduct={() => handleFinish("/dashboard", false)}
+            isSaving={isSaving}
+          />
+        )}
+      </div>
     </div>
   );
 }

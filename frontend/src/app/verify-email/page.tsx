@@ -23,6 +23,7 @@ import { db, SESSION_SINGLETON_ID } from "@/lib/db";
 import { EmailVerificationCard } from "@/features/auth/EmailVerificationCard";
 import { signOut } from "@/features/auth/logout";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { resolvePostLoginDestination } from "@/features/onboarding/post-approval-route";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -43,7 +44,12 @@ export default function VerifyEmailPage() {
       return;
     }
     if (resolved.user.emailVerified) {
-      router.replace(resolved.user.businessStatus === "verified" ? "/dashboard" : "/pending-approval");
+      void resolvePostLoginDestination({
+        accountType: "BUSINESS_OWNER",
+        businessId: resolved.user.businessId,
+        businessStatus: resolved.user.businessStatus,
+        emailVerified: true,
+      }).then((destination) => router.replace(destination));
     }
   }, [resolved, router]);
 
@@ -71,7 +77,12 @@ export default function VerifyEmailPage() {
         <EmailVerificationCard
           userId={resolved.user.id}
           onSuccess={() => {
-            router.replace(resolved.user.businessStatus === "verified" ? "/dashboard" : "/pending-approval");
+            void resolvePostLoginDestination({
+              accountType: "BUSINESS_OWNER",
+              businessId: resolved.user.businessId,
+              businessStatus: resolved.user.businessStatus,
+              emailVerified: true,
+            }).then((destination) => router.replace(destination));
           }}
         />
 

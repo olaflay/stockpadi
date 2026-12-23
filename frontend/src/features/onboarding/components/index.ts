@@ -1,5 +1,3 @@
-export * from "./StepTrustMarketing";
-export * from "./StepBusinessType";
+export * from "./StepWelcomeSlide";
 export * from "./StepFirstProduct";
-export * from "./StepEducationSuperpowers";
 export * from "./GuidedTour";

@@ -196,12 +196,16 @@ test("mobile POS flow: floating cart, hold limit, resume confirm, scroll clearan
   await expect(page.getByRole("button", { name: /Tunde Balogun/i })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("pos-payment-credit-dark-390.png") });
   await page.getByRole("button", { name: "Add new debtor for credit" }).click();
-  await expect(page.getByRole("heading", { name: "New customer" })).toBeVisible();
-  const addSelectBox = await page.getByRole("button", { name: "Add & select" }).boundingBox();
+  const addCustomerDialog = page.getByRole("dialog", { name: "Add customer" });
+  await expect(addCustomerDialog).toBeVisible();
+  const addSelectBox = await addCustomerDialog.getByRole("button", { name: "Add & select" }).boundingBox();
   expect(addSelectBox).not.toBeNull();
   expect(addSelectBox!.y + addSelectBox!.height).toBeLessThanOrEqual(844 - 16);
   await page.screenshot({ path: testInfo.outputPath("pos-payment-add-customer-dark-390.png") });
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // Closing with Escape returns straight to Credit without losing payment state
+  await page.keyboard.press("Escape");
+  await expect(addCustomerDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: /Ada Obi/i })).toBeVisible();
   await page.evaluate(() => { delete document.documentElement.dataset.theme; });
   await page.waitForTimeout(150);
   await page.screenshot({ path: testInfo.outputPath("pos-payment-credit-light-390.png") });

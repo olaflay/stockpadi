@@ -183,20 +183,21 @@ export default function DataSettingsPage() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       showToast("Spreadsheet ready.", "success");
-    } catch {
-      showToast("Couldn't export the spreadsheet. Try again.", "danger");
+    } catch (error) {
+      console.error("Spreadsheet export failed:", error);
+      showToast(error instanceof Error ? error.message : "Couldn't export the spreadsheet. Try again.", "danger");
     } finally {
       setExporting(null);
     }
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <ScreenHeader title="Backup" backHref="/settings" />
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
+      <ScreenHeader title="Backup & data" backHref="/settings" />
 
-      <section className="rounded-2xl bg-surface-container p-4">
-        <h2 className="mb-2 text-[length:var(--font-size-label)] font-medium text-on-surface-muted">Save status</h2>
-        <p className="text-[length:var(--font-size-body)] text-on-surface">
+      <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
+        <h2 className="text-xs font-semibold text-on-surface-muted">Save status</h2>
+        <p className="mt-1 text-base font-semibold text-on-surface">
           {!online
             ? "Offline. Changes stay on this device."
             : pendingCount > 0
@@ -208,15 +209,15 @@ export default function DataSettingsPage() {
                 : "Still checking for updates"}
         </p>
         {failedCount > 0 ? (
-          <div className="mt-3 flex flex-col gap-2 rounded-xl bg-danger-container/40 p-3">
+          <div className="mt-3 flex flex-col gap-2 rounded-xl bg-danger-container/75 p-3 text-on-danger-container">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-on-danger-container">
+              <p className="text-sm font-semibold">
                 {failedCount} change{failedCount === 1 ? "" : "s"} need attention
               </p>
               <button
                 type="button"
                 onClick={() => retryFailedOutboxItems()}
-                className="flex items-center gap-1 rounded-lg bg-danger/10 px-2.5 py-1 text-xs font-semibold text-on-danger-container"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container-highest px-3 text-xs font-semibold text-on-surface"
               >
                 <RefreshCw size={12} aria-hidden />
                 Retry all
@@ -224,69 +225,74 @@ export default function DataSettingsPage() {
             </div>
             <RippleLink
               href="/settings/data/reconciliation"
-              className="flex items-center justify-between text-xs font-bold text-brand-accent hover:underline pt-1"
+              className="flex items-center justify-between pt-1 text-xs font-semibold underline"
             >
               <span>Review changes that need attention</span>
               <span>→</span>
             </RippleLink>
           </div>
         ) : (
-          <div className="mt-3 pt-2 border-t border-border/10">
+          <div className="mt-3 border-t border-outline-variant/25 pt-3">
             <RippleLink
               href="/settings/data/reconciliation"
-              className="flex items-center justify-between text-xs font-semibold text-on-surface-muted hover:text-on-surface"
+              className="flex items-center justify-between text-xs font-semibold text-brand-accent hover:underline"
             >
-              <span>Review saved changes or move them to another device</span>
+              <span>Review saved changes</span>
               <span>→</span>
             </RippleLink>
           </div>
         )}
       </section>
 
-      <section className="rounded-2xl bg-surface-container p-4">
-        <p className="mb-4 text-[length:var(--font-size-body)] leading-relaxed text-on-surface-muted">
-          Save a backup of your local database to a file to prevent data loss. You can restore this file on another device.
+      <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
+        <h2 className="text-sm font-semibold text-on-surface">Backup file</h2>
+        <p className="mt-1 mb-4 text-xs leading-relaxed text-on-surface-muted">
+          Save a copy of your shop data to keep safe or move to another device.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row">
           <RippleButton
             type="button"
             onClick={handleExportBackup}
-            className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast shadow-sm hover:opacity-95 transition-opacity"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105"
           >
-            <Download size={18} />
-            Export Backup
+            <Download size={17} aria-hidden />
+            Export backup
           </RippleButton>
-          <label className="flex min-h-[var(--touch-target-min)] cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-4 py-2 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container-highest transition-colors">
-            <Upload size={18} />
-            Import Backup
+          <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-surface-container-high px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest">
+            <Upload size={17} aria-hidden />
+            Import backup
             <input type="file" accept="application/json" onChange={handleFileSelected} className="hidden" />
           </label>
         </div>
       </section>
-      <section className="rounded-2xl bg-surface-container p-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold text-on-surface">Export for accounting</h2>
+
+      <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
+        <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-on-surface">Export for accounting</h2>
+            <p className="mt-0.5 text-xs text-on-surface-muted">Download products or monthly sales.</p>
+          </div>
           <select
             aria-label="Export format"
             value={format}
             disabled={Boolean(exporting)}
             onChange={(event) => setFormat(event.target.value === "csv" ? "csv" : "xlsx")}
-            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm text-on-surface"
+            className="min-h-10 w-full rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface outline-none focus:ring-2 focus:ring-brand-accent sm:w-auto"
           >
             <option value="xlsx">Excel (.xlsx)</option>
             <option value="csv">CSV (.csv)</option>
           </select>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2" aria-busy={Boolean(exporting)}>
+        <div className="grid gap-2.5 sm:grid-cols-2" aria-busy={Boolean(exporting)}>
           {(["products", "sales"] as const).map((dataset) => (
             <RippleButton
               key={dataset}
               type="button"
               disabled={Boolean(exporting)}
               onClick={() => void exportData(dataset)}
-              className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm font-medium text-on-surface hover:bg-surface-container-highest disabled:opacity-65"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-60"
             >
-              <Download size={18} aria-hidden />
+              <Download size={16} aria-hidden />
               {exporting === dataset ? "Preparing…" : dataset === "products" ? "Products" : "Sales this month"}
             </RippleButton>
           ))}

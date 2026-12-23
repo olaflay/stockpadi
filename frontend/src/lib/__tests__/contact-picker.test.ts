@@ -44,8 +44,9 @@ describe("contact picker", () => {
       .mockRejectedValueOnce(new DOMException("", "AbortError"))
       .mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
     device(select);
-    for (const status of ["cancelled", "empty", "cancelled", "unavailable"]) {
-      await expect(openNativeContactPicker()).resolves.toEqual({ status });
-    }
+    await expect(openNativeContactPicker()).resolves.toEqual({ status: "cancelled" });
+    await expect(openNativeContactPicker()).resolves.toEqual({ status: "empty" });
+    await expect(openNativeContactPicker()).resolves.toEqual({ status: "cancelled" });
+    await expect(openNativeContactPicker()).resolves.toEqual({ status: "unavailable", errorName: "NotAllowedError" });
   });
 });

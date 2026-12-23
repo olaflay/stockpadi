@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Eye, EyeOff, WifiOff } from "lucide-react";
+import Link from "next/link";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { RippleButton } from "@/components/ui/Ripple";
-import { TextInput } from "@/components/ui/TextInput";
-import Link from "next/link";
+import { AuthErrorBanner, AuthOfflineBanner, PasswordInput } from "@/components/auth/AuthFormParts";
 import { useScrollToError } from "@/hooks/use-scroll-to-error";
 import { isPasswordPwned } from "@/lib/pwned-passwords";
 import { PasswordGuidance } from "@/components/auth/PasswordGuidance";
@@ -27,7 +26,6 @@ export default function ResetPasswordForm() {
   const isOnline = useOnlineStatus();
   const recoveryToken = useSyncExternalStore(subscribeToResetLink, readResetToken, () => null);
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -81,16 +79,16 @@ export default function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="auth-viewport flex w-full flex-col px-6 max-w-md mx-auto items-center justify-center text-center">
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface mb-2">
+      <div className="auth-viewport mx-auto flex w-full max-w-md flex-col items-center justify-center px-6 text-center">
+        <h1 className="mb-2 text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
           Password updated
         </h1>
-        <p className="text-[length:var(--font-size-body)] text-on-surface-muted mb-8">
+        <p className="mb-8 text-sm text-on-surface-muted">
           Your password has been changed successfully.
         </p>
         <Link
           href="/login?force=true"
-          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent text-[length:var(--font-size-body-lg)] font-bold text-brand-accent-contrast hover:opacity-95 transition-opacity duration-[var(--motion-duration-short)] py-3 shadow-[var(--shadow-elevation-1)] flex items-center justify-center no-underline"
+          className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
         >
           Sign in
         </Link>
@@ -99,19 +97,19 @@ export default function ResetPasswordForm() {
   }
 
   if (recoveryToken === null) {
-    return <p role="status" className="p-6 text-center text-on-surface-muted">Checking your reset link…</p>;
+    return <p role="status" className="p-6 text-center text-sm text-on-surface-muted">Checking your reset link…</p>;
   }
 
   if (!recoveryToken || linkError) {
     return (
-      <div className="auth-viewport flex w-full max-w-md flex-col items-center justify-center gap-4 px-6 mx-auto text-center">
+      <div className="auth-viewport mx-auto flex w-full max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
         <h1 className="text-[length:var(--font-size-title-lg)] font-bold text-on-surface">
           Request a new reset link
         </h1>
-        <p className="text-on-surface-muted">{linkError ?? "This reset link is missing, invalid, or expired."}</p>
+        <p className="text-sm text-on-surface-muted">{linkError ?? "This reset link is missing, invalid, or expired."}</p>
         <Link
           href="/forgot-password"
-          className="inline-flex min-h-[var(--touch-target-min)] items-center rounded-[var(--radius-control)] bg-brand-accent px-5 font-bold text-brand-accent-contrast"
+          className="inline-flex min-h-12 items-center rounded-full bg-brand-accent px-6 text-sm font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
         >
           Send a new reset link
         </Link>
@@ -120,89 +118,59 @@ export default function ResetPasswordForm() {
   }
 
   return (
-    <div className="auth-viewport flex w-full flex-col max-w-md mx-auto">
-      <div className="flex shrink-0 flex-col items-center gap-1 px-6 py-8 text-center">
+    <div className="auth-viewport mx-auto flex w-full max-w-md flex-col">
+      <div className="flex shrink-0 flex-col items-center gap-1 px-6 pt-10 pb-6 text-center">
         <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
           Create new password
         </h1>
-        <p className="text-[length:var(--font-size-body)] text-on-surface-muted">
-          Choose a password you can remember and that is hard to guess
+        <p className="text-sm text-on-surface-muted">
+          Choose a strong password you can remember
         </p>
       </div>
 
-      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-6 pb-10">
-      {error && (
-        <div
-          ref={errorRef}
-          id="reset-password-error"
-          role="alert"
-          className="rounded-[var(--radius-card)] bg-danger-container px-4 py-3 text-[length:var(--font-size-body)] text-on-danger-container font-medium mt-4 text-center shadow-[var(--shadow-elevation-1)] mx-auto w-full max-w-xs"
-        >
-          {error}
-        </div>
-      )}
+      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-5 pb-10 sm:px-6">
+        {!isOnline && <AuthOfflineBanner message="Password change needs a connection. Your work will stay here." />}
+        {error && <AuthErrorBanner ref={errorRef} id="reset-password-error" message={error} />}
 
-      {!isOnline && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-[var(--radius-card)] bg-warning-container px-4 py-3 text-[length:var(--font-size-body)] text-on-warning-container mt-4 shrink-0"
+        <form
+          method="post"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSubmit(e.currentTarget);
+          }}
+          className="flex flex-col gap-4"
         >
-          <WifiOff size={16} aria-hidden />
-          <span>Password change needs a connection. Your work will stay here.</span>
-        </div>
-      )}
-
-      <form
-        method="post"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void handleSubmit(e.currentTarget);
-        }}
-        className="flex flex-col gap-4"
-      >
-        <div className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-surface-container-low p-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[length:var(--font-size-label)] font-semibold text-on-surface-muted">
-              New Password
-            </span>
-            <div className="relative">
-              <TextInput
+          <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reset-password" className="text-xs font-semibold text-on-surface-muted">
+                New password
+              </label>
+              <PasswordInput
                 id="reset-password"
                 name="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pr-12"
-                type={showPassword ? "text" : "password"}
+                onChange={setPassword}
                 placeholder="At least 8 characters"
                 autoComplete="new-password"
                 enterKeyHint="done"
-                aria-describedby="reset-password-guidance"
+                ariaDescribedBy="reset-password-guidance"
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={() => setPasswordFocused(false)}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] -translate-y-1/2 items-center justify-center text-on-surface-muted hover:text-on-surface transition-colors duration-[var(--motion-duration-short)]"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
-              </button>
+              <div id="reset-password-guidance">
+                <PasswordGuidance password={password} active={passwordFocused} />
+              </div>
             </div>
-            <div id="reset-password-guidance">
-              <PasswordGuidance password={password} active={passwordFocused} />
-            </div>
-          </label>
-        </div>
+          </div>
 
-        <RippleButton
-          type="submit"
-          disabled={busy}
-          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent text-[length:var(--font-size-body-lg)] font-bold text-brand-accent-contrast disabled:opacity-[var(--state-opacity-disabled-content)] hover:opacity-95 transition-opacity duration-[var(--motion-duration-short)] py-3 shadow-[var(--shadow-elevation-1)]"
-        >
-          {busy ? "Updating…" : "Reset Password"}
-        </RippleButton>
-      </form>
+          <RippleButton
+            type="submit"
+            disabled={busy}
+            className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+          >
+            {busy ? "Updating…" : "Reset password"}
+          </RippleButton>
+        </form>
       </div>
     </div>
   );

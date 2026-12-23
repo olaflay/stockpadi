@@ -46,15 +46,3 @@ export function PasswordGuidance({ password, active = true }: PasswordGuidancePr
     </div>
   );
 }
-
-export function PasswordMatchGuidance({ password, confirmation, active = false }: { password: string; confirmation: string; active?: boolean }) {
-  const shouldEvaluate = confirmation.length >= 3 && password.length >= 3;
-  if (!active && !shouldEvaluate) return null;
-  if (confirmation.length === 0) return <p className="mt-1 px-1 text-[length:var(--font-size-caption)] text-on-surface-muted" role="status">Re-enter the password to confirm it.</p>;
-  const matches = password === confirmation;
-  return (
-    <p className={`mt-1 px-1 text-[length:var(--font-size-caption)] ${matches ? "text-success" : "text-on-surface-muted"}`} role="status" aria-live="polite">
-      {matches ? "Passwords match." : "Enter the same password in both fields."}
-    </p>
-  );
-}

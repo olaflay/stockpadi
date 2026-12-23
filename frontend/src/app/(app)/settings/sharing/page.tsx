@@ -12,6 +12,7 @@ import { RippleButton } from "@/components/ui/Ripple";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { DEFAULT_OWING_MESSAGE_TEMPLATE, normalizeNigerianPhone, renderOwingMessage } from "@/lib/whatsapp";
+import { formatCurrency } from "@/lib/format";
 import { serverPatch } from "@/platform/api/backend-client";
 
 export default function SharingSettingsPage() {
@@ -72,38 +73,69 @@ export default function SharingSettingsPage() {
   return (
     <>
       <OfflineNotice isOpen={showOfflineNotice} onClose={() => setShowOfflineNotice(false)} />
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
       <ScreenHeader title="Sharing" backHref="/settings" />
 
-      <label className="flex flex-col gap-1">
-        <span className="text-[length:var(--font-size-label)] text-on-surface-muted">Your WhatsApp number</span>
-        <p className="mb-1 text-[length:var(--font-size-caption)] text-on-surface-muted">
-          Close-day summaries share straight to this number instead of asking you to pick a contact every time.
-        </p>
+      <section className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4 sm:p-5">
+        <div>
+          <label htmlFor="sharing-whatsapp" className="text-sm font-semibold text-on-surface">
+            Your WhatsApp number
+          </label>
+          <p className="mt-0.5 text-xs text-on-surface-muted">
+            Send close-day summaries straight to this number.
+          </p>
+        </div>
         <div className="flex gap-2">
           <input
+            id="sharing-whatsapp"
             type="tel"
             value={whatsappInput ?? profile?.whatsappNumber ?? ""}
             onChange={(event) => setWhatsappInput(event.target.value)}
             placeholder="e.g. 0803 123 4567"
-            className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface"
+            className="min-h-11 min-w-0 flex-1 rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
           />
           <RippleButton
             type="button"
             onClick={saveWhatsappNumber}
-            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast hover:opacity-95 transition-opacity"
+            className="min-h-11 shrink-0 rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105"
           >
             Save
           </RippleButton>
         </div>
-      </label>
-      <label className="flex flex-col gap-1">
-        <span className="text-[length:var(--font-size-label)] text-on-surface-muted">Owing message template</span>
-        <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Use {"{{customerName}}"}, {"{{businessName}}"}, and {"{{amountOwed}}"}.</p>
-        <textarea value={templateInput ?? profile?.owingMessageTemplate ?? DEFAULT_OWING_MESSAGE_TEMPLATE} onChange={(event) => setTemplateInput(event.target.value)} rows={4} className="rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-[length:var(--font-size-body)] text-on-surface" />
-        <p className="rounded-[var(--radius-control)] bg-surface-container-low p-3 text-[length:var(--font-size-caption)] text-on-surface-muted">Preview: {renderOwingMessage(templateInput ?? profile?.owingMessageTemplate, { customerName: "Ada", businessName: profile?.name ?? "Your shop", amountOwed: "₦12,500" })}</p>
-        <RippleButton type="button" onClick={saveTemplate} className="min-h-[var(--touch-target-min)] self-start rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast">Save template</RippleButton>
-      </label>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4 sm:p-5">
+        <div>
+          <label htmlFor="sharing-template" className="text-sm font-semibold text-on-surface">
+            Owing reminder message
+          </label>
+          <p className="mt-0.5 text-xs text-on-surface-muted">
+            Tags: {"{{customerName}}"}, {"{{businessName}}"}, {"{{amountOwed}}"}
+          </p>
+        </div>
+        <textarea
+          id="sharing-template"
+          value={templateInput ?? profile?.owingMessageTemplate ?? DEFAULT_OWING_MESSAGE_TEMPLATE}
+          onChange={(event) => setTemplateInput(event.target.value)}
+          rows={5}
+          className="min-h-[132px] rounded-xl bg-surface-container-high px-3.5 py-2.5 text-sm leading-relaxed text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
+        />
+        <p className="rounded-xl bg-surface-container-high/60 p-3 text-xs text-on-surface-muted">
+          <span className="font-semibold text-on-surface">Preview: </span>
+          {renderOwingMessage(templateInput ?? profile?.owingMessageTemplate, {
+            customerName: "Ada",
+            businessName: profile?.name ?? "Your shop",
+            amountOwed: formatCurrency(12500),
+          })}
+        </p>
+        <RippleButton
+          type="button"
+          onClick={saveTemplate}
+          className="min-h-11 self-start rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105"
+        >
+          Save message
+        </RippleButton>
+      </section>
     </div>
     </>
   );

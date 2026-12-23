@@ -94,6 +94,8 @@ export default function ImportProductsPage() {
 
   const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
+    // Reset so re-selecting the same edited filename always fires onChange.
+    event.target.value = "";
     if (!selected) return;
 
     setFile(selected);
@@ -113,8 +115,9 @@ export default function ImportProductsPage() {
         setWillExceedCap(false);
         setWillWarnCap(false);
       }
-    } catch {
-      showToast("We couldn't read that file. Check it's an .xlsx, .csv, or .txt file and try again.", "danger");
+    } catch (err) {
+      const detail = err instanceof Error && err.message.trim() ? err.message : null;
+      showToast(detail ?? "We couldn't read that file. Check it's an .xlsx, .csv, or .txt file and try again.", "danger");
       setResult(null);
     } finally {
       setIsParsing(false);
@@ -157,42 +160,42 @@ export default function ImportProductsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-8">
       <ScreenHeader title="Import products" fallbackHref={backFallback} />
 
-      <p className="text-[length:var(--font-size-body)] text-on-surface-muted">
-        Add many products at once by filling in a spreadsheet template, then uploading it.
+      <p className="text-sm text-on-surface-muted">
+        Add many products at once with an Excel or CSV template.
       </p>
 
       {/* Step 1 — get the template */}
-      <section className="rounded-[var(--radius-card)] bg-surface-container-low p-5">
+      <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
         <StepBadge n={1} text="Get the template" />
         <RippleButton
           type="button"
           onClick={handleDownloadSample}
-          className="flex min-h-[var(--touch-target-min)] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container-high transition-colors"
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
         >
-          <Download size={18} aria-hidden />
-          Download template file (Excel .xlsx)
+          <Download size={17} aria-hidden />
+          Download Excel template (.xlsx)
         </RippleButton>
-        <p className="mt-3 text-[length:var(--font-size-caption)] text-on-surface-muted">
-          Opens in Excel, Google Sheets, or Numbers. Fill it in like a spreadsheet, save it, and upload it in the next step.
+        <p className="mt-2.5 text-xs text-on-surface-muted">
+          Works in Excel, Google Sheets, and Numbers.
         </p>
 
-        <details className="mt-4 group">
-          <summary className="flex min-h-[var(--touch-target-min)] cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-1 text-[length:var(--font-size-body)] font-medium text-on-surface list-none [&::-webkit-details-marker]:hidden">
-            <HelpCircle size={18} aria-hidden />
-            Which column is which?
+        <details className="mt-3 group">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full px-1 text-xs font-semibold text-brand-accent [&::-webkit-details-marker]:hidden">
+            <HelpCircle size={15} aria-hidden />
+            Column guide
           </summary>
-          <ul className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
+          <ul className="mt-2.5 flex flex-col gap-2.5 border-t border-outline-variant/25 pt-3">
             {COLUMN_HELP.map((col) => (
               <li key={col.key} className="flex flex-col gap-0.5">
-                <p className="text-[length:var(--font-size-body)] font-medium text-on-surface">
+                <p className="text-xs font-semibold text-on-surface">
                   {col.label}
                   {col.required && <span className="text-danger"> *</span>}
-                  <span className="ml-2 font-number text-on-surface-muted">{col.key}</span>
+                  <span className="ml-2 font-number font-normal text-on-surface-muted">{col.key}</span>
                 </p>
-                <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">{col.note}</p>
+                <p className="text-xs text-on-surface-muted">{col.note}</p>
               </li>
             ))}
           </ul>
@@ -200,9 +203,9 @@ export default function ImportProductsPage() {
       </section>
 
       {/* Step 2 — upload */}
-      <section className="rounded-[var(--radius-card)] bg-surface-container-low p-5">
+      <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
         <StepBadge n={2} text="Upload your file" />
-        <label className="flex min-h-[var(--touch-target-min)] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[var(--radius-control)] border-2 border-dashed border-border bg-surface-container px-4 py-6 text-center hover:bg-surface-container-high transition-colors">
+        <label className="flex min-h-[var(--touch-target-min)] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl bg-surface-container-high px-4 py-6 text-center transition-colors hover:bg-surface-container-highest">
           <FileSpreadsheet size={26} aria-hidden className="text-on-surface-muted" />
           <span className="text-[length:var(--font-size-body)] font-medium text-on-surface">
             {isParsing ? "Reading your file…" : file ? "Choose a different file" : "Choose your file"}
@@ -217,14 +220,14 @@ export default function ImportProductsPage() {
 
         {result && (
           <div role="status" aria-live="polite" className="mt-4 flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="flex items-center gap-2 rounded-[var(--radius-card)] bg-surface-container p-3 text-on-surface">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="flex items-center gap-2 rounded-xl bg-surface-container-high p-3 text-on-surface">
                 <span>
                   <span className="block font-number text-[length:var(--font-size-title)] font-bold tabular-nums">{result.totalRows}</span>
                   <span className="text-[length:var(--font-size-caption)]">Total rows</span>
                 </span>
               </div>
-              <div className="flex flex-1 items-center gap-2 rounded-[var(--radius-card)] bg-success/10 p-3 text-success">
+              <div className="flex flex-1 items-center gap-2 rounded-xl bg-success/12 p-3 text-success">
                 <CheckCircle2 size={18} aria-hidden />
                 <span>
                   <span className="block font-number text-[length:var(--font-size-title)] font-bold tabular-nums">{result.validRows.length}</span>
@@ -232,8 +235,8 @@ export default function ImportProductsPage() {
                 </span>
               </div>
               <div
-                className={`flex items-center gap-2 rounded-[var(--radius-card)] p-3 ${
-                  invalidRowCount > 0 ? "bg-danger/10 text-danger" : "bg-surface-container text-on-surface-muted"
+                className={`flex items-center gap-2 rounded-xl p-3 ${
+                  invalidRowCount > 0 ? "bg-danger/12 text-danger" : "bg-surface-container-high text-on-surface-muted"
                 }`}
               >
                 <AlertCircle size={18} aria-hidden />
@@ -242,7 +245,7 @@ export default function ImportProductsPage() {
                   <span className="text-[length:var(--font-size-caption)]">Invalid rows</span>
                 </span>
               </div>
-              <div className="flex items-center gap-2 rounded-[var(--radius-card)] bg-brand-accent/10 p-3 text-brand-accent">
+              <div className="flex items-center gap-2 rounded-xl bg-brand-accent/12 p-3 text-brand-accent">
                 <span>
                   <span className="block font-number text-[length:var(--font-size-title)] font-bold tabular-nums">{result.validRows.length}</span>
                   <span className="text-[length:var(--font-size-caption)]">Products to create</span>
@@ -250,7 +253,7 @@ export default function ImportProductsPage() {
               </div>
             </div>
 
-            <div className="grid gap-2 rounded-[var(--radius-card)] bg-surface-container p-4 text-[length:var(--font-size-caption)] text-on-surface sm:grid-cols-3">
+            <div className="grid gap-2 rounded-xl bg-surface-container-high p-3.5 text-[length:var(--font-size-caption)] text-on-surface sm:grid-cols-3">
               <p><span className="font-semibold">Opening-stock units:</span> <span className="font-number tabular-nums">{result.totalOpeningStockUnits}</span></p>
               <p><span className="font-semibold">Selected branch:</span> {selectedBranch ?? (hasInitialStock ? "Choose a branch" : "Not needed")}</p>
               <p><span className="font-semibold">Duplicate warnings:</span> <span className="font-number tabular-nums">{result.duplicateWarnings.length}</span></p>
@@ -268,7 +271,7 @@ export default function ImportProductsPage() {
                 <RippleButton
                   type="button"
                   onClick={handleDownloadErrorReport}
-                  className="mb-3 flex min-h-[var(--touch-target-min)] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container-high transition-colors"
+                  className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
                 >
                   <Download size={18} aria-hidden />
                   Download error report
@@ -303,7 +306,7 @@ export default function ImportProductsPage() {
 
       {/* Step 3 — review & import */}
       {result && (
-        <section className="rounded-[var(--radius-card)] bg-surface-container-low p-5">
+        <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
           <StepBadge n={3} text="Review and import" />
 
           {hasInitialStock && branches && branches.length > 1 && (
@@ -333,7 +336,7 @@ export default function ImportProductsPage() {
             disabled={
               result.validRows.length === 0 || result.errors.length > 0 || isImporting || willExceedCap
             }
-            className="flex min-h-[var(--touch-target-min)] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 transition-opacity"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
           >
             {isImporting ? (
               <>

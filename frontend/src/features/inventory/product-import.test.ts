@@ -250,6 +250,21 @@ describe("parseProductFile", () => {
     expect(result.validRows).toHaveLength(0);
     expect(result.errors[0].message).toContain(`more than ${PRODUCT_IMPORT_MAX_ROWS}`);
   });
+
+  it("strips UTF-8 BOM from CSV header and accepts formatted prices & YYYY/MM/DD dates", async () => {
+    const csv = `\uFEFF${HEADER}\n"Milk","MLK-1","","₦1,200","NGN 1,500.50","tin","2","optional","2027/04/05","10"`;
+    const result = await parseProductFile(new File([csv], "bom.csv", { type: "text/csv" }));
+    expect(result.errors).toEqual([]);
+    expect(result.validRows[0].data.costPrice).toBe(1200);
+    expect(result.validRows[0].data.sellPrice).toBe(1500.5);
+    expect(result.validRows[0].data.expiryDate).toBe("2027-04-05");
+  });
+
+  it("explains clearly when a legacy .xls file is uploaded", async () => {
+    const result = await parseProductFile(new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])], "old.xls"));
+    expect(result.validRows).toHaveLength(0);
+    expect(result.errors[0].message).toContain("Old .xls files aren't supported");
+  });
 });
 
 describe("parseProductFile — Excel (.xlsx)", () => {

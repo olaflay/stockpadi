@@ -1,17 +1,18 @@
-import { useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import {
   AlertCircle,
   ArrowLeftRight,
   Banknote,
+  BookOpen,
   BookUser,
   CreditCard,
   Plus,
-  UserCheck,
   UserPlus,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
@@ -20,7 +21,7 @@ import { AMOUNT_EPSILON } from "@/features/pos/use-split-payment";
 import { PAYMENT_METHODS, type PaymentMethod, type SalePayment } from "@/types/sale";
 import { db, type LocalCustomer } from "@/lib/db";
 import { enqueueOutboxWrite } from "@/features/sync/enqueue-outbox-write";
-import { isContactPickerSupported, openNativeContactPicker } from "@/lib/contact-picker";
+import { contactPickerErrorMessage, isContactPickerSupported, openNativeContactPicker } from "@/lib/contact-picker";
 import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
 
 const PAYMENT_META: Record<
@@ -45,7 +46,7 @@ const PAYMENT_META: Record<
   credit: {
     label: "Credit",
     sub: "Owing",
-    icon: UserCheck,
+    icon: BookOpen,
     activeClass: "bg-credit text-on-credit",
   },
 };
@@ -110,6 +111,12 @@ export function PaymentStep(props: {
   const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [pickerHint, setPickerHint] = useState<string | null>(null);
+  const pickerSupported = useSyncExternalStore(
+    () => () => {},
+    () => isContactPickerSupported(),
+    () => false
+  );
   const [missingPhoneInput, setMissingPhoneInput] = useState("");
   const [isSavingCustomerPhone, setIsSavingCustomerPhone] = useState(false);
 
@@ -169,15 +176,15 @@ export function PaymentStep(props: {
   }
 
   async function handlePickContact() {
+    setPickerHint(null);
+    // Call directly inside the tap gesture so Android Chrome can prompt for Contacts permission if needed.
     const picked = await openNativeContactPicker();
     if (picked.status === "selected") {
       setNewCustomerName(picked.name);
       setNewCustomerPhone(picked.phone);
-      if (!picked.name || !picked.phone) showToast("Fill in the missing contact details.", "neutral");
-    } else if (picked.status === "empty") {
-      showToast("No name or phone was shared. Type them below.", "neutral");
+      if (!picked.name || !picked.phone) setPickerHint("Some details were missing. Fill in the blank field below.");
     } else if (picked.status !== "cancelled") {
-      showToast("Phonebook isn't available here. Type the details below.", "neutral");
+      setPickerHint(contactPickerErrorMessage(picked));
     }
   }
 
@@ -196,6 +203,7 @@ export function PaymentStep(props: {
     onSelectCreditCustomer(customer.id);
     setNewCustomerName("");
     setNewCustomerPhone("");
+    setPickerHint(null);
     setShowNewCustomerForm(false);
     showToast(`${name} added for credit`, "success");
   }
@@ -259,7 +267,6 @@ export function PaymentStep(props: {
     commitTransferNote(index, meta);
   }
 
-  const isAddingCreditCustomer = hasCreditLine && !creditCustomerId && showNewCustomerForm;
   const visibleCustomers = (() => {
     const sorted = [...(customers ?? [])].sort((a, b) => {
       const timeDiff = (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "");
@@ -278,32 +285,7 @@ export function PaymentStep(props: {
       {!hideHeader && <ScreenHeader title="Payment" onBack={onBack} />}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pb-2">
-        {/* Compact sale summary (collapsed into the credit header while adding a customer) */}
-        {isAddingCreditCustomer ? (
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-surface-container px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-credit px-2.5 py-0.5 text-xs font-bold text-on-credit">
-                Credit
-              </span>
-              <span className="truncate font-number text-base font-bold tabular-nums text-on-surface">
-                {formatCurrency(creditAmount)}
-              </span>
-              {isSplit && (
-                <span className="shrink-0 text-xs text-on-surface-muted">
-                  of {formatCurrency(total)}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowNewCustomerForm(false)}
-              className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-surface-container-high px-3 text-xs font-semibold text-on-surface hover:bg-surface-container-highest"
-            >
-              Change
-            </button>
-          </div>
-        ) : (
-        <>
+        {/* Compact sale summary */}
         <div className="flex flex-col gap-1.5 rounded-2xl bg-surface-container px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium text-on-surface-muted">
@@ -526,8 +508,6 @@ export function PaymentStep(props: {
             </div>
           )}
         </section>
-        </>
-        )}
 
         {/* Step reveal: Cash received & change */}
         {isCashOnly && (
@@ -612,62 +592,7 @@ export function PaymentStep(props: {
         {/* Step reveal: Credit customer selection */}
         {hasCreditLine && (
           <section className="flex flex-col gap-2.5 rounded-2xl bg-surface-container p-3.5">
-            {isAddingCreditCustomer ? (
-              <div className="flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-on-surface">New customer</h3>
-                  {isContactPickerSupported() && (
-                    <button
-                      type="button"
-                      onClick={() => void handlePickContact()}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container-high px-3 text-xs font-semibold text-brand-accent transition-colors hover:bg-surface-container-highest"
-                    >
-                      <BookUser size={14} aria-hidden />
-                      <span>Phonebook</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  aria-label="Customer name"
-                  autoFocus={!isContactPickerSupported()}
-                  value={newCustomerName}
-                  onChange={(event) => setNewCustomerName(event.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") (e.target as HTMLElement).blur();
-                  }}
-                  placeholder="Customer name"
-                  className="min-h-11 w-full rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
-                />
-                <input
-                  aria-label="Phone (required for credit)"
-                  type="tel"
-                  value={newCustomerPhone}
-                  onChange={(event) => setNewCustomerPhone(event.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") (e.target as HTMLElement).blur();
-                  }}
-                  placeholder="Phone number"
-                  className="min-h-11 w-full rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
-                />
-                <div className="flex gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowNewCustomerForm(false)}
-                    className="min-h-11 flex-1 rounded-full bg-surface-container-high px-4 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
-                  >
-                    Cancel
-                  </button>
-                  <RippleButton
-                    type="button"
-                    onClick={() => void handleAddCreditCustomer()}
-                    disabled={!newCustomerName.trim() || !newCustomerPhone.trim()}
-                    className="min-h-11 flex-1 rounded-full bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast disabled:opacity-50"
-                  >
-                    Add &amp; select
-                  </RippleButton>
-                </div>
-              </div>
-            ) : creditCustomerId ? (
+            {creditCustomerId ? (
               <>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-credit">Customer owing</span>
@@ -795,8 +720,7 @@ export function PaymentStep(props: {
         )}
       </div>
 
-      {/* Pinned bottom CTA (hidden while adding a customer so Add & select has full room) */}
-      {!isAddingCreditCustomer && (
+      {/* Pinned bottom CTA */}
       <div className="mt-auto flex shrink-0 flex-col gap-1.5 border-t border-outline-variant/25 bg-surface pt-3 pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+1rem))]">
         {isKeyboardOpen ? (
           <button
@@ -835,7 +759,66 @@ export function PaymentStep(props: {
           </p>
         )}
       </div>
-      )}
+
+      {/* Add customer modal — swipe down, tap outside, or press Escape to close */}
+      <Modal
+        isOpen={showNewCustomerForm && hasCreditLine && !creditCustomerId}
+        onClose={() => {
+          setPickerHint(null);
+          setShowNewCustomerForm(false);
+        }}
+        title="Add customer"
+      >
+        <div className="flex flex-col gap-3">
+          {pickerSupported && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void handlePickContact()}
+                className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-brand-accent transition-colors hover:bg-surface-container-highest"
+              >
+                <BookUser size={15} aria-hidden />
+                <span>Pick from phonebook</span>
+              </button>
+              {pickerHint && (
+                <p role="status" className="rounded-xl bg-warning-container/75 px-3 py-2 text-xs leading-relaxed text-on-warning-container">
+                  {pickerHint}
+                </p>
+              )}
+            </div>
+          )}
+          <input
+            aria-label="Customer name"
+            autoFocus={!pickerSupported}
+            value={newCustomerName}
+            onChange={(event) => setNewCustomerName(event.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLElement).blur();
+            }}
+            placeholder="Customer name"
+            className="min-h-12 w-full rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
+          />
+          <input
+            aria-label="Phone (required for credit)"
+            type="tel"
+            value={newCustomerPhone}
+            onChange={(event) => setNewCustomerPhone(event.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLElement).blur();
+            }}
+            placeholder="Phone number"
+            className="min-h-12 w-full rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
+          />
+          <RippleButton
+            type="button"
+            onClick={() => void handleAddCreditCustomer()}
+            disabled={!newCustomerName.trim() || !newCustomerPhone.trim()}
+            className="mt-1 min-h-12 w-full rounded-full bg-brand-accent px-5 text-sm font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+          >
+            Add &amp; select
+          </RippleButton>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -224,15 +224,20 @@ function parseExpiryDate(value: RawCell): { value: string | null; invalid: boole
   if (typeof value === "object" && value !== null && (value as { result?: unknown }).result !== undefined) {
     return parseExpiryDate((value as { result: unknown }).result);
   }
-  const text = cellToString(value).trim();
+  const text = cellToString(value).trim().replace(/^(\d{4})\/(\d{2})\/(\d{2})$/, "$1-$2-$3");
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!match || !isValidDateParts(Number(match[1]), Number(match[2]), Number(match[3]))) return { value: null, invalid: true };
   return { value: text, invalid: false };
 }
 
 function parseFiniteNumber(value: string): number | undefined {
-  if (value.trim() === "") return undefined;
-  const number = Number(value.trim());
+  const trimmed = value.trim();
+  if (trimmed === "") return undefined;
+  // Accept spaces, thousand separators (e.g. 1,500.50), and optional currency prefixes/codes.
+  const withoutCurrency = trimmed.replace(/^(?:ngn|usd|gbp|eur|[₦$€£])\s*/i, "");
+  const normalized = withoutCurrency.replace(/[\s\u00A0]+/g, "").replace(/,(?=\d{3}(?:\.\d+)?$)/g, "");
+  if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return undefined;
+  const number = Number(normalized);
   return Number.isFinite(number) ? number : undefined;
 }
 
@@ -335,11 +340,32 @@ function tooManyRowsResult(): ImportResult {
   return emptyResult([{ rowNum: PRODUCT_IMPORT_MAX_ROWS + 2, message: `This file has more than ${PRODUCT_IMPORT_MAX_ROWS} product rows. Split it into smaller files.` }]);
 }
 
-async function parseExcelFile(file: File): Promise<ImportResult> {
+async function loadExcelWorkbookConstructor() {
   const excelModule = await import("exceljs");
-  const ExcelJS = (excelModule.default && typeof excelModule.default === "object" ? excelModule.default : excelModule) as typeof excelModule;
+  const resolved = (excelModule.default && typeof excelModule.default === "object"
+    ? excelModule.default
+    : excelModule) as { Workbook?: typeof excelModule.Workbook };
+  const Workbook = resolved?.Workbook ?? excelModule.Workbook;
+  if (!Workbook) {
+    throw new Error("Excel support couldn't load in this browser. Try a CSV file or reload the page.");
+  }
+  return Workbook;
+}
+
+async function isLegacyXlsMagicBytes(file: File): Promise<boolean> {
+  try {
+    const head = await file.slice(0, 4).arrayBuffer();
+    const bytes = new Uint8Array(head);
+    return bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
+  } catch {
+    return false;
+  }
+}
+
+async function parseExcelFile(file: File): Promise<ImportResult> {
+  const Workbook = await loadExcelWorkbookConstructor();
   const buffer = await file.arrayBuffer();
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new Workbook();
   // Spreadsheet validation is authoring guidance; validateRawRows below is authoritative.
   // Avoid expanding thousands of empty template validation cells during import.
   await workbook.xlsx.load(buffer, { ignoreNodes: ["dataValidations"] });
@@ -347,26 +373,35 @@ async function parseExcelFile(file: File): Promise<ImportResult> {
   const sheet = workbook.worksheets[0];
   if (!sheet) return emptyResult([{ rowNum: 1, message: "The Excel file has no worksheet to read from." }]);
   if (sheet.columnCount > PRODUCT_IMPORT_MAX_COLUMNS) return emptyResult([{ rowNum: 1, message: `This worksheet has too many columns. Use at most ${PRODUCT_IMPORT_MAX_COLUMNS}.` }]);
-  if (sheet.rowCount > PRODUCT_IMPORT_MAX_ROWS + 1) return tooManyRowsResult();
 
   const firstRow = sheet.getRow(1);
   const headerValues: RawCell[] = [];
   for (let column = 1; column <= Math.max(firstRow.cellCount, 1); column += 1) headerValues.push(firstRow.getCell(column).value);
   const { columns, errors: headerErrors } = validateHeaders(headerValues.map(cellToString));
-  if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) return emptyResult(headerErrors, Math.max(sheet.rowCount - 1, 0));
 
   const rawRows: RawRow[] = [];
-  for (let rowNumber = 2; rowNumber <= sheet.rowCount; rowNumber += 1) {
-    const row = sheet.getRow(rowNumber);
+  let exceededRows = false;
+  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    if (rowNumber === 1 || exceededRows) return;
     const values: RawCell[] = [];
-    for (let column = 1; column <= Math.max(row.cellCount, sheet.columnCount); column += 1) values.push(row.getCell(column).value);
-    if (!valuesAreEmpty(values)) rawRows.push(rowFromValues(values, rowNumber, columns));
-  }
+    for (let column = 1; column <= Math.max(row.cellCount, sheet.columnCount); column += 1) {
+      values.push(row.getCell(column).value);
+    }
+    if (!valuesAreEmpty(values)) {
+      if (rawRows.length >= PRODUCT_IMPORT_MAX_ROWS) {
+        exceededRows = true;
+        return;
+      }
+      rawRows.push(rowFromValues(values, rowNumber, columns));
+    }
+  });
+  if (exceededRows) return tooManyRowsResult();
+  if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) return emptyResult(headerErrors, rawRows.length);
   return validateRawRows(rawRows, headerErrors);
 }
 
 async function parseTextFile(file: File): Promise<ImportResult> {
-  const text = await file.text();
+  const text = (await file.text()).replace(/^\uFEFF/, "");
   return new Promise((resolve, reject) => {
     const rows: RawCell[][] = [];
     let rowNumber = 0;
@@ -388,7 +423,7 @@ async function parseTextFile(file: File): Promise<ImportResult> {
           resolve(tooManyRowsResult());
           return;
         }
-        const headers = (rows.shift() ?? []).map(cellToString);
+        const headers = (rows.shift() ?? []).map((cell) => cellToString(cell).replace(/^\uFEFF/, ""));
         const { columns, errors: headerErrors } = validateHeaders(headers);
         if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) {
           resolve(emptyResult(headerErrors, Math.max(rows.length - 1, 0)));
@@ -406,6 +441,9 @@ async function parseTextFile(file: File): Promise<ImportResult> {
 export async function parseProductFile(file: File): Promise<ImportResult> {
   if (file.size > PRODUCT_IMPORT_MAX_FILE_BYTES) return emptyResult([{ rowNum: 1, message: `This file is too large. The maximum supported size is ${Math.round(PRODUCT_IMPORT_MAX_FILE_BYTES / (1024 * 1024))} MB.` }]);
   const lowerName = file.name.toLowerCase();
+  if (lowerName.endsWith(".xls") || (await isLegacyXlsMagicBytes(file))) {
+    return emptyResult([{ rowNum: 1, message: "Old .xls files aren't supported. Open it in Excel or Google Sheets and save as .xlsx or .csv." }]);
+  }
   const looksLikeXlsx = lowerName.endsWith(".xlsx") || (await isXlsxMagicBytes(file));
   if (looksLikeXlsx) return parseExcelFile(file);
   if (!lowerName.endsWith(".csv") && !lowerName.endsWith(".txt")) return emptyResult([{ rowNum: 1, message: "Unsupported file type. Use .xlsx, .csv, or .txt." }]);
@@ -478,9 +516,8 @@ function addTemplateGuide(workbook: { addWorksheet: (name: string) => { addRow: 
 
 /** Builds the exact .xlsx header contract used by the parser, with workbook-level guidance and validation. */
 export async function buildSampleExcel(): Promise<Blob> {
-  const excelModule = await import("exceljs");
-  const ExcelJS = (excelModule.default && typeof excelModule.default === "object" ? excelModule.default : excelModule) as typeof excelModule;
-  const workbook = new ExcelJS.Workbook();
+  const Workbook = await loadExcelWorkbookConstructor();
+  const workbook = new Workbook();
   workbook.creator = "Product import template";
   workbook.created = new Date();
   const sheet = workbook.addWorksheet("Products");

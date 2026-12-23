@@ -33,6 +33,7 @@ import { signOut } from "@/features/auth/logout";
 import { callBackend, BackendError } from "@/features/auth/backend-client";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { setLocalBusinessId } from "@/lib/local-tenant";
+import { resolvePostLoginDestination } from "@/features/onboarding/post-approval-route";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -75,7 +76,13 @@ export default function PendingApprovalPage() {
         if (context.businessId) {
           await setLocalBusinessId(context.businessId);
         }
-        router.replace(emailVerified ? "/dashboard" : "/verify-email");
+        const destination = await resolvePostLoginDestination({
+          accountType: "BUSINESS_OWNER",
+          businessId: context.businessId,
+          businessStatus: "verified",
+          emailVerified,
+        });
+        router.replace(destination);
         return;
       }
     } catch (error) {
@@ -100,7 +107,12 @@ export default function PendingApprovalPage() {
     // The normal flow verifies email before approval. Keep the legacy route
     // for accounts that were created under the previous ordering.
     if (user.businessStatus === "verified") {
-      router.replace(user.emailVerified ? "/dashboard" : "/verify-email");
+      void resolvePostLoginDestination({
+        accountType: "BUSINESS_OWNER",
+        businessId: user.businessId,
+        businessStatus: "verified",
+        emailVerified: user.emailVerified,
+      }).then((destination) => router.replace(destination));
       return;
     }
     // Still pending — stay on this page regardless of email-status.

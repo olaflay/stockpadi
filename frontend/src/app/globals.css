@@ -363,6 +363,56 @@ html {
   animation: step-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) backwards;
 }
 
+@keyframes onboarding-step-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-onboarding-step-in {
+  animation: onboarding-step-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes tour-spotlight-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px var(--color-brand-accent), 0 0 0 6px color-mix(in srgb, var(--color-brand-accent) 20%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px var(--color-brand-accent), 0 0 0 10px color-mix(in srgb, var(--color-brand-accent) 8%, transparent);
+  }
+}
+
+.tour-target-highlight {
+  position: relative;
+  z-index: 45;
+  border-radius: 9999px;
+  animation: tour-spotlight-pulse 1.8s ease-in-out infinite;
+}
+
+/* Theme-aware real UI preview swap for onboarding (no hydration flash). */
+.onboarding-ui-dark {
+  display: none;
+}
+[data-theme="dark"] .onboarding-ui-light {
+  display: none;
+}
+[data-theme="dark"] .onboarding-ui-dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .onboarding-ui-light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .onboarding-ui-dark {
+    display: block;
+  }
+}
+
 @keyframes page-crossfade {
   from {
     opacity: 0;
@@ -465,7 +515,7 @@ html {
 }
 
 .animate-sheet-up {
-  animation: sheet-up var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
+  animation: sheet-up var(--motion-duration-medium) var(--easing-emphasized-decelerate) backwards;
   will-change: transform, opacity;
 }
 
@@ -580,6 +630,8 @@ button:focus-visible,
   }
 
   .animate-step-in,
+  .animate-onboarding-step-in,
+  .tour-target-highlight,
   .animate-page-crossfade,
   .animate-nav-icon-morph,
   .animate-modal-scrim-in,

@@ -207,6 +207,7 @@ export default function SettingsPage() {
             description="Replay the quick tour"
             onClick={() => {
               window.localStorage.removeItem(`stockpadi.guided-tour.v2:${user.id}`);
+              window.localStorage.setItem(`stockpadi.guided-tour.replay:${user.id}`, "1");
               window.dispatchEvent(new Event("stockpadi-tour-change"));
               router.push("/dashboard");
             }}

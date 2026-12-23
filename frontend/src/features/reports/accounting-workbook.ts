@@ -19,7 +19,9 @@ function sheet(workbook: ExcelWorkbook, name: string, columns: Array<Partial<Col
 
 export async function buildAccountingWorkbook(input: AccountingExport): Promise<Blob> {
   const imported = await import("exceljs");
-  const { Workbook } = imported.default ?? imported;
+  const resolved = imported.default ?? imported;
+  const Workbook = resolved?.Workbook ?? (imported as { Workbook?: typeof ExcelWorkbook }).Workbook;
+  if (!Workbook) throw new Error("Excel engine unavailable");
   const workbook = new Workbook();
 
   if (input.dataset === "products") {

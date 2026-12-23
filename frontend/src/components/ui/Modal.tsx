@@ -191,9 +191,12 @@ export function Modal({
           </div>
         )}
 
-        {/* Modal Header */}
+        {/* Modal Header — also draggable on mobile sheets for effortless swipe-down close */}
         <div
-          className="flex min-h-12 min-w-0 shrink-0 items-center justify-between gap-3 px-4 py-1.5 select-none sm:px-5"
+          className={`flex min-h-12 min-w-0 shrink-0 items-center justify-between gap-3 px-4 py-1.5 select-none sm:px-5 ${
+            !isDialog ? "touch-none sm:touch-auto" : ""
+          }`}
+          {...(!isDialog ? dragProps : {})}
         >
           <h2 id={titleId} className="min-w-0 flex-1 wrap-anywhere text-[length:var(--font-size-body-lg)] font-semibold leading-snug text-on-surface tracking-tight">
             {title}
