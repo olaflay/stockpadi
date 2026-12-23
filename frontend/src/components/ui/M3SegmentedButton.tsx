@@ -70,7 +70,7 @@ export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProp
     <div
       role={isMulti ? "group" : "radiogroup"}
       aria-label={ariaLabel}
-      className={`flex w-full items-center rounded-full bg-surface-container-low p-0.5 border border-border/35 shadow-2xs select-none ${className}`}
+      className={`m3-segmented-track flex w-full items-center rounded-full p-1 select-none ${className}`}
     >
       {options.map((option, idx) => {
         const isSelected = isMulti
@@ -99,8 +99,8 @@ export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProp
                 option.disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
               } ${
                 isSelected
-                  ? "bg-surface text-on-surface font-semibold shadow-xs"
-                  : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high/60"
+                  ? "m3-segmented-active font-semibold"
+                  : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high/70"
               }`}
             >
               <span className="truncate">{option.label}</span>

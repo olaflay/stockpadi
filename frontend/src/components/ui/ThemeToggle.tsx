@@ -43,9 +43,9 @@ export function ThemeToggle({ variant = "capsule-pill", className = "" }: ThemeT
               aria-label={`${label} theme`}
               title={`${label} theme`}
               onClick={() => setTheme(value)}
-              className={`flex h-6.5 w-6.5 items-center justify-center rounded-full transition-all ${
+              className={`flex h-7 w-7 items-center justify-center rounded-full transition-all ${
                 selected
-                  ? "bg-surface text-brand-accent scale-105"
+                  ? "m3-segmented-active text-brand-accent scale-105"
                   : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container"
               }`}
             >
@@ -74,10 +74,10 @@ export function ThemeToggle({ variant = "capsule-pill", className = "" }: ThemeT
               aria-checked={selected}
               aria-label={`${label} theme`}
               onClick={() => setTheme(value)}
-              className={`relative flex items-center justify-center rounded-full transition-all duration-200 ${
+              className={`relative flex min-h-9 items-center justify-center rounded-full transition-all duration-200 ${
                 selected
-                  ? "bg-surface text-on-surface px-2.5 sm:px-3.5 py-1 sm:py-1.5 gap-1.5 font-semibold text-xs sm:text-sm"
-                  : "text-on-surface-muted hover:text-on-surface px-2 sm:px-3 py-1 sm:py-1.5 font-medium text-xs sm:text-sm"
+                  ? "m3-segmented-active px-3 py-1 gap-1.5 font-semibold text-xs sm:text-sm"
+                  : "text-on-surface-muted hover:text-on-surface px-2.5 py-1 font-medium text-xs sm:text-sm"
               }`}
             >
               {selected && <Icon size={14} className="text-brand-accent shrink-0" aria-hidden />}
@@ -106,7 +106,7 @@ export function ThemeToggle({ variant = "capsule-pill", className = "" }: ThemeT
             onClick={() => setTheme(value)}
             className={`flex min-h-[var(--touch-target-min)] flex-1 flex-col items-center justify-center gap-1 rounded-[var(--radius-inline)] px-2 py-2 text-[length:var(--font-size-caption)] transition-colors ${
               selected
-                ? "bg-surface text-brand-accent font-[var(--font-weight-emphasis)]"
+                ? "m3-segmented-active text-brand-accent font-[var(--font-weight-emphasis)]"
                 : "text-on-surface-muted"
             }`}
           >

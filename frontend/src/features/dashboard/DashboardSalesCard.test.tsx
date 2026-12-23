@@ -45,4 +45,16 @@ it("shows the selected day's non-voided sales, scoped to the worker's branch and
   expect(screen.getByText(/30.* credit$/)).toBeInTheDocument();
   expect(screen.getByText(/10.* other payments$/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "View sales & receipts" })).toHaveAttribute("href", `/sales?date=${day}&branch=main&own=1`);
+  expect(screen.getByRole("button", { name: "Back to today" })).toBeInTheDocument();
+
+  // Selecting a past day with zero sales must never offer "Make first sale"
+  const emptyPast = new Date(now.getFullYear(), now.getMonth() - 1, 10);
+  const emptyPastKey = localDateKey(emptyPast);
+  fireEvent.change(screen.getByLabelText("Sales date"), { target: { value: emptyPastKey } });
+  expect(await screen.findByText(/No sales recorded on/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Make first sale" })).not.toBeInTheDocument();
+  expect(screen.getByText(/Past day · read-only/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Back to today" }));
+  expect(await screen.findByRole("link", { name: "Make first sale" })).toHaveAttribute("href", "/pos");
 });

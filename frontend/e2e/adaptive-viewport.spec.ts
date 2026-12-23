@@ -26,10 +26,22 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("vp-tablet-left-768.png") });
 
+    // Tablet More opens a side flyout near the More button (not a full-screen bottom sheet)
+    await page.getByRole("button", { name: "Open more options menu" }).click();
+    const moreFlyout = page.getByRole("menu", { name: "More navigation menu" });
+    await expect(moreFlyout).toBeVisible();
+    const flyoutBox = (await moreFlyout.boundingBox())!;
+    const leftRailBox = (await phoneNav.boundingBox())!;
+    expect(flyoutBox.x).toBeGreaterThanOrEqual(leftRailBox.x + leftRailBox.width);
+    expect(flyoutBox.width).toBeLessThan(300);
+    await page.screenshot({ path: testInfo.outputPath("vp-tablet-more-flyout-768.png") });
+    await page.keyboard.press("Escape");
+    await expect(moreFlyout).toBeHidden();
+
     await page.getByRole("button", { name: "Toggle navigation menu" }).click();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(220);
     const expandedBox = (await phoneNav.boundingBox())!;
-    expect(expandedBox.width).toBeGreaterThanOrEqual(210);
+    expect(expandedBox.width).toBeGreaterThanOrEqual(240);
     await expect(page.locator("#side-nav-secondary").getByRole("link", { name: "Expenses" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("vp-tablet-expanded-768.png") });
     await page.keyboard.press("Escape");
@@ -132,6 +144,50 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     expect(navBox.height).toBeGreaterThanOrEqual(380);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("vp-phone-landscape-844x390.png") });
+    await context.close();
+  });
+
+  test("short portrait touch phone with keyboard open keeps full width without side-rail offset", async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 410 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await seedLocalOwner(page);
+    await page.goto("/dashboard");
+    await expect(page.getByRole("region", { name: "Today's sales" })).toBeVisible({ timeout: 20000 });
+    const shell = await page.evaluate(() => {
+      const el = document.querySelector(".app-shell")!;
+      const rect = el.getBoundingClientRect();
+      return {
+        paddingLeft: getComputedStyle(el).paddingLeft,
+        mainLeft: document.querySelector("main")!.getBoundingClientRect().left,
+        width: rect.width,
+        noOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+      };
+    });
+    expect(shell.paddingLeft).toBe("0px");
+    expect(shell.mainLeft).toBe(0);
+    expect(shell.noOverflow).toBe(true);
+    await context.close();
+  });
+
+  test("settings page is clean, scannable, and high-contrast on mobile", async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await seedLocalOwner(page);
+    await page.goto("/settings");
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible({ timeout: 20000 });
+    await expect(page.getByRole("group", { name: "Side menu position" })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("settings-mobile-390.png"), fullPage: true });
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: testInfo.outputPath("settings-mobile-dark-390.png"), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(150);
+    await expect(page.getByRole("group", { name: "Side menu position" })).toBeHidden();
     await context.close();
   });
 });

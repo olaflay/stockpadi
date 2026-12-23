@@ -78,4 +78,18 @@ test("Home has compact actions and decorative artwork without covering controls"
   expect(overlap.totalRight).toBeLessThanOrEqual(overlap.imgLeft + 1);
   expect(overlap.imgBottom).toBeLessThanOrEqual(overlap.ctaTop + 1);
   await page.screenshot({ path: testInfo.outputPath("home-large-numbers.png") });
+
+  // Switch to an empty past day: calm read-only state, never "Make first sale", and live KPIs labeled clearly
+  const past = new Date();
+  past.setDate(past.getDate() - 2);
+  const pastKey = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, "0")}-${String(past.getDate()).padStart(2, "0")}`;
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.getByLabel("Sales date").fill(pastKey);
+  await expect(page.getByText(/Past day · read-only/)).toBeVisible();
+  await expect(page.getByText(/No sales recorded on/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Make first sale" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Back to today" })).toBeVisible();
+  await expect(page.getByText("Today · after expenses")).toBeVisible();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: testInfo.outputPath("home-past-day-empty-dark.png") });
 });

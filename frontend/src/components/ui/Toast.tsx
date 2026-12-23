@@ -114,6 +114,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
+        data-toast-region=""
         className="pointer-events-none fixed left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] z-[9999] flex justify-center px-4"
         aria-live="polite"
         aria-atomic="true"

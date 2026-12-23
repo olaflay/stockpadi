@@ -27,6 +27,18 @@ describe("contact picker", () => {
     await expect(result).resolves.toEqual({ status: "selected", name: "Tunde Balogun", phone: "+2348031234567" });
   });
 
+  it("normalizes invisible marks, tel: prefixes, and non-breaking spaces from phonebook entries", async () => {
+    const select = vi.fn().mockResolvedValue([
+      { name: ["Ada Obi"], tel: ["tel:\u200E+234\u00A0803\u202C 123-4567"] },
+    ]);
+    device(select);
+    await expect(openNativeContactPicker()).resolves.toEqual({
+      status: "selected",
+      name: "Ada Obi",
+      phone: "+2348031234567",
+    });
+  });
+
   it("distinguishes cancelled, withheld fields and unavailable access", async () => {
     const select = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{}])
       .mockRejectedValueOnce(new DOMException("", "AbortError"))

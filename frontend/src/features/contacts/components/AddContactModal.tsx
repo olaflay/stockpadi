@@ -52,8 +52,10 @@ export function AddContactModal({
       setPhone(picked.phone);
       setError(null);
       if (!picked.name || !picked.phone) showToast("Fill in the missing contact details.", "neutral");
+    } else if (picked.status === "empty") {
+      showToast("No name or phone was shared. Type them below.", "neutral");
     } else if (picked.status !== "cancelled") {
-      showToast("Couldn't read that contact. Enter the details below.", "neutral");
+      showToast("Phonebook isn't available here. Type the details below.", "neutral");
     }
   }
 

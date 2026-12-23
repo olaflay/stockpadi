@@ -91,3 +91,52 @@ test("opens filtered sales, stock, and debtors from warmed documents while offli
     await network.setOffline(false);
   }
 });
+
+test("offline fallback card is centered, unclipped, and matches pinned theme", async ({ page, network }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("stockpadi-theme")) localStorage.setItem("stockpadi-theme", "dark");
+  });
+  await page.goto(`${network.origin}/offline.html`);
+
+  const dialog = page.getByRole("dialog");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByRole("heading", { name: /you’re offline|you're offline/i })).toBeVisible();
+  await expect(retry).toBeVisible();
+
+  const metrics = await page.evaluate(() => {
+    const d = document.querySelector("[role='dialog']")!.getBoundingClientRect();
+    const b = document.getElementById("retry-button")!.getBoundingClientRect();
+    const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+    const bodyBg = getComputedStyle(document.body).backgroundColor;
+    const themeMetas = Array.from(document.querySelectorAll('meta[name="theme-color"]')).map((m) => m.getAttribute("content"));
+    return {
+      dialogCenterY: d.top + d.height / 2,
+      retryTop: b.top,
+      retryBottom: b.bottom,
+      viewportHeight: window.innerHeight,
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth,
+      retryFocused: document.activeElement?.id === "retry-button",
+      htmlBg,
+      bodyBg,
+      themeMetas,
+    };
+  });
+
+  expect(metrics.noOverflow).toBe(true);
+  expect(metrics.retryFocused).toBe(false);
+  expect(metrics.retryTop).toBeGreaterThanOrEqual(0);
+  expect(metrics.retryBottom).toBeLessThanOrEqual(metrics.viewportHeight - 16);
+  expect(Math.abs(metrics.dialogCenterY - metrics.viewportHeight / 2)).toBeLessThan(60);
+  expect(metrics.htmlBg).toBe("rgb(18, 21, 22)");
+  expect(metrics.bodyBg).toBe("rgb(18, 21, 22)");
+  expect(metrics.themeMetas.every((c) => c === "#121516")).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("offline-dark-390.png") });
+
+  await page.evaluate(() => localStorage.setItem("stockpadi-theme", "light"));
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  const lightBg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(lightBg).toBe("rgb(248, 249, 255)");
+  await page.screenshot({ path: testInfo.outputPath("offline-light-390.png") });
+});

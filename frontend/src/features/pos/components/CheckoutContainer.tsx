@@ -122,14 +122,15 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
 
   return (
     <div
-      className="flex h-full min-h-0 min-w-0 w-full max-w-full flex-col gap-1.5 animate-step-in touch-pan-y"
+      data-checkout-container=""
+      className="flex h-full min-h-0 min-w-0 w-full max-w-full flex-col gap-2 animate-step-in touch-pan-y"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Sticky Header & Compact Segmented Control Track */}
-      <div className="sticky top-0 z-10 shrink-0 bg-surface/98 backdrop-blur-xs flex flex-col gap-1.5 pb-1">
+      <div className="sticky top-0 z-10 shrink-0 bg-surface flex flex-col gap-1.5 pb-1.5">
         <ScreenHeader
-          title={activeTab === "cart" ? "Review Cart" : "Payment & Tender"}
+          title={activeTab === "cart" ? "Review Cart" : "Payment"}
           onBack={handleBack}
           className="mb-0 min-h-[40px]"
         />
@@ -154,7 +155,7 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
           }`}
         >
           {/* Left Pane: Cart */}
-          <div inert={activeTab !== "cart"} aria-hidden={activeTab !== "cart"} className="h-full w-1/2 min-w-0 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+          <div inert={activeTab !== "cart"} aria-hidden={activeTab !== "cart"} className="h-full min-h-0 w-1/2 min-w-0 shrink-0 overflow-hidden">
             <CartStep
               cartLines={props.cartLines}
               products={props.products}
@@ -178,7 +179,7 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
           </div>
 
           {/* Right Pane: Payment */}
-          <div inert={activeTab !== "payment"} aria-hidden={activeTab !== "payment"} className="h-full w-1/2 min-w-0 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+          <div inert={activeTab !== "payment"} aria-hidden={activeTab !== "payment"} className="h-full min-h-0 w-1/2 min-w-0 shrink-0 overflow-hidden">
             <PaymentStep
               key={props.paymentSessionKey ?? 0}
               itemCount={props.itemCount}

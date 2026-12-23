@@ -21,9 +21,21 @@ import { PerformancePill } from "@/components/ui/PerformancePill";
 import { InfoTooltip } from "@/components/ui/InfoTooltip";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { FilterDropdownBar } from "@/components/ui/FilterDropdownBar";
+import { localDateKey, localDayBounds } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
 import { PERIOD_LABELS, type Period, type DayOfWeekStat } from "@/features/reports/use-reports-data";
 import { computeHistoricalProfitMetrics } from "@/features/reports/compute-profit";
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Cash",
+  transfer: "Transfer",
+  pos_terminal: "POS",
+  credit: "Credit",
+};
+
+function parseLocalIsoDay(iso: string): Date {
+  return localDayBounds(iso)?.date ?? new Date(`${iso}T12:00:00`);
+}
 import type { Sale } from "@/types/sale";
 import type { Expense } from "@/types/expense";
 import type { Purchase } from "@/types/purchase";
@@ -79,11 +91,13 @@ export function ReportsBody({
   const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set());
 
   // Macro metrics
-  const totalRevenue = periodSales.reduce((sum, s) => sum + s.total, 0) - periodRefunds.reduce((sum, refund) => sum + refund.totalRefunded, 0);
+  const validSales = periodSales.filter((s) => !s.voidedAt);
+  const totalRevenue = validSales.reduce((sum, s) => sum + s.total, 0) - periodRefunds.reduce((sum, refund) => sum + refund.totalRefunded, 0);
   const totalExpenses = periodExpensesTotal;
   const totalRestocks = periodPurchasesTotal;
   const totalCogs = profitMetrics.cogs;
-  const averageSaleValue = periodSales.length > 0 ? Math.round(totalRevenue / periodSales.length) : 0;
+  const averageSaleValue = validSales.length > 0 ? Math.round(totalRevenue / validSales.length) : 0;
+  const todayIso = localDateKey();
 
   // Real cash received from sales (excluding unpaid credit)
   const cashRefunds = periodRefunds.reduce((sum, refund) => sum + refund.payments
@@ -134,7 +148,7 @@ export function ReportsBody({
     if (s.voidedAt) continue;
     const iso = (s.createdAtLocal || s.createdAt).slice(0, 10);
     if (!dayMap.has(iso)) {
-      const d = new Date(iso);
+      const d = parseLocalIsoDay(iso);
       const dayName = d.toLocaleDateString("en-GB", {
         weekday: "long",
         day: "numeric",
@@ -149,7 +163,7 @@ export function ReportsBody({
   for (const e of periodExpenses) {
     const iso = e.createdAtLocal.slice(0, 10);
     if (!dayMap.has(iso)) {
-      const d = new Date(iso);
+      const d = parseLocalIsoDay(iso);
       const dayName = d.toLocaleDateString("en-GB", {
         weekday: "long",
         day: "numeric",
@@ -171,7 +185,7 @@ export function ReportsBody({
   for (const refund of periodRefunds) {
     const iso = (refund.createdAtLocal || refund.createdAt).slice(0, 10);
     if (!dayMap.has(iso)) {
-      const d = new Date(iso);
+      const d = parseLocalIsoDay(iso);
       const dayName = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
       const dayShort = d.toLocaleDateString("en-GB", { weekday: "short" });
       dayMap.set(iso, { dateIso: iso, dayName, dayShort, sales: [], expenses: [], purchases: [], refunds: [] });
@@ -228,8 +242,9 @@ export function ReportsBody({
       id: "period",
       label: "Date Range",
       options: [
-        { value: "week", label: "This week" },
+        { value: "today", label: "Today" },
         { value: "yesterday", label: "Yesterday" },
+        { value: "week", label: "This week" },
         { value: "month", label: "This month" },
         { value: "all_time", label: "All time" },
         { value: "custom", label: "Custom" },
@@ -239,13 +254,7 @@ export function ReportsBody({
         onSelectPeriod(newVal as Period);
         setSelectedDayTab(null);
       },
-      renderTriggerLabel: (val: string) => {
-        if (val === "week") return "This week";
-        if (val === "yesterday") return "Yesterday";
-        if (val === "month") return "This month";
-        if (val === "custom") return "Custom Range";
-        return "All Time";
-      },
+      renderTriggerLabel: (val: string) => PERIOD_LABELS[val as Period] ?? "All time",
     },
   ];
 
@@ -283,11 +292,12 @@ export function ReportsBody({
               <input
                 type="date"
                 aria-label="Start date"
+                max={todayIso}
                 value={customRange?.start ? customRange.start.slice(0, 10) : ""}
                 onChange={(e) =>
                   onSelectCustomRange({
                     start: e.target.value,
-                    end: customRange?.end ?? new Date().toISOString().slice(0, 10),
+                    end: customRange?.end ?? todayIso,
                   })
                 }
                 className="w-full rounded-[var(--radius-control)] border border-border/40 bg-surface px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-brand-accent"
@@ -298,6 +308,7 @@ export function ReportsBody({
               <input
                 type="date"
                 aria-label="End date"
+                max={todayIso}
                 value={customRange?.end ? customRange.end.slice(0, 10) : ""}
                 onChange={(e) =>
                   onSelectCustomRange({
@@ -330,8 +341,8 @@ export function ReportsBody({
               <ReportIllustration kind="receipt" />
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-current/20 pt-2.5 text-xs">
-              <span>{periodSales.length ? `${periodSales.length} ${periodSales.length === 1 ? "sale" : "sales"} recorded` : "No sales recorded"}</span>
-              {periodSales.length > 0 && <span>{formatCurrency(averageSaleValue)} average per sale</span>}
+              <span>{validSales.length ? `${validSales.length} ${validSales.length === 1 ? "sale" : "sales"} recorded` : "No sales recorded"}</span>
+              {validSales.length > 0 && <span>{formatCurrency(averageSaleValue)} average per sale</span>}
             </div>
           </section>
 
@@ -704,8 +715,8 @@ export function ReportsBody({
                                 <span className="text-xs font-semibold text-on-surface">
                                   {saleTime}
                                 </span>
-                                <span className="rounded-full bg-brand-container px-2 py-0.5 text-[length:var(--font-size-caption)] font-semibold text-on-brand-container uppercase">
-                                  {primaryPayment}
+                                <span className="rounded-full bg-brand-container px-2 py-0.5 text-[length:var(--font-size-caption)] font-semibold text-on-brand-container">
+                                  {PAYMENT_METHOD_LABELS[primaryPayment] ?? primaryPayment}
                                 </span>
                               </div>
                               <p className="text-[length:var(--font-size-caption)] text-on-surface-muted truncate mt-0.5">
@@ -736,10 +747,15 @@ export function ReportsBody({
           {/* Money on Shelves (Store Valuation Card) */}
           <section className="rounded-3xl bg-surface-container p-4 shadow-elevation-1">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="inline-flex items-center gap-1.5 text-base font-bold text-on-surface">
-                <span>Stock value</span>
-                <InfoTooltip text="Selling Value is what you expect to make when sold; Cost Value is what you spent buying the items from suppliers." />
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="inline-flex items-center gap-1.5 text-base font-bold text-on-surface">
+                  <span>Stock value</span>
+                  <InfoTooltip text="Selling Value is what you expect to make when sold; Cost Value is what you spent buying the items from suppliers." />
+                </h3>
+                <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-[11px] font-medium text-on-surface-muted">
+                  Right now
+                </span>
+              </div>
               <ReportIllustration kind="stock" />
             </div>
             <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mb-3">

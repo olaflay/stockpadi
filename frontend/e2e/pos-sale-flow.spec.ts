@@ -11,7 +11,7 @@ async function seedPosCatalog(page: import("@playwright/test").Page) {
     const now = new Date().toISOString();
     try {
       await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(["branches", "products", "stockMovements"], "readwrite");
+        const tx = db.transaction(["branches", "products", "stockMovements", "customers"], "readwrite");
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
 
@@ -21,6 +21,21 @@ async function seedPosCatalog(page: import("@playwright/test").Page) {
           name: "Main Branch",
           isPrimary: true,
           isActive: true,
+          updatedAt: now,
+        });
+
+        tx.objectStore("customers").put({
+          id: "fixture-cust-1",
+          businessId: "dashboard-browser-business",
+          name: "Ada Obi",
+          phone: "08031234567",
+          updatedAt: now,
+        });
+        tx.objectStore("customers").put({
+          id: "fixture-cust-2",
+          businessId: "dashboard-browser-business",
+          name: "Tunde Balogun",
+          phone: "08029876543",
           updatedAt: now,
         });
 
@@ -160,7 +175,38 @@ test("mobile POS flow: floating cart, hold limit, resume confirm, scroll clearan
   // Navigate Cart -> Payment (check clean tab label without clipped currency)
   await page.getByRole("button", { name: /Open cart with 1 item totaling ₦500/i }).click();
   await expect(page.getByRole("radio", { name: "Payment", exact: true })).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.waitForTimeout(150);
+  const cartFooterBox = await page.getByRole("button", { name: "Continue to payment" }).boundingBox();
+  expect(cartFooterBox).not.toBeNull();
+  expect(cartFooterBox!.y + cartFooterBox!.height).toBeLessThanOrEqual(844 - 16);
+  await page.screenshot({ path: testInfo.outputPath("pos-cart-dark-390.png") });
+
   await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.waitForTimeout(350);
+  const payBtnBox = await page.getByRole("button", { name: "Complete sale" }).boundingBox();
+  expect(payBtnBox).not.toBeNull();
+  expect(payBtnBox!.y + payBtnBox!.height).toBeLessThanOrEqual(844 - 16);
+  await page.screenshot({ path: testInfo.outputPath("pos-payment-cash-dark-390.png") });
+
+  // Verify Credit step reveal shows saved customers immediately without typing, and Add new collapses payment methods
+  await page.getByRole("button", { name: /Credit/i }).click();
+  await expect(page.getByText("Customer owing")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ada Obi/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Tunde Balogun/i })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("pos-payment-credit-dark-390.png") });
+  await page.getByRole("button", { name: "Add new debtor for credit" }).click();
+  await expect(page.getByRole("heading", { name: "New customer" })).toBeVisible();
+  const addSelectBox = await page.getByRole("button", { name: "Add & select" }).boundingBox();
+  expect(addSelectBox).not.toBeNull();
+  expect(addSelectBox!.y + addSelectBox!.height).toBeLessThanOrEqual(844 - 16);
+  await page.screenshot({ path: testInfo.outputPath("pos-payment-add-customer-dark-390.png") });
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: testInfo.outputPath("pos-payment-credit-light-390.png") });
+  await page.getByRole("button", { name: "Cash", exact: true }).click();
+  await page.waitForTimeout(150);
 
   // Double-tap Complete sale rapidly -> exactly 1 new sale & 1 new outbox row
   const completeBtn = page.getByRole("button", { name: "Complete sale" });
@@ -171,6 +217,7 @@ test("mobile POS flow: floating cart, hold limit, resume confirm, scroll clearan
     btn?.click();
   });
   await expect(page.getByText(/Sale completed/i)).toBeVisible({ timeout: 10000 });
+  await page.screenshot({ path: testInfo.outputPath("pos-payment-toast-390.png") });
 
   const counts = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

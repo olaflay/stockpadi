@@ -80,6 +80,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const user = useCurrentUser();
   const [branchId, setBranchId] = useState<string | null>(null);
+  const [isViewingPastDay, setIsViewingPastDay] = useState(false);
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
   const businessProfile = useLiveQuery(() => getActiveBusinessProfile(), []);
@@ -291,7 +292,13 @@ export default function DashboardPage() {
             <div className="dashboard-main-pane flex flex-col">
               {canSeeOwnSales && (
                 <div className="order-1">
-                  <DashboardSalesCard branchId={branchId} viewerId={viewerId} branchIds={user.branchIds} canSell={hasCapability(user, "POS_SELL")} />
+                  <DashboardSalesCard
+                    branchId={branchId}
+                    viewerId={viewerId}
+                    branchIds={user.branchIds}
+                    canSell={hasCapability(user, "POS_SELL")}
+                    onDayChange={(_, isToday) => setIsViewingPastDay(!isToday)}
+                  />
                 </div>
               )}
 
@@ -302,7 +309,7 @@ export default function DashboardPage() {
                     label="Net cash"
                     art="cash"
                     value={formatCurrency(netCashFlow)}
-                    sub="After expenses"
+                    sub={isViewingPastDay ? "Today · after expenses" : "After expenses"}
                     valueClassName={netCashFlow >= 0 ? "text-success" : "text-danger"}
                     href="/reports"
                   />
@@ -313,7 +320,7 @@ export default function DashboardPage() {
                     label="Inventory"
                     art="box"
                     value={formatCurrency(metrics.inventoryValue)}
-                    sub={`${metrics.stockedProductCount} ${metrics.stockedProductCount === 1 ? "product" : "products"}`}
+                    sub={`${isViewingPastDay ? "Now · " : ""}${metrics.stockedProductCount} ${metrics.stockedProductCount === 1 ? "product" : "products"}`}
                     href="/products"
                   />
                 )}
@@ -323,7 +330,7 @@ export default function DashboardPage() {
                     label="Owed to you"
                     art="people"
                     value={customersOwingData !== undefined ? formatCurrency(customersOwingData.totalOwed) : "…"}
-                    sub={customersOwingData?.debtorCount ? `${customersOwingData.debtorCount} ${customersOwingData.debtorCount === 1 ? "debtor" : "debtors"}` : "Cleared"}
+                    sub={`${isViewingPastDay ? "Now · " : ""}${customersOwingData?.debtorCount ? `${customersOwingData.debtorCount} ${customersOwingData.debtorCount === 1 ? "debtor" : "debtors"}` : "Cleared"}`}
                     valueClassName={customersOwingData && customersOwingData.totalOwed > 0 ? "text-credit" : "text-on-surface"}
                     href="/contacts?filter=debtors"
                   />
@@ -333,7 +340,7 @@ export default function DashboardPage() {
                   label="Low stock"
                   art="warning"
                   value={String(metrics.lowStockCount)}
-                  sub={metrics.lowStockCount > 0 ? `${metrics.lowStockCount} ${metrics.lowStockCount === 1 ? "item" : "items"} low` : "All healthy"}
+                  sub={`${isViewingPastDay ? "Now · " : ""}${metrics.lowStockCount > 0 ? `${metrics.lowStockCount} ${metrics.lowStockCount === 1 ? "item" : "items"} low` : "All healthy"}`}
                   valueClassName={metrics.lowStockCount > 0 ? "text-warning" : "text-on-surface"}
                   href="/products?filter=low-stock"
                 />
@@ -404,7 +411,7 @@ export default function DashboardPage() {
                             <RippleLink
                               key={action.key}
                               href={action.href}
-                              className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 active:scale-[0.98] transition-transform sm:px-3"
+                              className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-1.5 py-2 active:scale-[0.98] transition-transform sm:px-3"
                             >
                               {contents}
                             </RippleLink>
@@ -415,7 +422,7 @@ export default function DashboardPage() {
                             key={action.key}
                             type="button"
                             onClick={action.onClick}
-                            className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-2.5 py-2 text-left active:scale-[0.98] transition-transform sm:px-3"
+                            className="group flex flex-1 min-h-[var(--touch-target-min)] min-w-0 flex-col items-center gap-1 rounded-[var(--radius-action)] bg-dashboard-action px-1.5 py-2 text-left active:scale-[0.98] transition-transform sm:px-3"
                           >
                             {contents}
                           </RippleButton>
