@@ -1391,5 +1391,6 @@ body:has([data-checkout-container]) [data-toast-region] {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    padding-bottom: 5.5rem;
   }
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Send, Edit3, Check, Copy } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
+import { getBrandingConfig } from "@/config/branding";
 import { formatCurrency } from "@/lib/format";
 import { formatDisplayPhone } from "@/lib/phone";
 import { buildWhatsAppUrl, renderOwingMessage } from "@/lib/whatsapp";
@@ -55,31 +56,31 @@ function SendDebtorReminderForm({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Current ledger summary, intentionally separate from a sale receipt. */}
-      <div className="flex items-center justify-between rounded-2xl bg-credit-container p-3.5 border border-credit/20">
-        <div>
-          <p className="text-sm font-bold text-on-credit-container">{contact.name}</p>
-          <p className="text-xs text-on-credit-container/80 font-number mt-0.5">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-credit-container px-4 py-3 text-on-credit-container">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold">{contact.name}</p>
+          <p className="mt-0.5 font-number text-xs opacity-80">
             {contact.phone ? formatDisplayPhone(contact.phone) : "No phone recorded"}
           </p>
         </div>
-        <div className="text-right">
-          <span className="text-[length:var(--font-size-caption)] text-on-credit-container/80 block">Current balance</span>
-          <span className="font-number text-lg font-bold tabular-nums text-on-credit-container">
+        <div className="shrink-0 text-right">
+          <span className="block text-[length:var(--font-size-caption)] opacity-80">
+            Current balance
+          </span>
+          <span className="font-number text-lg font-bold tabular-nums">
             {formatCurrency(contact.balance)}
           </span>
         </div>
       </div>
 
       {!contact.phone && (
-        <p className="rounded-[var(--radius-control)] border border-warning/30 bg-warning-container/30 p-3 text-[length:var(--font-size-caption)] text-on-surface">
+        <p className="rounded-xl bg-warning-container px-3.5 py-2.5 text-xs text-on-warning-container">
           Add a phone number to this contact before sending a WhatsApp reminder.
         </p>
       )}
 
-      {/* Message Editor */}
       <label className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[length:var(--font-size-label)] font-medium text-on-surface">
             Payment reminder
           </span>
@@ -90,10 +91,10 @@ function SendDebtorReminderForm({
                 onClose();
                 onOpenTemplateEditor();
               }}
-              className="inline-flex items-center gap-1 text-[length:var(--font-size-caption)] text-brand-accent hover:underline"
+              className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand-accent hover:underline"
             >
-              <Edit3 size={12} />
-              <span>Edit General Template</span>
+              <Edit3 size={12} aria-hidden />
+              <span>Edit template</span>
             </button>
           )}
         </div>
@@ -101,19 +102,18 @@ function SendDebtorReminderForm({
           value={customMessage}
           onChange={(e) => setCustomMessage(e.target.value)}
           rows={4}
-          className="w-full rounded-2xl border border-border/40 bg-surface-container-low p-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20 resize-none transition-all"
+          className="w-full resize-none rounded-2xl bg-surface-container-low p-3.5 text-sm text-on-surface outline-none ring-1 ring-outline-variant/40 transition-all focus:ring-2 focus:ring-brand-accent"
         />
         <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">
-          This is a current balance reminder, not a receipt. You can add payment instructions before sending.
+          You can add payment account details before sending.
         </p>
       </label>
 
-      {/* Send Action */}
-      <div className="mt-1 flex gap-2.5">
+      <div className="flex gap-2.5 pt-1">
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high px-4 py-2.5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
+          className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
         >
           Cancel
         </button>
@@ -122,7 +122,7 @@ function SendDebtorReminderForm({
           onClick={handleCopy}
           disabled={!customMessage.trim()}
           aria-label="Copy payment reminder"
-          className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface px-3 text-on-surface disabled:opacity-50"
+          className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high px-3.5 text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50"
         >
           {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
         </RippleButton>
@@ -130,9 +130,9 @@ function SendDebtorReminderForm({
           type="button"
           onClick={handleSend}
           disabled={!contact.phone || !customMessage.trim()}
-          className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-[#25D366] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#20ba59] active:scale-95 disabled:opacity-50 transition-all"
+          className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-success px-4 text-xs font-semibold text-on-success transition-opacity hover:opacity-95 disabled:opacity-50"
         >
-          <Send size={15} />
+          <Send size={15} aria-hidden />
           <span>Send on WhatsApp</span>
         </RippleButton>
       </div>
@@ -150,14 +150,21 @@ export function SendDebtorReminderModal({
 }: SendDebtorReminderModalProps) {
   if (!isOpen || !contact) return null;
 
+  const shopName = businessName.trim() || getBrandingConfig().businessName;
   const initialMessage = renderOwingMessage(template, {
     customerName: contact.name,
-    businessName: businessName || "Our Store",
+    businessName: shopName,
     amountOwed: formatCurrency(contact.balance),
   });
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Send payment reminder" variant="sheet" maxWidth="max-w-md">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Send payment reminder"
+      variant="sheet"
+      maxWidth="max-w-md"
+    >
       <SendDebtorReminderForm
         key={`${contact.id}-${isOpen}`}
         contact={contact}

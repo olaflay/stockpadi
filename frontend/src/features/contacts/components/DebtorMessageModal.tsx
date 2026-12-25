@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
+import { getBrandingConfig } from "@/config/branding";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { DEFAULT_OWING_MESSAGE_TEMPLATE, renderOwingMessage } from "@/lib/whatsapp";
@@ -38,116 +39,104 @@ function DebtorMessageForm({
   async function handleSave() {
     const trimmed = template.trim();
     if (!trimmed) {
-      showToast("Message template cannot be empty", "danger");
+      showToast("Message template cannot be empty.", "danger");
       return;
     }
 
     try {
       setSaving(true);
       const profile = await getActiveBusinessProfile();
-      if (!profile) throw new Error("Connect to load your business profile before saving a template.");
+      if (!profile) {
+        throw new Error("Connect to load your shop profile before saving a template.");
+      }
       await db.businessProfile.update(profile.id, {
         owingMessageTemplate: trimmed,
       });
 
-      // If connected to network, sync with backend
       if (typeof navigator !== "undefined" && navigator.onLine) {
         try {
-          if (profile) {
-            await serverPatch("/api/business/profile", {
-              name: profile.name,
-              businessTypeId: profile.businessTypeId,
-              owingMessageTemplate: trimmed,
-            });
-          }
+          await serverPatch("/api/business/profile", {
+            name: profile.name,
+            businessTypeId: profile.businessTypeId,
+            owingMessageTemplate: trimmed,
+          });
         } catch {
           // Non-blocking: local write is already saved
         }
       }
 
-      showToast("Debtor reminder template saved", "success");
+      showToast("Reminder template saved", "success");
       onClose();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to save template", "danger");
+      showToast(err instanceof Error ? err.message : "Failed to save template.", "danger");
     } finally {
       setSaving(false);
     }
   }
 
-  // Live preview with sample debtor data
+  const shopName = businessName.trim() || getBrandingConfig().businessName;
   const samplePreview = renderOwingMessage(template, {
     customerName: "Ada Okafor",
-    businessName: businessName || "Your Store",
+    businessName: shopName,
     amountOwed: formatCurrency(15000),
   });
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-on-surface-muted leading-relaxed">
-        This message automatically loads when you send a WhatsApp reminder to any debtor. The name and debt amount are filled in automatically.
+      <p className="text-xs leading-relaxed text-on-surface-muted">
+        This message loads whenever you send a payment reminder. Customer name and balance owed fill in automatically.
       </p>
 
-      {/* Message Input Textarea */}
       <label className="flex flex-col gap-1.5">
         <span className="text-[length:var(--font-size-label)] font-medium text-on-surface">
-          General Message Template
+          Message template
         </span>
         <textarea
           value={template}
           onChange={(e) => setTemplate(e.target.value)}
           rows={4}
           placeholder={DEFAULT_OWING_MESSAGE_TEMPLATE}
-          className="w-full rounded-2xl border border-border/40 bg-surface-container-low p-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20 resize-none transition-all"
+          className="w-full resize-none rounded-2xl bg-surface-container-low p-3.5 text-sm text-on-surface outline-none ring-1 ring-outline-variant/40 transition-all focus:ring-2 focus:ring-brand-accent"
         />
       </label>
 
-      {/* Tag Quick-Insert Chips */}
       <div>
         <span className="text-[length:var(--font-size-caption)] font-medium text-on-surface-muted">
-          Tap to insert dynamic details:
+          Tap to insert details:
         </span>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => insertTag("{{customerName}}")}
-            className="rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface hover:bg-surface-container-highest transition-colors"
-          >
-            + Customer Name
-          </button>
-          <button
-            type="button"
-            onClick={() => insertTag("{{amountOwed}}")}
-            className="rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface hover:bg-surface-container-highest transition-colors"
-          >
-            + Amount Owed
-          </button>
-          <button
-            type="button"
-            onClick={() => insertTag("{{businessName}}")}
-            className="rounded-full bg-surface-container-high px-2.5 py-1 text-xs font-medium text-on-surface hover:bg-surface-container-highest transition-colors"
-          >
-            + Store Name
-          </button>
+          {[
+            { tag: "{{customerName}}", label: "+ Customer name" },
+            { tag: "{{amountOwed}}", label: "+ Amount owed" },
+            { tag: "{{businessName}}", label: "+ Store name" },
+          ].map((chip) => (
+            <button
+              key={chip.tag}
+              type="button"
+              onClick={() => insertTag(chip.tag)}
+              className="min-h-9 rounded-full bg-secondary-container px-3 text-xs font-medium text-on-secondary-container transition-colors hover:brightness-95"
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Live Preview Card */}
       <div className="rounded-2xl bg-surface-container p-3.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-brand-accent mb-1">
-          <Sparkles size={14} />
-          <span>Sample Live Preview</span>
+        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-brand-accent">
+          <Sparkles size={14} aria-hidden />
+          <span>Preview</span>
         </div>
-        <p className="text-xs text-on-surface italic bg-surface-container-low p-2.5 rounded-xl border border-border/20">
+        <p className="rounded-xl bg-surface-container-low p-3 text-xs leading-relaxed text-on-surface">
           &ldquo;{samplePreview}&rdquo;
         </p>
       </div>
 
-      {/* Action Buttons */}
-      <div className="mt-1 flex gap-2.5">
+      <div className="flex gap-2.5 pt-1">
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 rounded-xl bg-surface-container-high px-4 py-2.5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
+          className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high px-4 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
         >
           Cancel
         </button>
@@ -155,10 +144,10 @@ function DebtorMessageForm({
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="flex-1 rounded-xl bg-brand-accent px-4 py-2.5 text-xs font-semibold text-brand-accent-contrast disabled:opacity-50 transition-all flex items-center justify-center gap-1.5"
+          className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-brand-accent px-4 text-xs font-semibold text-brand-accent-contrast transition-opacity hover:opacity-95 disabled:opacity-50"
         >
-          <Check size={16} />
-          <span>{saving ? "Saving..." : "Save Message"}</span>
+          <Check size={16} aria-hidden />
+          <span>{saving ? "Saving..." : "Save template"}</span>
         </RippleButton>
       </div>
     </div>
@@ -174,7 +163,7 @@ export function DebtorMessageModal({
   if (!isOpen) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Customize Debtor Message">
+    <Modal isOpen={isOpen} onClose={onClose} title="Reminder template" variant="sheet">
       <DebtorMessageForm
         key={`${isOpen}-${currentTemplate}`}
         onClose={onClose}

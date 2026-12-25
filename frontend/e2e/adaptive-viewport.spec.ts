@@ -163,6 +163,71 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     await page.waitForTimeout(150);
     await expect(page.getByRole("complementary", { name: "Selected product details" })).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    // 6. Contacts & Debtors across desktop (1280x720), tablet split (840x1024), and customer ledger (/customers/[id])
+    await page.evaluate(async () => {
+      const req = indexedDB.open("stockpadi");
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const now = new Date().toISOString();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(["customers", "customerCreditMovements", "suppliers"], "readwrite");
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore("customers").put({
+          id: "fixture-debtor",
+          businessId: "dashboard-browser-business",
+          name: "Ada Okafor",
+          phone: "08031234567",
+          updatedAt: now,
+        });
+        tx.objectStore("customerCreditMovements").put({
+          id: "fixture-debtor-move",
+          clientId: "fixture-debtor-move",
+          businessId: "dashboard-browser-business",
+          customerId: "fixture-debtor",
+          amountDelta: 7500,
+          sourceReferenceId: "fixture-sale",
+          createdAtLocal: now,
+          createdByUserId: "dashboard-browser-test",
+        });
+        tx.objectStore("suppliers").put({
+          id: "fixture-supplier",
+          businessId: "dashboard-browser-business",
+          name: "Kano Mills",
+          phone: "08091112222",
+          updatedAt: now,
+        });
+      });
+      db.close();
+    });
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/contacts");
+    const contactDetailPane = page.getByRole("complementary", { name: "Selected contact details" });
+    await expect(contactDetailPane).toBeVisible({ timeout: 20000 });
+    await expect(contactDetailPane.getByText("Credit sale")).toBeVisible();
+    await expect(contactDetailPane.getByRole("link", { name: /Full ledger/i })).toHaveAttribute("href", "/customers/fixture-debtor");
+    const contactsSplit = await page.evaluate(() => ({
+      mainOverflowY: getComputedStyle(document.querySelector("main")!).overflowY,
+      listOverflowY: getComputedStyle(document.querySelector(".split-list-pane")!).overflowY,
+      detailOverflowY: getComputedStyle(document.querySelector(".split-detail-pane")!).overflowY,
+    }));
+    expect(contactsSplit.mainOverflowY).toBe("hidden");
+    expect(contactsSplit.listOverflowY).toBe("auto");
+    expect(contactsSplit.detailOverflowY).toBe("auto");
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-contacts-1280.png") });
+
+    await page.setViewportSize({ width: 840, height: 1024 });
+    await page.waitForTimeout(150);
+    await expect(contactDetailPane).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("vp-tablet-contacts-840.png") });
+
+    await page.goto("/customers/fixture-debtor");
+    await expect(page.getByRole("button", { name: "Record payment" })).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath("vp-tablet-customer-ledger-840.png") });
   });
 
   test("short landscape touch phone switches to slim side icon rail", async ({ browser }, testInfo) => {
