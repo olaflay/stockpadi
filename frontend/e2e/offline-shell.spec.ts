@@ -68,7 +68,7 @@ test("opens filtered sales, stock, and debtors from warmed documents while offli
   ).every(Boolean))).toBe(true);
   await network.setOffline(true);
   try {
-    await expect(page.getByRole("link", { name: /^Sync status: Offline/ })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /Offline/ })).toBeVisible();
     await link.click();
     await expect(page).toHaveURL(`${network.origin}${target}`, { timeout: 12_000 });
     const date = new URL(target, page.url()).searchParams.get("date");
@@ -79,12 +79,12 @@ test("opens filtered sales, stock, and debtors from warmed documents while offli
     await expect(page.getByText(/₦250/).first()).toBeVisible();
 
     await page.goto(`${network.origin}/dashboard`);
-    await page.getByRole("link", { name: /View low stock/ }).click();
+    await page.getByRole("link", { name: /^Low stock/ }).click();
     await expect(page).toHaveURL(`${network.origin}/products?filter=low-stock`);
-    await expect(page.getByText(/Filter: Low stock/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Low stock/i })).toBeVisible();
 
     await page.goto(`${network.origin}/dashboard`);
-    await page.getByRole("link", { name: /View debtors/ }).click();
+    await page.getByRole("link", { name: /^Owed to you/ }).click();
     await expect(page).toHaveURL(`${network.origin}/contacts?filter=debtors`);
     await expect(page.getByRole("button", { name: /^Who owes you/, pressed: true })).toBeVisible();
   } finally {

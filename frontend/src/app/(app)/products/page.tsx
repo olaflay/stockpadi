@@ -401,7 +401,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <div className="overflow-x-clip">
+    <div className="flex flex-1 min-h-0 flex-col overflow-x-clip">
       <ScreenHeader title="Products" hideBack={true} />
 
       {/* Product search lives in the app bar, leaving the catalogue top clear. */}
@@ -569,8 +569,8 @@ export default function ProductsPage() {
           )}
         </div>
       ) : (
-        <div className="split-list-detail">
-          <div className="min-w-0">
+        <div className="split-list-detail" data-split-workspace="">
+          <div className="split-list-pane min-w-0">
             <ul className="divide-y divide-outline-variant/30 rounded-[var(--radius-card)] bg-surface-container-low overflow-hidden">
               {filtered.slice(0, visibleLimit).map((product) => (
                 <li

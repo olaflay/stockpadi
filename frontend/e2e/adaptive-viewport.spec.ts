@@ -26,23 +26,13 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("vp-tablet-left-768.png") });
 
-    // Tablet More opens a side flyout near the More button (not a full-screen bottom sheet)
-    await page.getByRole("button", { name: "Open more options menu" }).click();
-    const moreFlyout = page.getByRole("menu", { name: "More navigation menu" });
-    await expect(moreFlyout).toBeVisible();
-    const flyoutBox = (await moreFlyout.boundingBox())!;
-    const leftRailBox = (await phoneNav.boundingBox())!;
-    expect(flyoutBox.x).toBeGreaterThanOrEqual(leftRailBox.x + leftRailBox.width);
-    expect(flyoutBox.width).toBeLessThan(300);
-    await page.screenshot({ path: testInfo.outputPath("vp-tablet-more-flyout-768.png") });
-    await page.keyboard.press("Escape");
-    await expect(moreFlyout).toBeHidden();
-
-    await page.getByRole("button", { name: "Toggle navigation menu" }).click();
+    // Tablet rail opens full sidebar navigation cleanly via Expand sidebar (with Settings & secondary links inline)
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
     await page.waitForTimeout(220);
     const expandedBox = (await phoneNav.boundingBox())!;
     expect(expandedBox.width).toBeGreaterThanOrEqual(240);
     await expect(page.locator("#side-nav-secondary").getByRole("link", { name: "Expenses" })).toBeVisible();
+    await expect(page.locator("nav[data-bottom-nav]").getByRole("link", { name: "Settings" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("vp-tablet-expanded-768.png") });
     await page.keyboard.press("Escape");
 
@@ -80,6 +70,36 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     const sideBox = (await sidePane.boundingBox())!;
     expect(sideBox.x).toBeGreaterThan(heroBox.x + heroBox.width - 2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const dashboardScroll = await page.evaluate(() => {
+      const mainEl = document.querySelector("main")!;
+      const mainPane = document.querySelector(".dashboard-main-pane") as HTMLElement;
+      const rightPane = document.querySelector(".dashboard-side-pane") as HTMLElement;
+      const rightChild = rightPane.firstElementChild as HTMLElement | null;
+      const prevMinHeight = rightChild?.style.minHeight ?? "";
+      if (rightChild) rightChild.style.minHeight = "1200px";
+      rightPane.scrollTop = 160;
+      const rightScrolled = rightPane.scrollTop;
+      const mainPaneScrolled = mainPane.scrollTop;
+      const mainScrolled = mainEl.scrollTop;
+      rightPane.scrollTop = 0;
+      if (rightChild) rightChild.style.minHeight = prevMinHeight;
+      return {
+        mainOverflowY: getComputedStyle(mainEl).overflowY,
+        mainPaneOverflowY: getComputedStyle(mainPane).overflowY,
+        rightPaneOverflowY: getComputedStyle(rightPane).overflowY,
+        rightPaneHeight: rightPane.getBoundingClientRect().height,
+        rightScrolled,
+        mainPaneScrolled,
+        mainScrolled,
+      };
+    });
+    expect(dashboardScroll.mainOverflowY).toBe("hidden");
+    expect(dashboardScroll.mainPaneOverflowY).toBe("auto");
+    expect(dashboardScroll.rightPaneOverflowY).toBe("auto");
+    expect(dashboardScroll.rightPaneHeight).toBeLessThanOrEqual(720);
+    expect(dashboardScroll.rightScrolled).toBeGreaterThan(100);
+    expect(dashboardScroll.mainPaneScrolled).toBe(0);
+    expect(dashboardScroll.mainScrolled).toBe(0);
     await page.screenshot({ path: testInfo.outputPath("vp-laptop-dashboard-1280.png") });
 
     // 4. Desktop (1920x1080): centered roomy 3-pane layout
@@ -117,10 +137,26 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
 
     await page.goto("/sales");
     await expect(page.getByRole("complementary", { name: "Selected sale receipt" })).toBeVisible({ timeout: 20000 });
+    const salesSplit = await page.evaluate(() => ({
+      mainOverflowY: getComputedStyle(document.querySelector("main")!).overflowY,
+      listOverflowY: getComputedStyle(document.querySelector(".split-list-pane")!).overflowY,
+      detailOverflowY: getComputedStyle(document.querySelector(".split-detail-pane")!).overflowY,
+    }));
+    expect(salesSplit.mainOverflowY).toBe("hidden");
+    expect(salesSplit.listOverflowY).toBe("auto");
+    expect(salesSplit.detailOverflowY).toBe("auto");
     await page.screenshot({ path: testInfo.outputPath("vp-laptop-sales-1280.png") });
 
     await page.goto("/products");
     await expect(page.getByRole("complementary", { name: "Selected product details" })).toBeVisible({ timeout: 20000 });
+    const productsSplit = await page.evaluate(() => ({
+      mainOverflowY: getComputedStyle(document.querySelector("main")!).overflowY,
+      listOverflowY: getComputedStyle(document.querySelector(".split-list-pane")!).overflowY,
+      detailOverflowY: getComputedStyle(document.querySelector(".split-detail-pane")!).overflowY,
+    }));
+    expect(productsSplit.mainOverflowY).toBe("hidden");
+    expect(productsSplit.listOverflowY).toBe("auto");
+    expect(productsSplit.detailOverflowY).toBe("auto");
     await page.screenshot({ path: testInfo.outputPath("vp-laptop-products-1280.png") });
 
     await page.setViewportSize({ width: 390, height: 844 });

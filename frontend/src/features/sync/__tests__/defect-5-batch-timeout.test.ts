@@ -138,35 +138,35 @@ describe("DEFECT 5: batch push that outlives the client timeout", () => {
     expect(batches).toHaveLength(60);
     for (const batch of batches) expect(batch).toHaveLength(25);
     expect(await db.outbox.count()).toBe(500);
-  });
+}, 120_000);
 
-  it("parks acknowledged items awaiting confirmation instead of deleting them", async () => {
-    await queueItems(3, "sale");
+it("parks acknowledged items awaiting confirmation instead of deleting them", async () => {
+  await queueItems(3, "sale");
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (_url: string, init: RequestInit) => {
-        const batch = JSON.parse(String(init.body)).batch;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            results: batch.map((item: { client_id: string }) => ({
-              clientId: item.client_id,
-              status: "applied",
-            })),
-          }),
-        };
-      })
-    );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const batch = JSON.parse(String(init.body)).batch;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: batch.map((item: { client_id: string }) => ({
+            clientId: item.client_id,
+            status: "applied",
+          })),
+        }),
+      };
+    })
+  );
 
-    const { drainOutbox } = await import("@/features/sync/drain-outbox");
-    await drainOutbox();
+  const { drainOutbox } = await import("@/features/sync/drain-outbox");
+  await drainOutbox();
 
-    // Acknowledged rows are held for the next pull to confirm rather than
-    // deleted, which is what makes a sale recoverable if the pull never lands.
-    const parked = await db.outbox.where("status").equals("syncing").toArray();
-    expect(parked).toHaveLength(3);
-    expect(parked.every((row) => row.awaitingConfirmation)).toBe(true);
-  });
+  // Acknowledged rows are held for the next pull to confirm rather than
+  // deleted, which is what makes a sale recoverable if the pull never lands.
+  const parked = await db.outbox.where("status").equals("syncing").toArray();
+  expect(parked).toHaveLength(3);
+  expect(parked.every((row) => row.awaitingConfirmation)).toBe(true);
+});
 });

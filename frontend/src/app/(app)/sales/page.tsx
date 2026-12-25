@@ -273,7 +273,7 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
   }
 
   return (
-    <div className="financial-surfaces flex flex-col gap-3 pb-12">
+    <div className="financial-surfaces flex flex-1 min-h-0 flex-col gap-3 pb-12 lg:pb-0">
       <ScreenHeader title="Sales history" hideBack />
 
       <div data-sticky-filter-bar="" className="sticky top-0 z-20 -mx-gutter flex items-center gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg">
@@ -348,8 +348,8 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
           )}
         </div>
       ) : (
-        <div className="split-list-detail">
-          <div className="flex min-w-0 flex-col gap-6">
+        <div className="split-list-detail" data-split-workspace="">
+          <div className="split-list-pane flex min-w-0 flex-col gap-6">
             {groupedSales.map((group) => (
               <section key={group.monthKey} className="flex flex-col gap-2">
                 {/* Month Group Header with In/Out and Analysis Action */}

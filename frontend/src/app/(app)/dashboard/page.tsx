@@ -288,7 +288,10 @@ export default function DashboardPage() {
         const canCloseDay = hasCapability(user, "SUBMIT_RECONCILIATION");
         const hasSidePane = quickActions.length > 0 || metrics.expiringCount > 0 || canCloseDay;
         return (
-          <div className={hasSidePane ? "dashboard-layout-grid" : "mx-auto flex w-full max-w-3xl flex-col"}>
+          <div
+            data-dashboard-split={hasSidePane ? "" : undefined}
+            className={hasSidePane ? "dashboard-layout-grid" : "mx-auto flex w-full max-w-3xl flex-col"}
+          >
             <div className="dashboard-main-pane flex flex-col">
               {canSeeOwnSales && (
                 <div className="order-1">
