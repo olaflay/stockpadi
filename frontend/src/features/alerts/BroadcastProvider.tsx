@@ -1,13 +1,23 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Megaphone, X } from "lucide-react";
+import { AlertTriangle, Mail, Megaphone, X } from "lucide-react";
 import { serverGet } from "@/platform/api/backend-client";
 import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { useAlertReadState } from "./alert-read-state";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
 
-export interface Broadcast { id: string; content: string; created_at: string; }
+export interface Broadcast {
+  id: string;
+  scope?: string;
+  title?: string | null;
+  content: string;
+  priority?: number;
+  sender_scope?: string;
+  action_href?: string | null;
+  created_at: string;
+}
+
 interface Cursor { before: string; beforeId: string; }
 interface BroadcastResult { viewerId: string; broadcasts: Broadcast[]; nextCursor: Cursor | null; }
 interface Feed { broadcasts: Broadcast[]; loading: boolean; error: string | null; hasMore: boolean; loadMore: () => void; retry: () => void; }
@@ -58,7 +68,7 @@ function ScopedBroadcastProvider({ children, viewerId, scope }: { children: Reac
       setCursor(result.nextCursor);
       setError(null);
     } catch {
-      if (mounted.current) setError("Announcements couldn't be loaded. Connect and try again.");
+      if (mounted.current) setError("Messages couldn't be loaded. Connect and try again.");
     } finally {
       busy.current = false;
       if (mounted.current) setLoading(false);
@@ -81,26 +91,53 @@ function ScopedBroadcastProvider({ children, viewerId, scope }: { children: Reac
 
 export function useBroadcasts() { return useContext(Context); }
 
-/** One UI: a quiet reminder banner, with an explicit dismiss control. */
+/** Quiet, scannable top banner for the newest unread message or announcement. */
 export function BroadcastBanner() {
   const user = useCurrentUserOptional();
   const { broadcasts } = useBroadcasts();
-  const { readIds, viewedIds, markRead } = useAlertReadState(alertScope(user));
-  const unread = broadcasts.filter((row) => {
-    const id = `broadcast-${row.id}`;
-    return !readIds.has(id) && !viewedIds.has(id);
-  });
-  const message = unread[0];
+  const { readIds, markRead } = useAlertReadState(alertScope(user));
+  const unread = broadcasts.filter((row) => !readIds.has(`broadcast-${row.id}`));
+  const message = unread.find((row) => row.priority === 1) ?? unread.find((row) => row.scope === "direct") ?? unread[0];
   if (!message) return null;
+
+  const isUrgent = message.priority === 1;
+  const isDirect = message.scope === "direct";
+  const Icon = isUrgent ? AlertTriangle : isDirect ? Mail : Megaphone;
+  const heading = message.title?.trim() || (isUrgent ? "Urgent notice" : isDirect ? "Message for you" : "Announcement");
+
   return (
-    <aside aria-label="Announcement" className="flex items-start gap-3 border-b border-border bg-surface-container px-4 py-3">
-      <Megaphone size={20} className="mt-1 shrink-0 text-brand-accent" aria-hidden />
+    <aside
+      aria-label={heading}
+      className={`flex items-start gap-3 border-b border-outline-variant/35 px-4 py-3 ${
+        isUrgent ? "bg-warning-container/70 text-on-warning-container" : "bg-surface-container text-on-surface"
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${
+          isUrgent ? "bg-warning-container text-on-warning-container" : "bg-brand-container text-on-brand-container"
+        }`}
+      >
+        <Icon size={16} />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[length:var(--font-size-label)] font-semibold text-on-surface">Announcement</p>
-        <p className="line-clamp-2 break-words text-[length:var(--font-size-body)] text-on-surface-muted">{message.content}</p>
-        <RippleLink href="/alerts" className="inline-flex min-h-[var(--touch-target-min)] items-center text-[length:var(--font-size-label)] font-semibold text-brand-accent">View alerts{unread.length > 1 ? ` (${unread.length})` : ""}</RippleLink>
+        <p className="truncate text-[length:var(--font-size-label)] font-semibold">{heading}</p>
+        <p className="line-clamp-1 break-words text-[length:var(--font-size-body)] text-on-surface-muted">{message.content}</p>
+        <RippleLink
+          href="/alerts"
+          className="mt-0.5 inline-flex min-h-8 items-center text-[length:var(--font-size-caption)] font-semibold text-brand-accent"
+        >
+          {unread.length > 1 ? `Read alerts (${unread.length} unread)` : "Read message"}
+        </RippleLink>
       </div>
-      <RippleButton type="button" aria-label="Dismiss announcement" onClick={() => markRead([`broadcast-${message.id}`])} className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-container-high"><X size={20} aria-hidden /></RippleButton>
+      <RippleButton
+        type="button"
+        aria-label="Dismiss message banner"
+        onClick={() => markRead([`broadcast-${message.id}`])}
+        className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-container-high"
+      >
+        <X size={18} aria-hidden />
+      </RippleButton>
     </aside>
   );
 }

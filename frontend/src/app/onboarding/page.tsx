@@ -82,7 +82,7 @@ export default function OnboardingPage() {
       const businessId = profile?.businessId ?? (await getLocalBusinessId());
       const doneLocally = isOnboardingDone(businessId);
 
-      // Returning shops never re-run onboarding — even after logging out and back in.
+      // Returning shops never re-run onboarding, even after logging out and back in.
       if (profile && (productCount > 0 || saleCount > 0 || doneLocally)) {
         router.replace("/dashboard");
         return;
@@ -139,7 +139,7 @@ export default function OnboardingPage() {
           db.outbox,
         ],
         async () => {
-          // Preserve existing business name from registration — never overwrite with a generic placeholder.
+          // Preserve existing business name from registration; never overwrite with a generic placeholder.
           await db.businessProfile.put({
             id: businessId,
             businessId,
@@ -148,7 +148,7 @@ export default function OnboardingPage() {
             currency: existingProfile?.currency || "NGN",
           });
 
-          // Default categories only — never inject fake products into the live ledger.
+          // Default categories only; never inject fake products into the live ledger.
           const { records: categoryRecords, created: newCategories } = prepareDefaultCategories(template, businessId, existingCategories);
           await db.categories.bulkPut(categoryRecords);
           for (const category of newCategories) {
@@ -338,7 +338,7 @@ export default function OnboardingPage() {
             }}
             eyebrow="Simple & fast"
             title="Made for everyday selling"
-            description="Tap items, take cash, transfer, POS, or credit — and see who owes you in one place."
+            description="Tap items, take cash, transfer, POS, or credit, and see who owes you in one place."
             onNext={() => setStep("first_product")}
           />
         )}

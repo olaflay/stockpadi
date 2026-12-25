@@ -260,8 +260,11 @@ export function ReportsBody({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Compact report-type and period controls keep the data above the fold. */}
-      <div className="flex flex-col gap-2">
+      {/* Compact sticky report-type and period controls stay pinned under the page header while scrolling. */}
+      <div
+        data-sticky-filter-bar=""
+        className="sticky top-0 z-20 -mx-gutter flex flex-col gap-2 bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg"
+      >
         <div className="flex min-w-0 items-center gap-[var(--filter-control-gap)]">
           <div className="min-w-0 flex-1">
             <SegmentedControl

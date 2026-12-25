@@ -102,6 +102,16 @@ const OWNER_PRIMARY: readonly NavDestination[] = [
   { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
 ];
 
+const DESKTOP_OWNER_PRIMARY: readonly NavDestination[] = [
+  { key: "home", href: "/dashboard", label: "Home", icon: House },
+  { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
+  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
+  { key: "debtors", href: "/contacts", label: "Debtors", icon: Users, capability: "VIEW_CUSTOMERS" },
+  { key: "reports", href: "/reports", label: "Reports", icon: BarChart3, capability: "VIEW_REPORTS" },
+  { key: "settings", href: "/settings", label: "Settings", icon: Settings },
+  { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
+];
+
 const WORKER_PRIMARY: readonly NavDestination[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: House },
   { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
@@ -114,9 +124,15 @@ const WORKER_PRIMARY: readonly NavDestination[] = [
 export function getPrimaryNavItems(
   user: CurrentUser,
   shellPrefix: "" | "/business" | "/work" = "",
+  variant: "compact" | "desktop" = "compact",
 ): NavDestination[] {
   const isOwnerOrAdmin = user.accountType === "BUSINESS_OWNER" || user.accountType === "ADMIN";
-  return (isOwnerOrAdmin ? OWNER_PRIMARY : WORKER_PRIMARY)
+  const base = isOwnerOrAdmin
+    ? variant === "desktop"
+      ? DESKTOP_OWNER_PRIMARY
+      : OWNER_PRIMARY
+    : WORKER_PRIMARY;
+  return base
     .filter((item) => !item.capability || hasCapability(user, item.capability))
     .map((item) => ({ ...item, href: prefixHref(item.href, shellPrefix) }));
 }

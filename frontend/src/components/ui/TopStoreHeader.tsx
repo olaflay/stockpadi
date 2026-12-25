@@ -241,9 +241,11 @@ export function TopStoreHeader() {
             <Bell size={20} aria-hidden />
             {alertCount > 0 && (
               <span
-                className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--color-stock-alert)] ring-1.5 ring-surface"
                 aria-hidden
-              />
+                className="absolute top-1.5 right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-badge-alert-bg px-1 text-[10px] font-bold leading-none tabular-nums text-badge-alert-fg ring-2 ring-[var(--color-app-header)]"
+              >
+                {alertCount > 99 ? "99+" : alertCount}
+              </span>
             )}
           </Link>
         </div>

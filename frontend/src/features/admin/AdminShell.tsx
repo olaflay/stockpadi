@@ -13,7 +13,7 @@ interface AdminShellProps {
 
 const ADMIN_TABS = [
   { href: "/admin", label: "Businesses", icon: Building2, match: (p: string) => p === "/admin" || p.startsWith("/admin/businesses") },
-  { href: "/admin/broadcasts", label: "Announcements", icon: Radio, match: (p: string) => p.startsWith("/admin/broadcasts") },
+  { href: "/admin/broadcasts", label: "Messages", icon: Radio, match: (p: string) => p.startsWith("/admin/broadcasts") },
   { href: "/admin/settings", label: "Health", icon: Activity, match: (p: string) => p.startsWith("/admin/settings") },
 ] as const;
 

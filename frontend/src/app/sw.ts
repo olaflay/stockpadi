@@ -93,7 +93,9 @@ const serwist = new Serwist({
               return url.href;
             },
           },
-          new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 24 * 60 * 60 }),
+          // Keep warmed HTML shells for 7 days so overnight/morning PWA launches boot immediately
+          // from cache while NetworkFirst refreshes fresh markup in the background.
+          new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 7 * 24 * 60 * 60 }),
         ],
       }),
     },

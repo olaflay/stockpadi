@@ -10,7 +10,7 @@ import {
 } from "@/features/inventory/product-insights";
 import { getAllCustomerCreditBalances } from "@/features/customers/credit";
 
-export type AlertType = "low_stock" | "expiring" | "unsynced" | "customer_credit" | "broadcast";
+export type AlertType = "low_stock" | "expiring" | "unsynced" | "customer_credit" | "broadcast" | "direct";
 
 export interface Alert {
   id: string;
@@ -18,6 +18,10 @@ export interface Alert {
   title: string;
   description: string;
   href?: string;
+  createdAt?: string;
+  priority?: 0 | 1;
+  badgeLabel?: string;
+  actionLabel?: string;
 }
 
 export interface AlertQueryOptions {
@@ -48,6 +52,8 @@ export async function getAlerts(unsyncedCount: number, options: AlertQueryOption
       title: "Changes waiting to upload",
       description: `${unsyncedCount} change${unsyncedCount === 1 ? "" : "s"} are saved here and will upload when possible.`,
       href: "/settings/data",
+      badgeLabel: "Sync",
+      actionLabel: "Review backup",
     });
   }
 
@@ -61,6 +67,8 @@ export async function getAlerts(unsyncedCount: number, options: AlertQueryOption
         title: "Customers owing",
         description: `${debtorCount} customer${debtorCount === 1 ? "" : "s"} still ${debtorCount === 1 ? "owes" : "owe"} money. Review balances or send a reminder.`,
         href: "/contacts?tab=debtors",
+        badgeLabel: "Credit",
+        actionLabel: "View debtors",
       });
     }
   }
@@ -96,6 +104,8 @@ export async function getAlerts(unsyncedCount: number, options: AlertQueryOption
         title: "Low stock",
         description: `${product.name} is running low.`,
         href: `/products/${product.id}`,
+        badgeLabel: "Stock",
+        actionLabel: "View product",
       });
     }
 
@@ -106,6 +116,8 @@ export async function getAlerts(unsyncedCount: number, options: AlertQueryOption
         title: "Expiring soon",
         description: `${product.name} is expiring soon or already expired.`,
         href: `/products/${product.id}`,
+        badgeLabel: "Expiry",
+        actionLabel: "View product",
       });
     }
   }

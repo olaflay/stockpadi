@@ -61,7 +61,7 @@ export async function getSystemStats(db: SupabaseClient, actorId?: string) {
 
   const totalUsers = await db.from("users").select("id", { count: "exact", head: true });
   const totalProducts = await db.from("products").select("id", { count: "exact", head: true });
-  const totalBroadcasts = await db.from("broadcasts").select("id", { count: "exact", head: true }).eq("scope", "platform");
+  const totalBroadcasts = await db.from("broadcasts").select("id", { count: "exact", head: true }).eq("sender_scope", "platform");
 
   if (actorId) {
     await writePlatformAudit(db, actorId, "get_system_stats", "platform", null, null);
@@ -141,6 +141,65 @@ async function listAllAuthUsers(db: SupabaseClient) {
     if (result.data.users.length < 1000) break;
   }
   return users;
+}
+
+export async function listBroadcastRecipients(db: SupabaseClient) {
+  const [businessesRes, usersRes, authUsers] = await Promise.all([
+    db
+      .from("business_profile")
+      .select("id, name, status, is_active, deleted_at")
+      .is("deleted_at", null)
+      .order("name", { ascending: true }),
+    db
+      .from("users")
+      .select("id, full_name, business_id, account_type, is_active")
+      .in("account_type", ["BUSINESS_OWNER", "WORKER"])
+      .eq("is_active", true)
+      .order("full_name", { ascending: true }),
+    listAllAuthUsers(db),
+  ]);
+  if (businessesRes.error) throw new HttpError(500, "QUERY_FAILED", businessesRes.error.message);
+  if (usersRes.error) throw new HttpError(500, "QUERY_FAILED", usersRes.error.message);
+
+  const businessRows = (businessesRes.data ?? []) as Array<{
+    id: string;
+    name: string;
+    status: string;
+    is_active: boolean;
+  }>;
+  const businessMap = new Map(businessRows.map((b) => [b.id, b.name]));
+  const userRows = (usersRes.data ?? []) as Array<{
+    id: string;
+    full_name: string;
+    business_id: string | null;
+    account_type: string;
+    is_active: boolean;
+  }>;
+
+  const businesses = businessRows.map((business) => {
+    const owner = userRows.find((u) => u.business_id === business.id && u.account_type === "BUSINESS_OWNER");
+    return {
+      id: business.id,
+      name: business.name,
+      status: business.status,
+      is_active: business.is_active,
+      owner_name: owner?.full_name ?? "Store owner",
+      owner_email: owner ? authUsers.get(owner.id)?.email ?? null : null,
+    };
+  });
+
+  const users = userRows
+    .filter((u) => !u.business_id || businessMap.has(u.business_id))
+    .map((u) => ({
+      id: u.id,
+      full_name: u.full_name,
+      email: authUsers.get(u.id)?.email ?? null,
+      account_type: u.account_type,
+      business_id: u.business_id,
+      business_name: u.business_id ? businessMap.get(u.business_id) ?? null : null,
+    }));
+
+  return { businesses, users };
 }
 
 export async function writePlatformAudit(

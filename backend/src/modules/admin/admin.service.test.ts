@@ -5,7 +5,7 @@ import { getBusiness, sendBusinessApprovalEmail, setBusinessStatus, softDeleteBu
 
 vi.mock("../accounts/account-context.js", () => ({ resolveAccountContext: vi.fn() }));
 vi.mock("./admin.repository.js", () => ({
-  listBusinesses: vi.fn(), getBusiness: vi.fn(), getSystemStats: vi.fn(), softDeleteBusiness: vi.fn(), restoreBusiness: vi.fn(),
+  listBusinesses: vi.fn(), listBroadcastRecipients: vi.fn(), getBusiness: vi.fn(), getSystemStats: vi.fn(), softDeleteBusiness: vi.fn(), restoreBusiness: vi.fn(),
   sendBusinessApprovalEmail: vi.fn(), setBusinessStatus: vi.fn(), writePlatformAudit: vi.fn(),
 }));
 

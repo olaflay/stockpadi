@@ -41,7 +41,7 @@ export function BottomNav() {
     "(min-width: 600px), ((min-width: 520px) and (max-height: 479px) and (pointer: coarse))"
   );
   const isLaptopSidebar = useMediaQuery("(min-width: 1200px)");
-  const useSideMoreFlyout = isSideRail && !isLaptopSidebar;
+  const useSideMoreFlyout = isSideRail;
   // A persistent rail stays available during a POS cart flow, but search,
   // keyboard and routes that intentionally suppress navigation still hide it.
   const effectiveNavVisible = isSideRail
@@ -102,10 +102,26 @@ export function BottomNav() {
 
   const shellPrefix = getShellPrefix(pathname);
   const canonicalPath = stripShellPrefix(pathname);
-  const items = getPrimaryNavItems(user, shellPrefix);
-  const secondarySections = getSecondaryNavSections(user, shellPrefix);
+  const items = getPrimaryNavItems(user, shellPrefix, isLaptopSidebar ? "desktop" : "compact");
+  const primaryKeys = new Set(items.map((i) => i.key));
+  const secondarySections = getSecondaryNavSections(user, shellPrefix)
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => {
+        if (!isLaptopSidebar) return true;
+        if (item.key === "contacts" && primaryKeys.has("debtors")) return false;
+        if (item.key === "settings" && primaryKeys.has("settings")) return false;
+        return true;
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
   const footerLinks = getSecondaryFooterLinks(shellPrefix);
-  const isSecondary = isSecondaryDestination(pathname);
+  const isSecondary =
+    isSecondaryDestination(pathname) &&
+    !(isLaptopSidebar && (
+      (primaryKeys.has("debtors") && (canonicalPath === "/contacts" || canonicalPath.startsWith("/contacts/"))) ||
+      (primaryKeys.has("settings") && (canonicalPath === "/settings" || canonicalPath.startsWith("/settings/")))
+    ));
   const secondary = getSecondaryDisplayMeta(pathname);
 
   const connection = typeof navigator === "undefined" ? undefined :
@@ -126,7 +142,7 @@ export function BottomNav() {
           type="button"
           aria-label="Collapse navigation menu"
           onClick={() => setIsRailExpanded(false)}
-          className="app-nav-scrim fixed inset-0 z-[calc(var(--z-bottom-nav)-1)] bg-[var(--color-scrim)]"
+          className="app-nav-scrim fixed inset-0 z-[var(--z-drawer)] bg-[var(--color-scrim)] animate-modal-scrim-in"
         />
       )}
 
@@ -137,7 +153,9 @@ export function BottomNav() {
         data-nav-hidden={!effectiveNavVisible ? "true" : undefined}
         inert={!effectiveNavVisible}
         aria-label="Main navigation"
-        className={`app-nav fixed bottom-0 left-0 right-0 z-[var(--z-bottom-nav)] flex bg-surface-container gpu-layer transition-[transform,opacity,width] duration-200 ease-out motion-reduce:transition-none ${
+        className={`app-nav fixed bottom-0 left-0 right-0 flex bg-surface-container gpu-layer transition-[transform,opacity,width] duration-[var(--motion-duration-medium)] ease-[var(--easing-spring-subtle)] motion-reduce:transition-none ${
+          isRailExpanded ? "z-[calc(var(--z-drawer)+1)]" : "z-[var(--z-bottom-nav)]"
+        } ${
           effectiveNavVisible ? "translate-y-0 opacity-100" : "translate-y-full opacity-0 pointer-events-none"
         }`}
         style={{
@@ -198,7 +216,7 @@ export function BottomNav() {
                   aria-label={isMoreOpen ? "Close more options menu" : "Open more options menu"}
                 >
                   <span
-                    className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
+                    className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-duration-short)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
                       isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
                     }`}
                   >
@@ -223,7 +241,7 @@ export function BottomNav() {
                 aria-current={isActive ? "page" : undefined}
               >
                 <span
-                  className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-all duration-[var(--motion-duration-short)] ${
+                  className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-duration-short)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
                     isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
                   }`}
                 >
@@ -235,8 +253,8 @@ export function BottomNav() {
           })}
         </div>
 
-        {/* Secondary destinations appear only when the tablet rail expands or on laptop/desktop sidebar. */}
-        {(isRailExpanded || isLaptopSidebar) && (
+        {/* Secondary destinations appear only when the tablet rail expands manually. */}
+        {isRailExpanded && !isLaptopSidebar && (
         <div id="side-nav-secondary" className="app-nav-secondary-list hidden min-h-0 flex-1 flex-col overflow-y-auto pt-3">
           {secondarySections.map((section) => (
             <div key={section.title} className="mb-3 flex flex-col gap-0.5">
@@ -295,13 +313,13 @@ export function BottomNav() {
           <div
             aria-hidden="true"
             onClick={() => setIsMoreOpen(false)}
-            className="fixed inset-0 z-[calc(var(--z-bottom-nav)+1)] bg-transparent"
+            className="fixed inset-0 z-[var(--z-drawer)] bg-transparent"
           />
           <div
             role="menu"
             aria-label="More navigation menu"
             style={flyoutStyle ?? undefined}
-            className="fixed z-[calc(var(--z-bottom-nav)+2)] w-60 overflow-y-auto rounded-2xl bg-surface-container-low p-2 shadow-[var(--shadow-elevation-3)]"
+            className="fixed z-[calc(var(--z-drawer)+1)] w-60 overflow-y-auto rounded-2xl bg-surface-container-low p-2 shadow-[var(--shadow-elevation-3)] animate-flyout-in"
           >
             {secondarySections.map((section, sectionIdx) => (
               <div

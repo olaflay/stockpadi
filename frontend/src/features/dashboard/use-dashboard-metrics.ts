@@ -17,6 +17,8 @@ export interface DashboardMetrics {
   todaysPurchasesTotal: number;
   todaysCreditCollected: number;
   todaysCashSalesTotal: number;
+  todaysTransferSalesTotal: number;
+  todaysPosSalesTotal: number;
   todaysPaidSalesTotal: number;
   todaysCreditSalesTotal: number;
   lowStockCount: number;
@@ -25,6 +27,8 @@ export interface DashboardMetrics {
   inventoryValue: number;
   stockedProductCount: number;
   topProducts: Array<{ id: string; name: string; sellPrice: number; currentStock: number }>;
+  lowStockPreview: Array<{ id: string; name: string; currentStock: number }>;
+  recentSales: Array<{ id: string; createdAtLocal: string; itemCount: number; total: number; method: string }>;
   error: string | null;
 }
 
@@ -179,6 +183,60 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         );
       }, 0);
 
+      const todaysTransferSalesTotal = relevantSales.reduce((sum, sale) => {
+        if (sale.voidedAt) return sum;
+        return (
+          sum +
+          (sale.payments ?? [])
+            .filter((p: { method: string }) => p.method === "transfer")
+            .reduce((pSum: number, p: { amount: number }) => pSum + p.amount, 0)
+        );
+      }, 0);
+
+      const todaysPosSalesTotal = relevantSales.reduce((sum, sale) => {
+        if (sale.voidedAt) return sum;
+        return (
+          sum +
+          (sale.payments ?? [])
+            .filter((p: { method: string }) => p.method === "pos_terminal")
+            .reduce((pSum: number, p: { amount: number }) => pSum + p.amount, 0)
+        );
+      }, 0);
+
+      const lowStockPreview = Array.from(lowStockIds)
+        .map((id) => {
+          const p = productMap.get(id);
+          if (!p) return null;
+          return { id: p.id, name: p.name, currentStock: stockByProduct.get(p.id) ?? 0 };
+        })
+        .filter((p): p is NonNullable<typeof p> => p !== null)
+        .sort((a, b) => a.currentStock - b.currentStock)
+        .slice(0, 4);
+
+      const recentSales = [...relevantSales]
+        .sort((a, b) => (b.createdAtLocal || "").localeCompare(a.createdAtLocal || ""))
+        .slice(0, 5)
+        .map((sale) => {
+          const methods = Array.from(new Set((sale.payments ?? []).map((p: { method: string }) => p.method)));
+          const methodLabel =
+            methods.length > 1
+              ? "Split"
+              : methods[0] === "transfer"
+              ? "Transfer"
+              : methods[0] === "pos_terminal"
+              ? "POS"
+              : methods[0] === "credit"
+              ? "Credit"
+              : "Cash";
+          return {
+            id: sale.id,
+            createdAtLocal: sale.createdAtLocal,
+            itemCount: (sale.items ?? []).reduce((sum: number, i: { quantity: number }) => sum + i.quantity, 0),
+            total: sale.total,
+            method: methodLabel,
+          };
+        });
+
       const todaysCreditSalesTotal = relevantSales.reduce((sum, sale) => {
         if (sale.voidedAt) return sum;
         return (
@@ -203,6 +261,8 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         todaysExpensesTotal,
         todaysPurchasesTotal,
         todaysCashSalesTotal,
+        todaysTransferSalesTotal,
+        todaysPosSalesTotal,
         todaysPaidSalesTotal,
         todaysCreditSalesTotal,
         todaysCreditCollected,
@@ -212,6 +272,8 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         inventoryValue,
         stockedProductCount,
         topProducts,
+        lowStockPreview,
+        recentSales,
         error: null,
       } satisfies DashboardMetrics;
     });
@@ -223,6 +285,8 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         todaysExpensesTotal: 0,
         todaysPurchasesTotal: 0,
         todaysCashSalesTotal: 0,
+        todaysTransferSalesTotal: 0,
+        todaysPosSalesTotal: 0,
         todaysPaidSalesTotal: 0,
         todaysCreditSalesTotal: 0,
         todaysCreditCollected: 0,
@@ -232,6 +296,8 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         inventoryValue: 0,
         stockedProductCount: 0,
         topProducts: [],
+        lowStockPreview: [],
+        recentSales: [],
         error: err instanceof Error ? err.message : "Could not read local data.",
       } satisfies DashboardMetrics;
     }

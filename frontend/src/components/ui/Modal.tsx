@@ -14,6 +14,7 @@ export interface ModalProps {
   variant?: "sheet" | "dialog";
   maxWidth?: string;
   initialFocus?: "dialog" | "first-interactive";
+  backdropBlur?: boolean;
 }
 
 /**
@@ -27,8 +28,9 @@ export function Modal({
   title,
   children,
   variant = "sheet",
-  maxWidth = "max-w-md",
+  maxWidth = "max-w-md lg:max-w-[min(440px,34vw)]",
   initialFocus = "dialog",
+  backdropBlur = false,
 }: ModalProps) {
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -150,9 +152,9 @@ export function Modal({
     <div
       ref={scrimRef}
       data-modal-container
-      className={`fixed inset-0 z-[60] flex ${
+      className={`fixed inset-0 z-[var(--z-modal)] flex ${
         isDialog ? "items-center justify-center p-4 sm:p-6" : "items-end sm:items-center justify-center"
-      } bg-black/45 animate-modal-scrim-in`}
+      } ${backdropBlur ? "bg-black/50 backdrop-blur-[4px]" : "bg-black/45"} animate-modal-scrim-in`}
       style={{
         paddingBottom: bottomOffset > 0 && !isDialog ? `${bottomOffset}px` : undefined,
       }}
@@ -169,9 +171,9 @@ export function Modal({
         tabIndex={-1}
         className={`min-h-0 min-w-0 w-full ${maxWidth} flex flex-col bg-surface-container-low ${
           isDialog
-            ? "rounded-[var(--radius-focus-block)] animate-step-in"
+            ? "rounded-[var(--radius-focus-block)] animate-dialog-in"
             : "rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] animate-sheet-up"
-        } overflow-hidden transition-transform`}
+        } overflow-hidden`}
         style={{
           boxShadow: "var(--elevation-3)",
           maxHeight: maxHeightStyle,

@@ -350,17 +350,67 @@ html {
 @keyframes step-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translate3d(0, 8px, 0);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-step-in {
-  animation: step-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) backwards;
+  animation: step-in var(--motion-duration-medium) var(--easing-spring-subtle) backwards;
+}
+
+@keyframes flyout-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-flyout-in {
+  animation: flyout-in var(--motion-duration-short) var(--easing-spring-subtle) both;
+  transform-origin: top center;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-dialog-in {
+  animation: dialog-in var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
+  will-change: transform, opacity;
+}
+
+@keyframes more-tile-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-more-tile-in {
+  animation: more-tile-in var(--motion-duration-medium) var(--easing-spring-subtle) backwards;
 }
 
 @keyframes onboarding-step-in {
@@ -424,7 +474,7 @@ html {
 }
 
 .animate-page-crossfade {
-  animation: page-crossfade 120ms var(--easing-standard) both;
+  animation: page-crossfade 160ms var(--easing-standard) both;
 }
 
 /* Number "recount" pop — reaffirms a register change on the quantity badge,
@@ -504,8 +554,8 @@ html {
 
 @keyframes sheet-up {
   from {
-    opacity: 0;
-    transform: translate3d(0, 24px, 0);
+    opacity: 0.96;
+    transform: translate3d(0, 100%, 0);
   }
 
   to {
@@ -514,8 +564,22 @@ html {
   }
 }
 
+@media (min-width: 640px) {
+  @keyframes sheet-up {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 16px, 0) scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+}
+
 .animate-sheet-up {
-  animation: sheet-up var(--motion-duration-medium) var(--easing-emphasized-decelerate) backwards;
+  animation: sheet-up var(--motion-duration-sheet) var(--easing-sheet) backwards;
   will-change: transform, opacity;
 }
 
@@ -636,6 +700,9 @@ button:focus-visible,
   .animate-nav-icon-morph,
   .animate-modal-scrim-in,
   .animate-sheet-up,
+  .animate-dialog-in,
+  .animate-flyout-in,
+  .animate-more-tile-in,
   .animate-count-pop {
     animation: none;
   }
@@ -1019,9 +1086,12 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
     box-shadow: none;
   }
 
-  .app-nav-scrim,
-  .app-nav-more-btn {
+  .app-nav-scrim {
     display: none;
+  }
+
+  .app-nav-more-btn {
+    display: flex !important;
   }
 
   .app-nav-label {
@@ -1035,7 +1105,7 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
   }
 
   .app-nav-secondary-list {
-    display: flex !important;
+    display: none !important;
   }
 
   /* Allow collapsing the laptop sidebar to icon-only rail when toggled on. */
@@ -1132,6 +1202,14 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
   .dashboard-layout-grid {
     grid-template-columns: minmax(0, 1fr) 22.5rem;
     gap: var(--space-8);
+  }
+}
+
+/* Touch devices (mobile & tablet): suppress sticky hover transitions for zero tap lag. */
+@media (hover: none), (pointer: coarse) {
+  button:hover,
+  a:hover {
+    filter: none;
   }
 }
 

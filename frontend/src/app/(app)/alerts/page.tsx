@@ -1,19 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCheck,
+  ChevronRight,
+  CloudOff,
+  HandCoins,
+  Mail,
+  Megaphone,
+  PackageMinus,
+} from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
-import { RippleLink } from "@/components/ui/Ripple";
+import { Modal } from "@/components/ui/Modal";
+import { RippleButton, RippleLink } from "@/components/ui/Ripple";
 import { useAlertCenter } from "@/features/alerts/use-alert-center";
-import { AlertTriangle, CloudOff, PackageMinus, HandCoins, Megaphone } from "lucide-react";
-import { RippleButton } from "@/components/ui/Ripple";
-import type { AlertType } from "@/features/alerts/get-alerts";
+import type { Alert, AlertType } from "@/features/alerts/get-alerts";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
+import { formatRelativeTime } from "@/lib/date";
+import { getBrandingConfig } from "@/config/branding";
+
+type AlertFilter = "all" | "unread" | "messages";
 
 const ALERT_ICONS: Record<AlertType, React.ElementType> = {
   low_stock: PackageMinus,
@@ -21,77 +33,346 @@ const ALERT_ICONS: Record<AlertType, React.ElementType> = {
   unsynced: CloudOff,
   customer_credit: HandCoins,
   broadcast: Megaphone,
+  direct: Mail,
 };
+
+function getAlertTone(alert: Alert): { iconBg: string; tagBg: string } {
+  if (alert.priority === 1 || alert.type === "expiring") {
+    return {
+      iconBg: "bg-danger-container text-on-danger-container",
+      tagBg: "bg-danger-container/80 text-on-danger-container",
+    };
+  }
+  if (alert.type === "low_stock") {
+    return {
+      iconBg: "bg-warning-container text-on-warning-container",
+      tagBg: "bg-warning-container/80 text-on-warning-container",
+    };
+  }
+  if (alert.type === "direct") {
+    return {
+      iconBg: "bg-secondary-container text-on-secondary-container",
+      tagBg: "bg-secondary-container/80 text-on-secondary-container",
+    };
+  }
+  if (alert.type === "broadcast") {
+    return {
+      iconBg: "bg-brand-container text-on-brand-container",
+      tagBg: "bg-brand-container/80 text-on-brand-container",
+    };
+  }
+  if (alert.type === "customer_credit") {
+    return {
+      iconBg: "bg-secondary-container text-on-secondary-container",
+      tagBg: "bg-surface-container-high text-on-surface-muted",
+    };
+  }
+  return {
+    iconBg: "bg-surface-container-high text-on-surface-muted",
+    tagBg: "bg-surface-container-high text-on-surface-muted",
+  };
+}
+
+function getSenderLabel(alert: Alert): string {
+  const brand = getBrandingConfig().businessName;
+  if (alert.type === "direct") return `Direct from ${brand}`;
+  if (alert.type === "broadcast") return `${brand} update`;
+  if (alert.type === "low_stock") return "Stock alert";
+  if (alert.type === "expiring") return "Expiry alert";
+  if (alert.type === "customer_credit") return "Credit balance";
+  return "Sync status";
+}
 
 export default function AlertsPage() {
   const user = useCurrentUser();
-  const { alerts, isLoading, error, markRead, markViewed, readIds, broadcastError, retryBroadcasts, hasMore, loadMore, loadingMore } = useAlertCenter();
-  const [visibleCount, setVisibleCount] = useState(50);
-  const allowed = hasCapability(user, "VIEW_ALERTS");
+  const {
+    alerts,
+    unreadCount,
+    isLoading,
+    error,
+    markRead,
+    markAllRead,
+    readIds,
+    broadcastError,
+    retryBroadcasts,
+    hasMore,
+    loadMore,
+    loadingMore,
+  } = useAlertCenter();
 
-  useEffect(() => {
-    if (allowed && !isLoading && !error) markViewed(alerts.map((alert) => alert.id));
-  }, [allowed, isLoading, error, alerts, markViewed]);
+  const [filter, setFilter] = useState<AlertFilter>("all");
+  const [visibleCount, setVisibleCount] = useState(50);
+  const [activeAlert, setActiveAlert] = useState<Alert | null>(null);
+
+  const messageCount = useMemo(
+    () => alerts.filter((alert) => alert.type === "broadcast" || alert.type === "direct").length,
+    [alerts],
+  );
+
+  const filteredAlerts = useMemo(() => {
+    if (filter === "unread") return alerts.filter((alert) => !readIds.has(alert.id));
+    if (filter === "messages") return alerts.filter((alert) => alert.type === "broadcast" || alert.type === "direct");
+    return alerts;
+  }, [alerts, filter, readIds]);
 
   if (!hasCapability(user, "VIEW_ALERTS")) {
     return <PermissionDenied requiredCapabilities={["VIEW_ALERTS"]} />;
   }
 
+  function openAlert(alert: Alert) {
+    setActiveAlert(alert);
+    if (!readIds.has(alert.id)) {
+      markRead([alert.id]);
+    }
+  }
+
+  const ActiveIcon = activeAlert ? ALERT_ICONS[activeAlert.type] : null;
+  const activeTone = activeAlert ? getAlertTone(activeAlert) : null;
+
   return (
-    <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
+    <div className="flex flex-1 min-h-0 flex-col">
       <ScreenHeader title="Alerts" backHref="/dashboard" />
 
-      <div className="flex-1 flex flex-col justify-between">
-        {broadcastError && <div role="status" className="mb-3 rounded-[var(--radius-card)] bg-surface-container p-4 text-on-surface-muted">
-          <p>{broadcastError}</p>
-          <RippleButton type="button" onClick={retryBroadcasts} className="min-h-[var(--touch-target-min)] text-brand-accent">Try again</RippleButton>
-        </div>}
+      {/* Sticky compact filter strip */}
+      <div
+        data-sticky-filter-bar=""
+        className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-20 -mx-4 mb-3 flex items-center justify-between gap-2 bg-surface/95 px-4 py-2 backdrop-blur-sm sm:-mx-6 sm:px-6"
+      >
+        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter alerts">
+          {([
+            { id: "all", label: "All", count: alerts.length },
+            { id: "unread", label: "Unread", count: unreadCount },
+            { id: "messages", label: "Messages", count: messageCount },
+          ] as const).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.id)}
+                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-brand-container text-on-brand-container"
+                    : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                      active
+                        ? "bg-brand-accent/20 text-on-brand-container"
+                        : "bg-surface-container-highest text-on-surface-muted"
+                    }`}
+                  >
+                    {tab.count > 99 ? "99+" : tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={markAllRead}
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-container-high px-3 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+          >
+            <CheckCheck size={14} aria-hidden />
+            <span className="hidden sm:inline">Mark all read</span>
+            <span className="sm:hidden">Read all</span>
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3 pb-4">
+        {broadcastError && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-surface-container px-4 py-3 text-sm text-on-surface-muted"
+          >
+            <p className="min-w-0 flex-1">{broadcastError}</p>
+            <RippleButton
+              type="button"
+              onClick={retryBroadcasts}
+              className="min-h-9 shrink-0 rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-brand-accent"
+            >
+              Retry
+            </RippleButton>
+          </div>
+        )}
+
         {isLoading ? (
-          <div className="flex flex-col gap-3 py-2">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+          <div className="flex flex-col gap-2.5 py-1">
+            <Skeleton className="h-[74px] rounded-2xl" />
+            <Skeleton className="h-[74px] rounded-2xl" />
+            <Skeleton className="h-[74px] rounded-2xl" />
           </div>
         ) : error ? (
           <ErrorState message="Couldn't load alerts." onRetry={() => window.location.reload()} />
-        ) : alerts.length === 0 ? (
+        ) : filteredAlerts.length === 0 ? (
           <EmptyState
             scene="shop"
-            title="All clear"
+            title={filter === "unread" ? "All caught up" : filter === "messages" ? "No messages yet" : "All clear"}
             description={
-              user.accountType === "WORKER"
-                ? "No low-stock warnings for your assigned branches right now."
-                : "No low stock or expiry warnings right now."
+              filter === "unread"
+                ? "You have read every alert and message."
+                : filter === "messages"
+                  ? "Announcements and direct updates will appear here."
+                  : user.accountType === "WORKER"
+                    ? "No low-stock warnings for your assigned branches right now."
+                    : "No low stock or expiry warnings right now."
             }
-            action={{ label: "Go to Dashboard", href: "/dashboard" }}
+            action={
+              filter !== "all"
+                ? { label: "View all alerts", onClick: () => setFilter("all") }
+                : { label: "Go to Dashboard", href: "/dashboard" }
+            }
           />
         ) : (
-          <ul className="flex flex-col gap-3">
-            {alerts.slice(0, visibleCount).map((alert) => {
+          <ul className="flex flex-col gap-2" aria-label="Alerts list">
+            {filteredAlerts.slice(0, visibleCount).map((alert) => {
               const Icon = ALERT_ICONS[alert.type];
-              const content = <>
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-accent/10 text-brand-accent"><Icon size={20} aria-hidden /></div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-[length:var(--font-size-body-lg)] font-medium text-on-surface">{alert.title}{!readIds.has(alert.id) && <span className="ml-2 text-[length:var(--font-size-caption)] text-brand-accent">New</span>}</h3>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-[length:var(--font-size-body)] text-on-surface-muted">{alert.description}</p>
-                </div>
-              </>;
+              const tone = getAlertTone(alert);
+              const isUnread = !readIds.has(alert.id);
+              const timeLabel = formatRelativeTime(alert.createdAt);
+
               return (
                 <li key={alert.id}>
-                  {alert.href ? <RippleLink
-                    href={alert.href}
-                    onClick={() => markRead([alert.id])}
-                    className="flex items-start gap-4 rounded-[var(--radius-card)] bg-surface-container p-4 hover:bg-surface-container-high transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => openAlert(alert)}
+                    className={`flex w-full items-center gap-3.5 rounded-2xl p-3.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent ${
+                      isUnread
+                        ? "bg-surface-container-high hover:bg-surface-container-highest"
+                        : "bg-surface-container hover:bg-surface-container-high"
+                    }`}
                   >
-                    {content}
-                  </RippleLink> : <div className="flex items-start gap-4 rounded-[var(--radius-card)] bg-surface-container p-4">{content}</div>}
+                    <span
+                      aria-hidden
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${tone.iconBg}`}
+                    >
+                      <Icon size={18} />
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`truncate text-[length:var(--font-size-body-lg)] leading-snug text-on-surface ${
+                            isUnread ? "font-semibold" : "font-medium"
+                          }`}
+                        >
+                          {alert.title}
+                        </span>
+                        {isUnread && (
+                          <span
+                            aria-label="Unread"
+                            className="size-2 shrink-0 rounded-full bg-brand-accent"
+                          />
+                        )}
+                      </span>
+
+                      <span className="mt-0.5 line-clamp-2 break-words text-[length:var(--font-size-body)] leading-snug text-on-surface-muted">
+                        {alert.description}
+                      </span>
+
+                      <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {alert.badgeLabel && (
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${tone.tagBg}`}>
+                            {alert.badgeLabel}
+                          </span>
+                        )}
+                        {timeLabel && (
+                          <span className="text-[length:var(--font-size-caption)] text-on-surface-muted">
+                            {timeLabel}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+
+                    <ChevronRight size={18} className="shrink-0 text-on-surface-muted/70" aria-hidden />
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
-        {(visibleCount < alerts.length || hasMore) && <RippleButton type="button" disabled={loadingMore} onClick={() => { setVisibleCount((count) => count + 50); if (visibleCount >= alerts.length) loadMore(); }} className="mt-3 min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border text-on-surface">{loadingMore ? "Loading…" : "Show more"}</RippleButton>}
+
+        {(visibleCount < filteredAlerts.length || hasMore) && (
+          <RippleButton
+            type="button"
+            disabled={loadingMore}
+            onClick={() => {
+              setVisibleCount((count) => count + 50);
+              if (visibleCount >= filteredAlerts.length) loadMore();
+            }}
+            className="mt-1 min-h-[var(--touch-target-min)] rounded-full bg-surface-container-high px-5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest disabled:opacity-50"
+          >
+            {loadingMore ? "Loading…" : "Show more"}
+          </RippleButton>
+        )}
       </div>
+
+      {/* Full message reader modal with blurred backdrop */}
+      <Modal
+        isOpen={Boolean(activeAlert)}
+        onClose={() => setActiveAlert(null)}
+        title={activeAlert?.title ?? "Alert details"}
+        backdropBlur
+        maxWidth="max-w-md lg:max-w-[min(520px,40vw)]"
+      >
+        {activeAlert && ActiveIcon && activeTone && (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden
+                className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${activeTone.iconBg}`}
+              >
+                <ActiveIcon size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-on-surface">{getSenderLabel(activeAlert)}</p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-on-surface-muted">
+                  {activeAlert.badgeLabel && (
+                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${activeTone.tagBg}`}>
+                      {activeAlert.badgeLabel}
+                    </span>
+                  )}
+                  {activeAlert.createdAt && <span>{formatRelativeTime(activeAlert.createdAt)}</span>}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-surface-container p-4">
+              <p className="whitespace-pre-wrap break-words text-[length:var(--font-size-body-lg)] leading-relaxed text-on-surface">
+                {activeAlert.description}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveAlert(null)}
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-surface-container-high px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+              >
+                Close
+              </button>
+              {activeAlert.href && (
+                <RippleLink
+                  href={activeAlert.href}
+                  onClick={() => setActiveAlert(null)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105"
+                >
+                  {activeAlert.actionLabel ?? "Open"}
+                </RippleLink>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

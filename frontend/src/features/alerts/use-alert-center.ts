@@ -7,6 +7,7 @@ import { usePendingSyncCount } from "@/lib/use-pending-sync-count";
 import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { useAlertReadState } from "./alert-read-state";
 import { alertScope, useBroadcasts } from "./BroadcastProvider";
+import { sanitizeInternalActionHref } from "./broadcast-template";
 
 function useAlertQueryOptions() {
   const user = useCurrentUserOptional();
@@ -18,18 +19,18 @@ function useAlertQueryOptions() {
   }), [worker, branches]);
 }
 
-/** Count unseen conditions, rather than repeatedly counting already-opened alerts. */
+/** Count unread alerts and messages so the bell badge matches the Unread list. */
 export function useAlertBadgeCount(): number {
   const unsyncedCount = usePendingSyncCount();
   const user = useCurrentUserOptional();
   const options = useAlertQueryOptions();
-  const { readIds, viewedIds } = useAlertReadState(alertScope(user));
+  const { readIds } = useAlertReadState(alertScope(user));
   const { broadcasts } = useBroadcasts();
   const conditions = useLiveQuery(
-    () => getAlertCounts(unsyncedCount, new Set([...readIds, ...viewedIds]), options),
-    [unsyncedCount, readIds, viewedIds, options, user?.businessId],
+    () => getAlertCounts(unsyncedCount, readIds, options),
+    [unsyncedCount, readIds, options, user?.businessId],
   ) ?? 0;
-  return conditions + broadcasts.filter((row) => !readIds.has(`broadcast-${row.id}`) && !viewedIds.has(`broadcast-${row.id}`)).length;
+  return conditions + broadcasts.filter((row) => !readIds.has(`broadcast-${row.id}`)).length;
 }
 
 export function useAlertCenter() {
@@ -46,19 +47,38 @@ export function useAlertCenter() {
     }
   }, [unsyncedCount, options, user?.businessId]);
   const alerts = useMemo(() => [
-    ...feed.broadcasts.map((row): Alert => ({
-      id: `broadcast-${row.id}`, type: "broadcast", title: "Announcement", description: row.content,
-    })),
+    ...feed.broadcasts.map((row): Alert => {
+      const isDirect = row.scope === "direct";
+      const isUrgent = row.priority === 1;
+      const safeHref = sanitizeInternalActionHref(row.action_href);
+      return {
+        id: `broadcast-${row.id}`,
+        type: isDirect ? "direct" : "broadcast",
+        title: row.title?.trim() || (isDirect ? "Message for you" : isUrgent ? "Urgent notice" : "Announcement"),
+        description: row.content,
+        href: safeHref ?? undefined,
+        createdAt: row.created_at,
+        priority: isUrgent ? 1 : 0,
+        badgeLabel: isUrgent ? "Urgent" : isDirect ? "Direct" : "Notice",
+        actionLabel: safeHref ? "Open link" : undefined,
+      };
+    }),
     ...(result?.alerts ?? []),
   ], [feed.broadcasts, result]);
+  const unreadCount = useMemo(
+    () => alerts.filter((alert) => !readIds.has(alert.id)).length,
+    [alerts, readIds],
+  );
   return {
     isLoading: result === undefined || (feed.loading && alerts.length === 0),
     error: result?.error ?? null,
     broadcastError: feed.error,
     alerts,
+    unreadCount,
     readIds,
     markRead,
     markViewed,
+    markAllRead: () => markRead(alerts.map((alert) => alert.id)),
     allAlertsCount: alerts.length,
     acknowledgeAlert: (id: string) => markRead([id]),
     hasMore: feed.hasMore,

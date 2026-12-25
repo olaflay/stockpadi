@@ -1,8 +1,18 @@
 import { HttpError } from "../../shared/errors/http-error.js";
 import { resolveAccountContext } from "../accounts/account-context.js";
 import type { User, SupabaseClient } from "@supabase/supabase-js";
-import { getBusiness, getSystemStats, listBusinesses, sendBusinessApprovalEmail, setBusinessStatus, softDeleteBusiness, restoreBusiness, writePlatformAudit } from "./admin.repository.js";
-import { publishPlatformBroadcast } from "../broadcasts/broadcast.service.js";
+import {
+  getBusiness,
+  getSystemStats,
+  listBroadcastRecipients,
+  listBusinesses,
+  sendBusinessApprovalEmail,
+  setBusinessStatus,
+  softDeleteBusiness,
+  restoreBusiness,
+  writePlatformAudit,
+} from "./admin.repository.js";
+import { publishAdminBroadcast } from "../broadcasts/broadcast.service.js";
 import { listPlatformBroadcasts } from "../broadcasts/broadcast.repository.js";
 import type { AdminRequest } from "./admin.schema.js";
 
@@ -53,12 +63,29 @@ export async function executeAdminOperation(db: SupabaseClient, actor: User, req
     await writePlatformAudit(db, actor.id, "list_broadcasts", "broadcast", null, null, { count: broadcasts.length });
     return { broadcasts };
   }
+  if (request.action === "list_broadcast_recipients") {
+    const recipients = await listBroadcastRecipients(db);
+    return recipients;
+  }
   if (request.action === "get_system_stats") {
     return { stats: await getSystemStats(db, actor.id) };
   }
-  const broadcastId = await publishPlatformBroadcast(db, actor, request.content ?? "");
-  await writePlatformAudit(db, actor.id, "publish_broadcast", "broadcast", broadcastId, null, {
+  const result = await publishAdminBroadcast(db, actor, {
+    title: request.title,
+    content: request.content ?? "",
+    priority: request.priority,
+    audience: request.audience,
+    targetBusinessIds: request.targetBusinessIds,
+    targetUserIds: request.targetUserIds,
+    actionHref: request.actionHref,
+  });
+  await writePlatformAudit(db, actor.id, "publish_broadcast", "broadcast", result.broadcastId, null, {
+    audience: result.audience,
+    target_count: result.targetCount,
+    batch_id: result.batchId,
+    priority: request.priority ?? 0,
+    title_preview: (request.title ?? "").slice(0, 50),
     content_preview: (request.content ?? "").slice(0, 50),
   });
-  return { status: "ok", broadcastId };
+  return { status: "ok", ...result };
 }

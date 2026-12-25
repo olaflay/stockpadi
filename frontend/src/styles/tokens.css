@@ -277,11 +277,13 @@
    --state-opacity-disabled-container: 0.12;
    --state-opacity-disabled-content: 0.38;
 
-   /* Motion hierarchy: small feedback is immediate; entrances get time to
-      settle; exits clear the user's next task faster than entrances. */
-   --motion-duration-short: 160ms;
-   --motion-duration-medium: 240ms;
-   --motion-duration-long: 360ms;
+   /* Motion hierarchy: immediate tactile feedback, silky iOS/Vaul sheet glide,
+      fast exits that clear the user's next task without hovering. */
+   --motion-duration-micro: 120ms;
+   --motion-duration-short: 180ms;
+   --motion-duration-medium: 250ms;
+   --motion-duration-sheet: 320ms;
+   --motion-duration-long: 380ms;
    --motion-duration-enter: 280ms;
    --motion-duration-exit: 180ms;
    --nav-dock-height: 4.25rem;
@@ -326,12 +328,16 @@
    --easing-emphasized: cubic-bezier(0.2, 0.0, 0, 1.0);
    --easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1.0);
    --easing-emphasized-accelerate: cubic-bezier(0.3, 0.0, 0.8, 0.15);
+   --easing-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+   --easing-spring-subtle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
    :root {
+      --motion-duration-micro: 0ms;
       --motion-duration-short: 0ms;
       --motion-duration-medium: 0ms;
+      --motion-duration-sheet: 0ms;
       --motion-duration-long: 0ms;
       --motion-duration-enter: 0ms;
       --motion-duration-exit: 0ms;

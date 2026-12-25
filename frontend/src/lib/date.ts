@@ -249,3 +249,25 @@ export function formatMonthYear(monthKey: string): string {
   return `${monthName} ${year}`;
 }
 
+
+/**
+ * Formats an ISO timestamp into a compact relative label for alerts and feeds
+ * ("Just now", "5m ago", "3h ago", "Yesterday", "12 Dec", "12 Dec 2025").
+ */
+export function formatRelativeTime(isoDate: string | null | undefined, now = new Date()): string {
+  if (!isoDate) return "";
+  const date = new Date(isoDate);
+  if (!Number.isFinite(date.getTime())) return "";
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs < 60_000) return "Just now";
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24 && isSameLocalDay(date, now)) return `${diffHr}h ago`;
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (isSameLocalDay(date, yesterday)) return "Yesterday";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const label = `${date.getDate()} ${months[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear() ? label : `${label} ${date.getFullYear()}`;
+}

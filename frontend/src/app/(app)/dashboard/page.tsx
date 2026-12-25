@@ -384,6 +384,86 @@ export default function DashboardPage() {
                   </div>
                 </section>
               )}
+
+              {/* TABLET & DESKTOP: Payment breakdown + Recent sales today (hidden on narrow phones to keep mobile lean) */}
+              {(metrics.todaysSalesTotal > 0 || metrics.recentSales.length > 0) && (
+                <section className="order-6 mt-6 hidden gap-3 md:grid md:grid-cols-2 lg:gap-4">
+                  {metrics.todaysSalesTotal > 0 && (() => {
+                    const total = Math.max(1, metrics.todaysSalesTotal);
+                    const channels = [
+                      { label: "Cash", amount: metrics.todaysCashSalesTotal, color: "bg-success" },
+                      { label: "Transfer", amount: metrics.todaysTransferSalesTotal, color: "bg-info" },
+                      { label: "POS", amount: metrics.todaysPosSalesTotal, color: "bg-terminal" },
+                      { label: "Credit", amount: metrics.todaysCreditSalesTotal, color: "bg-credit" },
+                    ].filter((c) => c.amount > 0);
+                    return (
+                      <div className="flex flex-col gap-3 rounded-2xl bg-dashboard-card p-4 shadow-elevation-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h2 className="text-sm font-bold text-on-surface">Payments today</h2>
+                          <RippleLink href="/reports" className="text-xs font-semibold text-brand-accent hover:underline">
+                            Reports
+                          </RippleLink>
+                        </div>
+                        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
+                          {channels.map((c) => (
+                            <span
+                              key={c.label}
+                              className={c.color}
+                              style={{ width: `${Math.max(4, (c.amount / total) * 100)}%` }}
+                            />
+                          ))}
+                        </div>
+                        <dl className="grid grid-cols-2 gap-2.5">
+                          {channels.map((c) => (
+                            <div key={c.label} className="flex flex-col">
+                              <dt className="flex items-center gap-1.5 text-xs text-on-surface-muted">
+                                <span className={`h-2 w-2 shrink-0 rounded-full ${c.color}`} aria-hidden />
+                                {c.label}
+                              </dt>
+                              <dd className="font-number text-sm font-bold tabular-nums text-on-surface">
+                                {formatCurrency(c.amount)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    );
+                  })()}
+
+                  {metrics.recentSales.length > 0 && (
+                    <div className="flex flex-col gap-2 rounded-2xl bg-dashboard-card p-4 shadow-elevation-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold text-on-surface">Recent sales</h2>
+                        <RippleLink href="/sales" className="text-xs font-semibold text-brand-accent hover:underline">
+                          All sales
+                        </RippleLink>
+                      </div>
+                      <ul className="divide-y divide-outline-variant/25">
+                        {metrics.recentSales.map((sale) => (
+                          <li key={sale.id}>
+                            <RippleLink
+                              href={`/sales/${sale.id}`}
+                              className="flex min-h-10 items-center justify-between gap-2 py-1.5 text-xs transition-colors hover:text-brand-accent"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-semibold text-on-surface">
+                                  {sale.itemCount} {sale.itemCount === 1 ? "item" : "items"}
+                                </p>
+                                <p className="text-[11px] text-on-surface-muted">
+                                  {new Date(sale.createdAtLocal).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · {sale.method}
+                                </p>
+                              </div>
+                              <span className="shrink-0 font-number text-sm font-bold tabular-nums text-on-surface">
+                                {formatCurrency(sale.total)}
+                              </span>
+                            </RippleLink>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
 
             {hasSidePane && (
@@ -442,6 +522,33 @@ export default function DashboardPage() {
                       {metrics.expiringCount} {metrics.expiringCount === 1 ? "product" : "products"} expired or expiring soon
                     </span>
                   </RippleLink>
+                )}
+
+                {/* DESKTOP: Actionable low-stock restock list in the supporting pane */}
+                {metrics.lowStockPreview.length > 0 && (
+                  <section className="order-5 mt-4 hidden rounded-2xl bg-dashboard-card p-4 shadow-elevation-1 xl:flex xl:flex-col xl:gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-bold text-on-surface">Needs restock</h2>
+                      <RippleLink href="/purchases/new" className="text-xs font-semibold text-brand-accent hover:underline">
+                        Restock
+                      </RippleLink>
+                    </div>
+                    <ul className="divide-y divide-outline-variant/25">
+                      {metrics.lowStockPreview.map((item) => (
+                        <li key={item.id}>
+                          <RippleLink
+                            href={`/products/${item.id}`}
+                            className="flex min-h-10 items-center justify-between gap-2 py-1.5 text-xs"
+                          >
+                            <span className="min-w-0 truncate font-medium text-on-surface">{item.name}</span>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 font-number text-[11px] font-semibold tabular-nums ${item.currentStock <= 0 ? "bg-danger-container text-on-danger-container" : "bg-warning-container text-on-warning-container"}`}>
+                              {item.currentStock <= 0 ? "Out" : `${item.currentStock} left`}
+                            </span>
+                          </RippleLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
 
                 {/* END-OF-DAY OPERATIONS: Close Day distinctly placed here */}

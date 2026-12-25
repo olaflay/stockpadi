@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   TrendingDown,
@@ -98,7 +99,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
     return acquireOverlayScrollLock();
   }, [isOpen]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
   const menuItems = [
     hasCapability(user, "MANAGE_EXPENSES") && {
@@ -147,15 +148,17 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
     icon: typeof Settings;
   }>;
 
-  return (
+  // Portal directly to document.body at z-[var(--z-modal)] so More ALWAYS sits above
+  // portaled floating controls (Review Cart, Held Sale, barcode FAB, product FAB).
+  return createPortal(
     <div
       data-modal-container
-      className="fixed inset-0 z-[var(--z-modal)] flex flex-col justify-end pointer-events-none bottom-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom))] !z-[var(--z-bottom-nav)]"
+      className="fixed inset-0 z-[var(--z-modal)] flex flex-col justify-end pointer-events-none bottom-[calc(var(--nav-dock-height)+env(safe-area-inset-bottom))]"
     >
-      {/* Static scrim avoids unnecessary GPU blur on low-end devices. */}
+      {/* Dimmed scrim covers floating controls cleanly behind the More sheet. */}
       <div
         ref={scrimRef}
-        className="absolute inset-0 bg-black/30 animate-modal-scrim-in pointer-events-auto"
+        className="absolute inset-0 bg-black/40 animate-modal-scrim-in pointer-events-auto"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -167,7 +170,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
         aria-modal="false"
         aria-label="More navigation menu"
         tabIndex={-1}
-        className="relative z-10 flex min-h-0 max-h-[65dvh] w-full max-w-lg mx-auto flex-col rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] bg-surface shadow-elevation-3 animate-sheet-up overflow-hidden pointer-events-auto px-2"
+        className="relative z-10 flex min-h-0 max-h-[68dvh] w-full max-w-lg mx-auto flex-col rounded-t-[var(--radius-focus-block)] sm:rounded-[var(--radius-focus-block)] bg-surface-container-low shadow-elevation-3 animate-sheet-up overflow-hidden pointer-events-auto px-2"
         style={{ boxShadow: "var(--elevation-3), var(--shadow-inner-highlight)" }}
       >
         {/* M3 Drag Handle */}
@@ -177,11 +180,14 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
           aria-hidden="true"
           {...dragProps}
         >
-          <div className="h-1 w-8 rounded-full bg-on-surface-muted/45 transition-colors duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] active:bg-on-surface-muted/70" />
+          <div className="h-1 w-8 rounded-full bg-on-surface-muted/45 transition-colors duration-[var(--motion-duration-micro)] ease-[var(--easing-standard)] active:bg-on-surface-muted/75" />
         </div>
 
-        {/* Top Header Bar */}
-        <div className="flex min-h-12 shrink-0 items-center justify-between px-4 py-1.5 sm:px-5">
+        {/* Top Header Bar (also draggable on mobile for effortless pull-down dismiss) */}
+        <div
+          className="flex min-h-12 shrink-0 touch-none select-none items-center justify-between px-4 py-1.5 sm:touch-auto sm:px-5"
+          {...dragProps}
+        >
           <span className="text-[length:var(--font-size-body-lg)] font-semibold text-on-surface">More</span>
           <button
             type="button"
@@ -189,16 +195,16 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
             className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent text-on-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
             aria-label="Close menu"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-container-high transition-[background-color,transform] duration-[var(--motion-duration-short)] ease-[var(--easing-standard)] group-hover:bg-surface-container-highest group-active:scale-90 group-active:bg-surface-container-highest">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-container-high transition-[background-color,transform] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] group-hover:bg-surface-container-highest group-active:scale-90 group-active:bg-surface-container-highest">
               <X size={16} aria-hidden />
             </span>
           </button>
         </div>
 
-        {/* Compact 3-Column Grid */}
-        <div className="min-h-0 overflow-y-auto px-4 pb-6 pt-1">
+        {/* Compact 3-Column Grid with subtle micro-stagger */}
+        <div className="min-h-0 overflow-y-auto px-4 pb-6 pt-1 overscroll-contain">
           <div className="grid min-w-0 grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-2.5">
-            {menuItems.map((item) => {
+            {menuItems.map((item, idx) => {
               const isActive = activePath === item.href;
               const Icon = item.icon;
               return (
@@ -207,13 +213,14 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
                   href={item.href}
                   prefetch={item.href === "/settings" && isOnline ? null : false}
                   onClick={onClose}
-                  className={`min-w-0 flex flex-col items-center justify-center gap-2 rounded-[var(--radius-action)] p-2.5 sm:py-3 transition-all text-center ${
+                  style={{ animationDelay: `${Math.min(idx * 18, 120)}ms` }}
+                  className={`animate-more-tile-in min-w-0 flex flex-col items-center justify-center gap-2 rounded-[var(--radius-action)] p-2.5 sm:py-3 transition-[background-color,color,transform] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] text-center active:scale-[0.95] ${
                     isActive
                       ? "bg-brand-container text-on-brand-container font-semibold"
-                      : "bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95"
+                      : "bg-surface hover:bg-surface-container-high text-on-surface"
                   }`}
                 >
-                  <Icon size={22} className={isActive ? "text-brand-accent" : "text-on-surface-muted"} />
+                  <Icon size={22} className={isActive ? "text-brand-accent" : "text-on-surface-muted"} aria-hidden />
                   <span className="w-full min-w-0 text-xs font-medium text-center leading-snug">
                     {item.label}
                   </span>
@@ -223,6 +230,7 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
