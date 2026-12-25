@@ -7,7 +7,9 @@ import { tenantArray } from "@/lib/local-tenant";
  * .agents/rules/offline-sync-and-ledger.md.
  */
 export async function getCustomerCreditBalance(customerId: string): Promise<number> {
-  const movements = (await tenantArray(db.customerCreditMovements)).filter((movement) => movement.customerId === customerId);
+  const movements = await tenantArray(
+    db.customerCreditMovements.where("customerId").equals(customerId),
+  );
 
   return movements.reduce((total, m) => total + m.amountDelta, 0);
 }

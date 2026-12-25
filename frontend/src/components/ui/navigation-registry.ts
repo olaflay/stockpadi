@@ -102,6 +102,15 @@ const OWNER_PRIMARY: readonly NavDestination[] = [
   { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
 ];
 
+const TABLET_OWNER_PRIMARY: readonly NavDestination[] = [
+  { key: "home", href: "/dashboard", label: "Home", icon: House },
+  { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
+  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
+  { key: "debtors", href: "/contacts", label: "Debtors", icon: Users, capability: "VIEW_CUSTOMERS" },
+  { key: "reports", href: "/reports", label: "Reports", icon: BarChart3, capability: "VIEW_REPORTS" },
+  { key: "settings", href: "/settings", label: "Settings", icon: Settings },
+];
+
 const DESKTOP_OWNER_PRIMARY: readonly NavDestination[] = [
   { key: "home", href: "/dashboard", label: "Home", icon: House },
   { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
@@ -120,18 +129,30 @@ const WORKER_PRIMARY: readonly NavDestination[] = [
   { key: "more", href: "/more", label: "More", icon: Menu, isMore: true },
 ];
 
+const SIDEBAR_WORKER_PRIMARY: readonly NavDestination[] = [
+  { key: "home", href: "/dashboard", label: "Home", icon: House },
+  { key: "products", href: "/products", label: "Products", icon: Package, capability: "VIEW_PRODUCTS" },
+  { key: "sell", href: "/pos", label: "Sell", icon: Receipt, capability: "POS_SELL" },
+  { key: "stock", href: "/stock-count", label: "Stock", icon: ClipboardCheck, capability: "SUBMIT_STOCK_COUNT" },
+  { key: "settings", href: "/settings", label: "Settings", icon: Settings },
+];
+
 /** Single capability-filtered primary navigation list shared by bottom bar, tablet rail, and desktop sidebar. */
 export function getPrimaryNavItems(
   user: CurrentUser,
   shellPrefix: "" | "/business" | "/work" = "",
-  variant: "compact" | "desktop" = "compact",
+  variant: "compact" | "tablet" | "desktop" = "compact",
 ): NavDestination[] {
   const isOwnerOrAdmin = user.accountType === "BUSINESS_OWNER" || user.accountType === "ADMIN";
   const base = isOwnerOrAdmin
     ? variant === "desktop"
       ? DESKTOP_OWNER_PRIMARY
-      : OWNER_PRIMARY
-    : WORKER_PRIMARY;
+      : variant === "tablet"
+        ? TABLET_OWNER_PRIMARY
+        : OWNER_PRIMARY
+    : variant === "tablet"
+      ? SIDEBAR_WORKER_PRIMARY
+      : WORKER_PRIMARY;
   return base
     .filter((item) => !item.capability || hasCapability(user, item.capability))
     .map((item) => ({ ...item, href: prefixHref(item.href, shellPrefix) }));

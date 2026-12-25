@@ -108,7 +108,7 @@ export function ConfirmDialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="relative z-10 max-h-[90dvh] overflow-y-auto overscroll-contain animate-sheet-up w-full sm:max-w-md rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 shadow-elevation-3 border border-border/40 transition-all select-none"
+        className="relative z-10 max-h-[90dvh] overflow-y-auto overscroll-contain animate-sheet-up w-full sm:max-w-md rounded-t-[var(--radius-sheet)] sm:rounded-[var(--radius-card)] bg-surface p-5 sm:p-6 shadow-elevation-3 border border-border/40 select-none"
       >
         <div className="flex items-start gap-3.5 mb-3">
           <div

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { isNavAllowedOnRoute, useNavigation } from "@/components/ui/NavigationContext";
@@ -34,6 +34,7 @@ export function BottomNav() {
   const isOnline = useOnlineStatus();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isRailExpanded, setIsRailExpanded] = useState(false);
+  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const [flyoutStyle, setFlyoutStyle] = useState<React.CSSProperties | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
@@ -41,23 +42,25 @@ export function BottomNav() {
     "(min-width: 600px), ((min-width: 520px) and (max-height: 479px) and (pointer: coarse))"
   );
   const isLaptopSidebar = useMediaQuery("(min-width: 1200px)");
-  const useSideMoreFlyout = isSideRail;
+  const useSideMoreFlyout = isSideRail && isLaptopSidebar;
   // A persistent rail stays available during a POS cart flow, but search,
   // keyboard and routes that intentionally suppress navigation still hide it.
   const effectiveNavVisible = isSideRail
     ? isNavAllowedOnRoute(pathname) && !isKeyboardVisible && !isSearchActive
     : isNavVisible;
 
-  // Sync rail expansion state to root so CSS can push content inline at >=1024px
-  // and overlay below 1024px without duplicating DOM nodes.
+  // Sync tablet rail expansion and desktop sidebar collapse to root for clean CSS offset sync.
   useEffect(() => {
     const root = document.documentElement;
-    if (isRailExpanded) root.dataset.navExpanded = "true";
+    if (isRailExpanded && !isLaptopSidebar) root.dataset.navExpanded = "true";
     else delete root.dataset.navExpanded;
+    if (isDesktopCollapsed && isLaptopSidebar) root.dataset.navCollapsed = "true";
+    else delete root.dataset.navCollapsed;
     return () => {
       delete root.dataset.navExpanded;
+      delete root.dataset.navCollapsed;
     };
-  }, [isRailExpanded]);
+  }, [isRailExpanded, isDesktopCollapsed, isLaptopSidebar]);
 
   useEffect(() => {
     if (!isRailExpanded && !isMoreOpen) return;
@@ -102,13 +105,14 @@ export function BottomNav() {
 
   const shellPrefix = getShellPrefix(pathname);
   const canonicalPath = stripShellPrefix(pathname);
-  const items = getPrimaryNavItems(user, shellPrefix, isLaptopSidebar ? "desktop" : "compact");
+  const navVariant = isLaptopSidebar ? "desktop" : isSideRail ? "tablet" : "compact";
+  const items = getPrimaryNavItems(user, shellPrefix, navVariant);
   const primaryKeys = new Set(items.map((i) => i.key));
   const secondarySections = getSecondaryNavSections(user, shellPrefix)
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
-        if (!isLaptopSidebar) return true;
+        if (!isSideRail) return true;
         if (item.key === "contacts" && primaryKeys.has("debtors")) return false;
         if (item.key === "settings" && primaryKeys.has("settings")) return false;
         return true;
@@ -118,7 +122,7 @@ export function BottomNav() {
   const footerLinks = getSecondaryFooterLinks(shellPrefix);
   const isSecondary =
     isSecondaryDestination(pathname) &&
-    !(isLaptopSidebar && (
+    !(isSideRail && (
       (primaryKeys.has("debtors") && (canonicalPath === "/contacts" || canonicalPath.startsWith("/contacts/"))) ||
       (primaryKeys.has("settings") && (canonicalPath === "/settings" || canonicalPath.startsWith("/settings/")))
     ));
@@ -137,7 +141,7 @@ export function BottomNav() {
 
   return (
     <>
-      {isRailExpanded && (
+      {isRailExpanded && !isLaptopSidebar && (
         <button
           type="button"
           aria-label="Collapse navigation menu"
@@ -149,12 +153,13 @@ export function BottomNav() {
       <nav
         ref={navRef}
         data-bottom-nav
-        data-expanded={isRailExpanded ? "true" : "false"}
+        data-expanded={isRailExpanded && !isLaptopSidebar ? "true" : "false"}
+        data-collapsed={isDesktopCollapsed && isLaptopSidebar ? "true" : "false"}
         data-nav-hidden={!effectiveNavVisible ? "true" : undefined}
         inert={!effectiveNavVisible}
         aria-label="Main navigation"
         className={`app-nav fixed bottom-0 left-0 right-0 flex bg-surface-container gpu-layer transition-[transform,opacity,width] duration-[var(--motion-duration-medium)] ease-[var(--easing-spring-subtle)] motion-reduce:transition-none ${
-          isRailExpanded ? "z-[calc(var(--z-drawer)+1)]" : "z-[var(--z-bottom-nav)]"
+          isRailExpanded && !isLaptopSidebar ? "z-[calc(var(--z-drawer)+1)]" : "z-[var(--z-bottom-nav)]"
         } ${
           effectiveNavVisible ? "translate-y-0 opacity-100" : "translate-y-full opacity-0 pointer-events-none"
         }`}
@@ -165,21 +170,36 @@ export function BottomNav() {
       >
         <div aria-hidden className="app-nav-blanket absolute top-full inset-x-0 h-32 bg-surface-container pointer-events-none" />
 
-        {/* Expand/collapse button shown on side-rail viewports (tablets, landscape phones, laptops) */}
+        {/* Dedicated sidebar collapse/expand toggle (distinct from More) */}
         <button
           type="button"
           onClick={() => {
             setIsMoreOpen(false);
-            setIsRailExpanded((prev) => !prev);
+            if (isLaptopSidebar) setIsDesktopCollapsed((prev) => !prev);
+            else setIsRailExpanded((prev) => !prev);
           }}
-          aria-expanded={isRailExpanded}
+          aria-expanded={isLaptopSidebar ? !isDesktopCollapsed : isRailExpanded}
           aria-controls="side-nav-secondary"
-          aria-label="Toggle navigation menu"
-          title={isRailExpanded ? "Collapse menu" : "Expand menu"}
-          className="app-nav-expand-btn hidden min-h-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+          aria-label={
+            isLaptopSidebar
+              ? isDesktopCollapsed ? "Expand sidebar" : "Collapse sidebar"
+              : isRailExpanded ? "Collapse sidebar" : "Expand sidebar"
+          }
+          title={
+            isLaptopSidebar
+              ? isDesktopCollapsed ? "Expand sidebar" : "Collapse sidebar"
+              : isRailExpanded ? "Collapse sidebar" : "Expand sidebar"
+          }
+          className="app-nav-expand-btn hidden min-h-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
         >
-          {isRailExpanded ? <X size={20} strokeWidth={2.1} aria-hidden /> : <Menu size={21} strokeWidth={2.1} aria-hidden />}
-          <span className="app-nav-label text-sm font-semibold">{isRailExpanded ? "Close" : "Menu"}</span>
+          {(isLaptopSidebar ? !isDesktopCollapsed : isRailExpanded) ? (
+            <PanelLeftClose size={20} strokeWidth={1.9} aria-hidden />
+          ) : (
+            <PanelLeftOpen size={20} strokeWidth={1.9} aria-hidden />
+          )}
+          <span className="app-nav-label text-sm font-semibold">
+            {(isLaptopSidebar ? !isDesktopCollapsed : isRailExpanded) ? "Collapse" : "Expand"}
+          </span>
         </button>
 
         <div className="app-nav-primary flex flex-1 items-stretch">

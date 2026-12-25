@@ -231,14 +231,14 @@ export function TopStoreHeader() {
           )}
         </div>
 
-        <div className="app-header-utilities flex items-center gap-1 shrink-0">
+        <div className="app-header-utilities flex items-center gap-1 sm:gap-2 shrink-0">
           <SyncIndicator compact iconOnly />
           <Link
             href={`${shellPrefix}/alerts`}
             aria-label={alertCount > 0 ? `${alertCount} unread alerts` : "No unread alerts"}
             className="touch-hitbox relative flex h-12 w-12 items-center justify-center rounded-full text-on-surface-muted hover:text-on-surface hover:bg-secondary-container transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary"
           >
-            <Bell size={20} aria-hidden />
+            <Bell size={22} className="sm:h-[22px] sm:w-[22px]" aria-hidden />
             {alertCount > 0 && (
               <span
                 aria-hidden

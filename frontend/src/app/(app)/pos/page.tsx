@@ -442,9 +442,9 @@ function PosPageContent() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="pos-split-shell flex flex-col gap-3">
       {accessibleBranches.length > 1 && (
-        <div>
+        <div className="shrink-0">
           <label htmlFor="pos-active-branch" className="mb-1.5 block text-[length:var(--font-size-caption)] font-medium text-on-surface-muted">
             Selling from
           </label>
@@ -462,8 +462,8 @@ function PosPageContent() {
           </SelectInput>
         </div>
       )}
-      <div className="pos-split-grid">
-        <div className="min-w-0">
+      <div className="pos-split-grid" data-split-workspace="">
+        <div className="pos-products-pane min-w-0">
           <BrowseStep
             query={query}
             onQueryChange={setQuery}
@@ -506,34 +506,73 @@ function PosPageContent() {
           aria-label="Current sale cart"
           className="pos-cart-pane overflow-hidden rounded-[var(--radius-focus-block)] bg-surface-container-low p-4 shadow-elevation-1"
         >
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant/40">
-            <div className="flex items-center gap-2 min-w-0">
-              <ShoppingCart size={18} className="shrink-0 text-brand-accent" aria-hidden />
-              <h2 className="truncate text-base font-bold text-on-surface">
-                Current sale {cart.itemCount > 0 ? `(${cart.itemCount})` : ""}
-              </h2>
+          {/* Header + Sticky Total & Charge action at TOP for fast desktop selling */}
+          <div className="shrink-0 border-b border-outline-variant/40 pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <ShoppingCart size={18} className="shrink-0 text-brand-accent" aria-hidden />
+                <h2 className="truncate text-base font-bold text-on-surface">
+                  Current sale {cart.itemCount > 0 ? `(${cart.itemCount})` : ""}
+                </h2>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {parkedSales.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowParkedSales(true)}
+                    aria-label={`Open ${parkedSales.length} held sale`}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full bg-brand-container px-2.5 text-xs font-semibold text-on-brand-container transition-opacity hover:opacity-90"
+                  >
+                    <PauseCircle size={14} aria-hidden />
+                    <span>Held</span>
+                  </button>
+                )}
+                {cart.itemCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSplitClearConfirm(true)}
+                    aria-label="Cancel sale"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-danger hover:bg-danger/10 transition-colors"
+                  >
+                    <Trash2 size={14} aria-hidden />
+                    <span>Cancel</span>
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {parkedSales.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowParkedSales(true)}
-                  aria-label={`Open ${parkedSales.length} held sale`}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-brand-container px-3 text-xs font-semibold text-on-brand-container transition-opacity hover:opacity-90"
-                >
-                  <PauseCircle size={15} aria-hidden />
-                  <span>Held</span>
-                </button>
-              )}
+
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <span className="text-xs font-medium text-on-surface-muted">Total</span>
+              <span className="font-number text-[clamp(1.25rem,1.8vw,1.65rem)] font-bold leading-none tabular-nums text-on-surface">
+                {formatCurrency(cart.total)}
+              </span>
+            </div>
+
+            {hasSplitOverStock && (
+              <p className="mt-2 rounded-lg bg-danger/10 px-2.5 py-1.5 text-xs font-medium text-danger">
+                Adjust or remove out-of-stock items before charging.
+              </p>
+            )}
+
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                disabled={cart.itemCount === 0 || !isSplitStockResolved || hasSplitOverStock}
+                onClick={() => setStep("payment")}
+                className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-3 text-sm font-semibold text-brand-accent-contrast transition-opacity hover:opacity-95 disabled:opacity-40"
+              >
+                <span className="truncate">Charge {cart.itemCount > 0 ? formatCurrency(cart.total) : ""}</span>
+              </button>
               {cart.itemCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setShowSplitClearConfirm(true)}
-                  aria-label="Cancel sale"
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-medium text-danger hover:bg-danger/10 transition-colors"
+                  disabled={!canHold}
+                  onClick={handleParkSale}
+                  title={!canHold ? "Resume or discard the held sale first" : undefined}
+                  className="flex min-h-[var(--touch-target-min)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Trash2 size={15} aria-hidden />
-                  <span>Cancel</span>
+                  <PauseCircle size={16} aria-hidden />
+                  <span>Hold</span>
                 </button>
               )}
             </div>
@@ -545,7 +584,7 @@ function PosPageContent() {
               <p className="text-sm font-medium text-on-surface-muted">Tap products on the left to add them to this sale.</p>
             </div>
           ) : (
-            <ul className="min-h-0 flex-1 divide-y divide-outline-variant/30 overflow-y-auto py-1">
+            <ul className="min-h-0 flex-1 divide-y divide-outline-variant/30 overflow-y-auto overscroll-contain py-1 pr-0.5">
               {cart.cartLines.map((line) => {
                 const key = cartLineKey(line.productId, line.unitLabel);
                 const productName = result.products.find((p) => p.id === line.productId)?.name ?? "Product";
@@ -620,42 +659,6 @@ function PosPageContent() {
               })}
             </ul>
           )}
-
-          <div className="mt-auto shrink-0 border-t border-outline-variant/40 pt-3">
-            {hasSplitOverStock && (
-              <p className="mb-2 rounded-lg bg-danger/10 px-2.5 py-1.5 text-xs font-medium text-danger">
-                Adjust or remove out-of-stock items before charging.
-              </p>
-            )}
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-on-surface-muted">Total</span>
-              <span className="font-number text-[clamp(1.05rem,1.4vw,1.3rem)] font-bold tabular-nums text-on-surface">
-                {formatCurrency(cart.total)}
-              </span>
-            </div>
-            <div className="flex gap-2">
-              {cart.itemCount > 0 && (
-                <button
-                  type="button"
-                  disabled={!canHold}
-                  onClick={handleParkSale}
-                  title={!canHold ? "Resume or discard the held sale first" : undefined}
-                  className="flex min-h-[var(--touch-target-min)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <PauseCircle size={16} aria-hidden />
-                  <span>Hold sale</span>
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={cart.itemCount === 0 || !isSplitStockResolved || hasSplitOverStock}
-                onClick={() => setStep("payment")}
-                className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-3 text-sm font-semibold text-brand-accent-contrast transition-opacity hover:opacity-95 disabled:opacity-40"
-              >
-                <span className="truncate">Charge {cart.itemCount > 0 ? formatCurrency(cart.total) : ""}</span>
-              </button>
-            </div>
-          </div>
         </aside>
           );
         })()}

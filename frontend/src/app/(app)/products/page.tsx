@@ -674,7 +674,7 @@ export default function ProductsPage() {
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-lg font-bold text-on-surface">{activeProduct.name}</h2>
                     <p className="text-xs text-on-surface-muted">
-                      SKU: {activeProduct.sku || "—"}{activeProduct.barcode ? ` · Barcode: ${activeProduct.barcode}` : ""}
+                      SKU: {activeProduct.sku || "None"}{activeProduct.barcode ? ` · Barcode: ${activeProduct.barcode}` : ""}
                     </p>
                     <p className={`mt-1 text-xs font-semibold ${stockToneFor(activeProduct)}`}>
                       {stockTextFor(activeProduct)}

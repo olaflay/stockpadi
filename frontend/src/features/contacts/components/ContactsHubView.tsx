@@ -21,9 +21,12 @@ import { RippleButton } from "@/components/ui/Ripple";
 import { FAB } from "@/components/ui/FAB";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { formatCurrency } from "@/lib/format";
+import { formatRelativeTime } from "@/lib/date";
 import { formatDisplayPhone } from "@/lib/phone";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { getAgingBucket } from "@/features/customers/credit";
+import { db } from "@/lib/db";
+import { tenantArray } from "@/lib/local-tenant";
 import { getBrandingConfig } from "@/config/branding";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -74,6 +77,19 @@ export function ContactsHubView({
   const shopName = businessProfile?.name?.trim() || branding.businessName;
 
   const contactsData = useLiveQuery(() => loadContactsHubRows(), []);
+  const activeSplitId = useMemo(() => {
+    const rows = filterContacts(contactsData ?? [], kind, debouncedQuery);
+    return splitContactId ?? rows[0]?.id ?? null;
+  }, [contactsData, kind, debouncedQuery, splitContactId]);
+  const splitMovements = useLiveQuery(async () => {
+    if (!isSplitView || !activeSplitId) return [];
+    const rows = await tenantArray(
+      db.customerCreditMovements.where("customerId").equals(activeSplitId),
+    );
+    return rows
+      .sort((a, b) => b.createdAtLocal.localeCompare(a.createdAtLocal))
+      .slice(0, 20);
+  }, [isSplitView, activeSplitId], []);
 
   const counts = useMemo(() => {
     return computeCounts(contactsData ?? []);
@@ -138,7 +154,7 @@ export function ContactsHubView({
   ];
 
   return (
-    <div className="flex flex-col gap-3 pt-2 pb-28 sm:pt-2.5">
+    <div className="contacts-split-shell flex flex-col gap-3 pt-2 pb-28 sm:pt-2.5 lg:pb-3">
       <ScreenHeader title="Contacts & debtors" backHref={backHref} />
 
       {/* Total Owed Highlight Banner & Template Shortcut */}
@@ -248,7 +264,8 @@ export function ContactsHubView({
           onClear={() => setSearchQuery("")}
         />
       ) : (
-        <div className="split-list-detail">
+        <div className="split-list-detail" data-split-workspace="">
+          <div className="split-list-pane min-w-0">
           <ul className="min-w-0 divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
             {filteredContacts.slice(0, visibleLimit).map((contact) => {
               const isDebtor = contact.balance > 0;
@@ -354,16 +371,17 @@ export function ContactsHubView({
             );
           })}
         </ul>
+          </div>
 
-          {/* Tablet/desktop persistent contact & balance detail pane */}
+          {/* Tablet/desktop persistent contact, balance & dated debt history pane */}
           {isSplitView && (() => {
-            const activeContact = filteredContacts.find((c) => c.id === splitContactId) ?? filteredContacts[0];
+            const activeContact = filteredContacts.find((c) => c.id === activeSplitId) ?? filteredContacts[0];
             if (!activeContact) return null;
             const isDebtor = activeContact.balance > 0;
             const aging = isDebtor && (activeContact.debtAgeDays ?? 0) >= 0 ? getAgingBucket(activeContact.debtAgeDays ?? 0) : null;
             return (
               <aside aria-label="Selected contact details" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
-                <div className="flex items-center gap-3.5 border-b border-outline-variant/40 pb-4">
+                <div className="shrink-0 flex items-center gap-3.5 border-b border-outline-variant/40 pb-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container-high text-base font-bold text-on-surface">
                     {activeContact.name.charAt(0).toUpperCase()}
                   </div>
@@ -373,37 +391,78 @@ export function ContactsHubView({
                       {activeContact.phone ? formatDisplayPhone(activeContact.phone) : "No phone recorded"}
                     </p>
                   </div>
-                </div>
-
-                <div className="rounded-xl bg-surface-container p-4">
-                  <p className="text-xs text-on-surface-muted">{isDebtor ? "Balance owed to you" : "Account balance"}</p>
-                  <p className={`mt-1 font-number text-2xl font-bold tabular-nums ${isDebtor ? "text-credit" : "text-on-surface"}`}>
-                    {formatCurrency(activeContact.balance)}
-                  </p>
                   {aging && (
-                    <span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${aging.colorClass}`}>
+                    <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${aging.colorClass}`}>
                       <Clock size={12} aria-hidden />
                       {aging.label}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  <Link
-                    href={`/customers/${activeContact.id}`}
-                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
-                  >
-                    Open full ledger
-                  </Link>
-                  {isDebtor && (
-                    <button
-                      type="button"
-                      onClick={() => setReminderDebtor(activeContact)}
-                      className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-secondary-container px-4 text-sm font-semibold text-on-secondary-container hover:brightness-95"
+                <div className="shrink-0 rounded-xl bg-surface-container p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-on-surface-muted">{isDebtor ? "Balance owed to you" : "Account balance"}</p>
+                    <p className={`mt-1 font-number text-2xl font-bold tabular-nums ${isDebtor ? "text-credit" : "text-on-surface"}`}>
+                      {formatCurrency(activeContact.balance)}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    {isDebtor && (
+                      <button
+                        type="button"
+                        onClick={() => setReminderDebtor(activeContact)}
+                        className="flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-secondary-container px-3.5 text-xs font-semibold text-on-secondary-container hover:brightness-95"
+                      >
+                        <MessageCircle size={15} aria-hidden />
+                        <span>Remind</span>
+                      </button>
+                    )}
+                    <Link
+                      href={`/customers/${activeContact.id}`}
+                      className="flex min-h-10 items-center justify-center rounded-full bg-brand-accent px-4 text-xs font-semibold text-brand-accent-contrast hover:opacity-95"
                     >
-                      <MessageCircle size={16} aria-hidden />
-                      <span>Remind</span>
-                    </button>
+                      Full ledger
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="min-h-0 flex-1 flex flex-col gap-2 overflow-hidden">
+                  <h3 className="shrink-0 text-xs font-semibold uppercase tracking-wider text-on-surface-muted">
+                    Recent activity
+                  </h3>
+                  {splitMovements.length === 0 ? (
+                    <div className="rounded-xl bg-surface-container px-4 py-6 text-center text-xs text-on-surface-muted">
+                      No credit or repayment history recorded yet.
+                    </div>
+                  ) : (
+                    <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain divide-y divide-outline-variant/30 rounded-xl bg-surface-container pr-0.5">
+                      {splitMovements.map((move) => {
+                        const isDebtAdded = move.amountDelta > 0;
+                        const dateObj = new Date(move.createdAtLocal);
+                        const dateStr = Number.isFinite(dateObj.getTime())
+                          ? dateObj.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
+                          : "";
+                        return (
+                          <li key={move.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-on-surface">
+                                {isDebtAdded ? "Credit sale" : "Payment received"}
+                              </p>
+                              <p className="text-[11px] text-on-surface-muted">
+                                {dateStr || formatRelativeTime(move.createdAtLocal)}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 font-number text-xs font-bold tabular-nums ${
+                                isDebtAdded ? "text-credit" : "text-success"
+                              }`}
+                            >
+                              {isDebtAdded ? "+" : "-"}{formatCurrency(Math.abs(move.amountDelta))}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
                 </div>
               </aside>

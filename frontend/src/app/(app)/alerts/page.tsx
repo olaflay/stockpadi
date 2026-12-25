@@ -133,12 +133,12 @@ export default function AlertsPage() {
     <div className="flex flex-1 min-h-0 flex-col">
       <ScreenHeader title="Alerts" backHref="/dashboard" />
 
-      {/* Sticky compact filter strip */}
+      {/* Sticky compact filter strip pinned flush under TopStoreHeader */}
       <div
         data-sticky-filter-bar=""
-        className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-20 -mx-4 mb-3 flex items-center justify-between gap-2 bg-surface/95 px-4 py-2 backdrop-blur-sm sm:-mx-6 sm:px-6"
+        className="sticky top-0 z-20 -mx-gutter mb-2 flex items-center justify-between gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg"
       >
-        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter alerts">
+        <div className="flex min-w-0 items-center gap-[var(--filter-control-gap)] overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter alerts">
           {([
             { id: "all", label: "All", count: alerts.length },
             { id: "unread", label: "Unread", count: unreadCount },
@@ -152,7 +152,7 @@ export default function AlertsPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(tab.id)}
-                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
                   active
                     ? "bg-brand-container text-on-brand-container"
                     : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
@@ -179,7 +179,7 @@ export default function AlertsPage() {
           <button
             type="button"
             onClick={markAllRead}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-surface-container-high px-3 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+            className="inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full bg-surface-container-high px-[var(--filter-control-px)] text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
           >
             <CheckCheck size={14} aria-hidden />
             <span className="hidden sm:inline">Mark all read</span>

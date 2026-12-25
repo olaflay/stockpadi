@@ -112,7 +112,7 @@ export function CartStep(props: {
         </div>
         {cartLines.length > 0 && onParkSale && !canParkSale && (
           <p className="text-right text-xs text-on-surface-muted">
-            1 sale is already held — resume it before holding another.
+            1 sale is already held. Resume it before holding another.
           </p>
         )}
       </div>

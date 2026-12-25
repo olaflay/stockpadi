@@ -201,10 +201,17 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
     const page = takePage(cursor, "products", records, position); more.push(page.hasMore);
     const paths = page.records.map((product) => product.image_path).filter((path): path is string => typeof path === "string" && path.startsWith(`${context.businessId}/`));
     if (paths.length) {
-      const { data: signedImages, error: signError } = await supabaseAdmin().storage.from("product-images").createSignedUrls(paths, 60 * 60 * 24 * 7);
-      if (signError) throw new HttpError(500, "PRODUCT_IMAGES_LOAD_FAILED", "Product photos could not be prepared.");
-      const urls = new Map((signedImages ?? []).flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : []));
-      for (const product of page.records) product.image_url = typeof product.image_path === "string" ? urls.get(product.image_path) ?? null : null;
+      try {
+        const { data: signedImages, error: signError } = await supabaseAdmin().storage.from("product-images").createSignedUrls(paths, 60 * 60 * 24 * 7);
+        if (signError) {
+          logger.warn("product image signing unavailable during pull", { businessId: context.businessId, code: "PRODUCT_IMAGES_SIGN_SKIPPED", count: paths.length });
+        } else {
+          const urls = new Map((signedImages ?? []).flatMap((item) => item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : []));
+          for (const product of page.records) product.image_url = typeof product.image_path === "string" ? urls.get(product.image_path) ?? null : null;
+        }
+      } catch {
+        logger.warn("product image signing failed during pull", { businessId: context.businessId, code: "PRODUCT_IMAGES_SIGN_SKIPPED", count: paths.length });
+      }
     }
     return page.records;
   });
@@ -228,16 +235,21 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
     // below are kept deliberately: the handler must not depend on a database
     // policy staying correct, and the product-id filter additionally bounds the
     // rows the keyset page has to walk.
-    const { data: tenantProducts, error: tenantProductsError } = await db
-      .from("products")
-      .select("id")
-      .eq("business_id", context.businessId);
-    if (tenantProductsError) throw new HttpError(500, "INVENTORY_LOAD_FAILED", tenantProductsError.message);
-    const productIds = (tenantProducts ?? []).map((product) => product.id as string);
-    if (productIds.length === 0) return [];
+    // Scope inventory rows through the tenant's 1-6 branches instead of passing
+    // thousands of product IDs in a GET URL, keeping 5,000+ SKU catalogs fast.
+    const branchIds = context.accountType === "WORKER"
+      ? context.branchIds
+      : await (async () => {
+          const { data: tenantBranches, error: branchesError } = await db
+            .from("branches")
+            .select("id")
+            .eq("business_id", context.businessId);
+          if (branchesError) throw new HttpError(500, "INVENTORY_LOAD_FAILED", branchesError.message);
+          return (tenantBranches ?? []).map((branch) => branch.id as string);
+        })();
+    if (branchIds.length === 0) return [];
     let query = db.from("inventory_stock").select("product_id, branch_id, quantity, updated_at").lte("updated_at", cursor.upperWatermark).order("updated_at").order("product_id").order("branch_id").limit(PAGE_SIZE + 1);
-    query = query.in("product_id", productIds);
-    if (context.accountType === "WORKER") query = query.in("branch_id", context.branchIds);
+    query = query.in("branch_id", branchIds);
     const position = cursor.positions.inventory;
     if (isInventoryPosition(position)) query = query.or(`updated_at.gt.${position.time},and(updated_at.eq.${position.time},product_id.gt.${position.productId}),and(updated_at.eq.${position.time},product_id.eq.${position.productId},branch_id.gt.${position.branchId})`); else query = query.gt("updated_at", cursor.lowerWatermark);
     const { data, error } = await query; if (error) throw new HttpError(500, "INVENTORY_LOAD_FAILED", error.message);

@@ -466,6 +466,17 @@ class StockPadiDB extends Dexie {
     this.version(19).stores({
       productImages: "productId, businessId, status, updatedAt",
     });
+
+    // Compound tenant indexes for fast O(log n) tenant-scoped lookups on
+    // large catalogs (5,000+ SKUs), customer debt ledgers, and sales feeds.
+    this.version(20).stores({
+      products: "id, businessId, [businessId+name], name, sku, barcode, categoryId, updatedAt",
+      customerCreditMovements: "id, businessId, [businessId+customerId], [businessId+createdAtLocal], clientId, customerId, createdAtLocal",
+      stockMovements: "id, businessId, [businessId+branchId], [businessId+productId], clientId, branchId, productId, createdAtLocal",
+      sales: "id, businessId, [businessId+createdAtLocal], clientId, branchId, customerId, createdAtLocal",
+      inventoryStock: "id, businessId, [businessId+branchId], [businessId+productId], productId, branchId, updatedAt",
+      outbox: "clientId, businessId, [businessId+status], type, status, createdAtLocal, sequence, entityId, mutationId, idempotencyKey",
+    });
   }
 }
 

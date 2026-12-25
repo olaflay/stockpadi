@@ -16,6 +16,7 @@ export type M3SegmentedButtonProps<T extends string = string> =
       onChange: (value: T) => void;
       size?: "compact" | "default" | "large";
       ariaLabel?: string;
+      semanticRole?: "radio" | "tab";
       className?: string;
     }
   | {
@@ -25,6 +26,7 @@ export type M3SegmentedButtonProps<T extends string = string> =
       onChange: (values: T[]) => void;
       size?: "compact" | "default" | "large";
       ariaLabel?: string;
+      semanticRole?: "radio" | "tab";
       className?: string;
     };
 
@@ -42,16 +44,19 @@ export type M3SegmentedButtonProps<T extends string = string> =
  * - Dividers: subtle 1px separator between adjacent unselected segments
  */
 export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProps<T>) {
-  const { options, size = "default", ariaLabel = "Segment options", className = "" } = props;
+  const { options, size = "default", ariaLabel = "Segment options", semanticRole = "radio", className = "" } = props;
 
   const heightClass =
     size === "compact"
-      ? "min-h-[34px] py-1 text-xs"
+      ? "h-full py-0.5 text-xs"
       : size === "large"
       ? "min-h-[44px] py-2 text-sm"
       : "min-h-[38px] py-1.5 text-xs sm:text-[13px]";
 
+  const trackSizeClass = size === "compact" ? "h-[var(--filter-control-height)] p-[3px]" : "p-1";
+
   const isMulti = props.type === "multi";
+  const isTabMode = !isMulti && semanticRole === "tab";
 
   function handleSelect(optionValue: T) {
     if (props.type === "single") {
@@ -68,9 +73,9 @@ export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProp
 
   return (
     <div
-      role={isMulti ? "group" : "radiogroup"}
+      role={isMulti ? "group" : isTabMode ? "tablist" : "radiogroup"}
       aria-label={ariaLabel}
-      className={`m3-segmented-track flex w-full items-center rounded-full p-1 select-none ${className}`}
+      className={`m3-segmented-track flex w-full items-center rounded-full select-none ${trackSizeClass} ${className}`}
     >
       {options.map((option, idx) => {
         const isSelected = isMulti
@@ -90,8 +95,9 @@ export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProp
           <React.Fragment key={option.value}>
             <button
               type="button"
-              role={isMulti ? "button" : "radio"}
-              aria-checked={isMulti ? undefined : isSelected}
+              role={isMulti ? "button" : isTabMode ? "tab" : "radio"}
+              aria-checked={isMulti || isTabMode ? undefined : isSelected}
+              aria-selected={isTabMode ? isSelected : undefined}
               aria-pressed={isMulti ? isSelected : undefined}
               disabled={option.disabled}
               onClick={() => handleSelect(option.value)}

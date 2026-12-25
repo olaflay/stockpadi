@@ -826,9 +826,16 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 
 .app-search-header { gap: .625rem; }
 .app-search-header .app-header-leading > button { width: 2.5rem; }
-.app-search-header .app-header-utilities { gap: .125rem; }
-.app-search-header .app-header-utilities > * { width: 1.875rem; height: 3rem; }
-.app-search-header .app-header-utilities svg { width: 1.125rem; height: 1.125rem; }
+@media (max-width: 599px) {
+  .app-search-header .app-header-utilities { gap: .125rem; }
+  .app-search-header .app-header-utilities > * { width: 1.875rem; height: 3rem; }
+  .app-search-header .app-header-utilities svg { width: 1.125rem; height: 1.125rem; }
+}
+@media (min-width: 600px) {
+  .app-header-utilities { gap: 0.375rem; }
+  .app-header-utilities > * { min-width: 2.75rem; min-height: 2.75rem; }
+  .app-header-utilities svg { width: 1.375rem; height: 1.375rem; }
+}
 .app-search-header .search-bar-input { font-size: var(--font-size-search); padding-left: 2.625rem; padding-right: 0.75rem; }
 .app-search-header .search-bar-input::placeholder { font-size: var(--font-size-search); }
 .app-search-header .app-header-search svg { left: 1rem; width: 1.125rem; }
@@ -1108,22 +1115,24 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
     display: none !important;
   }
 
-  /* Allow collapsing the laptop sidebar to icon-only rail when toggled on. */
-  :root[data-nav-expanded="true"] {
+  /* Clean desktop sidebar collapse state driven by data-collapsed="true". */
+  :root[data-nav-collapsed="true"],
+  :root[data-nav-side="end"][data-nav-collapsed="true"] {
     --shell-nav-start: var(--nav-rail-collapsed);
   }
-  .app-nav[data-expanded="true"] {
+  .app-nav[data-collapsed="true"],
+  :root[data-nav-side="end"] .app-nav[data-collapsed="true"] {
     width: calc(var(--nav-rail-collapsed) + var(--shell-safe-left));
     padding-inline: var(--space-2);
   }
-  .app-nav[data-expanded="true"] .app-nav-label {
+  .app-nav[data-collapsed="true"] .app-nav-label {
     display: none !important;
   }
-  .app-nav[data-expanded="true"] .app-nav-secondary-list {
+  .app-nav[data-collapsed="true"] .app-nav-secondary-list {
     display: none !important;
   }
-  .app-nav[data-expanded="true"] .app-nav-expand-btn,
-  .app-nav[data-expanded="true"] .app-nav-item {
+  .app-nav[data-collapsed="true"] .app-nav-expand-btn,
+  .app-nav[data-collapsed="true"] .app-nav-item {
     justify-content: center !important;
     padding-inline: var(--space-2) !important;
   }
@@ -1139,10 +1148,12 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
   :root[data-nav-side="end"] .app-nav {
     width: calc(var(--nav-rail-xl) + var(--shell-safe-left));
   }
-  :root[data-nav-expanded="true"] {
+  :root[data-nav-collapsed="true"],
+  :root[data-nav-side="end"][data-nav-collapsed="true"] {
     --shell-nav-start: var(--nav-rail-collapsed);
   }
-  .app-nav[data-expanded="true"] {
+  .app-nav[data-collapsed="true"],
+  :root[data-nav-side="end"] .app-nav[data-collapsed="true"] {
     width: calc(var(--nav-rail-collapsed) + var(--shell-safe-left));
   }
 }
@@ -1258,34 +1269,76 @@ body:has([data-checkout-container]) [data-toast-region] {
 }
 
 @media (min-width: 840px) {
+  /* Lock outer main scroll on split-pane workspaces so left and right panes scroll independently. */
+  main:has([data-split-workspace]) {
+    overflow-y: hidden;
+    padding-bottom: 0;
+  }
+  main:has([data-split-workspace]) > div {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .pos-split-shell {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+  }
   .pos-split-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(20rem, 36%, 25.5rem);
-    gap: var(--space-6);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) clamp(21rem, 36%, 26rem);
+    gap: var(--space-5);
+    flex: 1 1 0%;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    align-items: stretch;
+  }
+  .pos-products-pane {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.25rem;
+    padding-bottom: 6rem;
   }
   .pos-cart-pane {
     display: flex;
     flex-direction: column;
-    position: sticky;
-    top: var(--space-2);
-    max-height: calc(100dvh - 6.5rem);
+    min-height: 0;
+    height: 100%;
+    max-height: calc(100dvh - 5.25rem);
+    margin-bottom: 0.75rem;
+    overflow: hidden;
   }
   .pos-mobile-review-bar {
     display: none !important;
   }
+  .contacts-split-shell {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+  }
   .split-list-detail {
     display: grid;
-    grid-template-columns: minmax(20rem, 38%) minmax(0, 1fr);
-    gap: var(--space-6);
-    align-items: start;
+    grid-template-columns: minmax(19rem, 40%) minmax(0, 1fr);
+    gap: var(--space-5);
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+    align-items: stretch;
+  }
+  .split-list-pane {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 0.25rem;
+    padding-bottom: 5.5rem;
   }
   .split-detail-pane {
     display: flex;
     flex-direction: column;
-    position: sticky;
-    top: var(--space-2);
-    max-height: calc(100dvh - 6.5rem);
-    overflow-y: auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
   }
 }

@@ -197,7 +197,7 @@ describe("AuthProvider Fast-Path Hydration & Non-Destructive Storage Supervisor"
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByTestId("auth-watchdog-fallback")).toBeTruthy();
     expect(
-      screen.getByText("App storage is taking longer than usual — Tap to reload")
+      screen.getByText("App storage is taking longer than usual. Tap to reload")
     ).toBeTruthy();
   });
 

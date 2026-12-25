@@ -358,16 +358,16 @@
 }
 
 :root[data-experience="reduced"] {
+   --motion-duration-micro: 0ms;
    --motion-duration-short: 0ms;
    --motion-duration-medium: 0ms;
+   --motion-duration-sheet: 0ms;
    --motion-duration-long: 0ms;
    --motion-duration-enter: 0ms;
    --motion-duration-exit: 0ms;
 }
 
-:root[data-experience="lean"] [data-adaptive-navigation],
 :root[data-experience="lean"] #more-navigation-menu,
-:root[data-experience="reduced"] [data-adaptive-navigation],
 :root[data-experience="reduced"] #more-navigation-menu {
    backdrop-filter: none;
 }

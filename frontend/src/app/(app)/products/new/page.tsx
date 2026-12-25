@@ -138,7 +138,7 @@ function NewProductContent() {
           maxWidth="max-w-md"
         >
           <div className="flex flex-col items-center text-center p-2 sm:p-4 gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success animate-scale-in">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success animate-dialog-in">
               <Check size={32} strokeWidth={2.5} />
             </div>
             <div>

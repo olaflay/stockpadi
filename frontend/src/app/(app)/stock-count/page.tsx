@@ -297,7 +297,7 @@ export default function StockCountPage() {
 
                 {/* Inline Expandable Count Form */}
                 {isExpanded && (
-                  <div className="border-t border-border/20 bg-surface-container-low p-4 flex flex-col gap-4 animate-in fade-in-50 duration-150">
+                  <div className="border-t border-border/20 bg-surface-container-low p-4 flex flex-col gap-4 animate-step-in">
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3">
                       <div>
                         <p className="text-xs text-on-surface-muted font-medium">Expected on shelf</p>

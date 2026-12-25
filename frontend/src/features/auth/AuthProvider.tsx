@@ -238,7 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex flex-col gap-1.5">
             <h2 className="text-base font-semibold text-on-surface">
-              App storage is taking longer than usual — Tap to reload
+              App storage is taking longer than usual. Tap to reload
             </h2>
             <p className="text-xs text-on-surface-variant leading-relaxed">
               Your session and data are safe. A quick reload will reconnect app storage.
