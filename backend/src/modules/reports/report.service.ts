@@ -3,6 +3,7 @@ import { HttpError } from "../../shared/errors/http-error.js";
 import { resolveAccountContext } from "../accounts/account-context.js";
 import { requireAssignedBranch, requireCapability } from "../authorization/capabilities.js";
 import { supabaseAdmin } from "../../shared/supabase/client.js";
+import { queryInChunks } from "../../shared/database/in-chunks.js";
 
 function dateRange(input: unknown) {
   const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
@@ -34,35 +35,45 @@ export async function reportSummary(db: SupabaseClient, actor: User, input: unkn
   const purchaseRows = (purchases.data ?? []).filter(filterBranch);
   const refundRows = (refunds.data ?? []).filter(filterBranch);
   let products: Array<Record<string, unknown>> = [];
+  let stockRows: Array<Record<string, unknown>> = [];
   if (context.accountType !== "WORKER") {
-    const { data, error } = await supabaseAdmin().from("products")
-      .select("id, name, sku, cost_price, sell_price, low_stock_threshold")
-      .eq("business_id", context.businessId);
-    if (error) throw new HttpError(500, "REPORT_FAILED", error.message);
-    products = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    const [{ data: productData, error: productError }, { data: branchData, error: branchError }] = await Promise.all([
+      supabaseAdmin().from("products")
+        .select("id, name, sku, cost_price, sell_price, low_stock_threshold")
+        .eq("business_id", context.businessId),
+      db.from("branches").select("id").eq("business_id", context.businessId),
+    ]);
+    if (productError) throw new HttpError(500, "REPORT_FAILED", productError.message);
+    if (branchError) throw new HttpError(500, "REPORT_FAILED", branchError.message);
+    products = (productData ?? []) as unknown as Array<Record<string, unknown>>;
+    const branchIds = range.branchId
+      ? [range.branchId]
+      : (branchData ?? []).map((branch) => branch.id as string);
+    if (branchIds.length > 0 && products.length > 0) {
+      const stockResult = await db.from("inventory_stock").select("product_id, branch_id, quantity").in("branch_id", branchIds);
+      if (stockResult.error) throw new HttpError(500, "REPORT_FAILED", stockResult.error.message);
+      stockRows = (stockResult.data ?? []) as unknown as Array<Record<string, unknown>>;
+    }
   }
-  const productIds = products.map((product) => product.id as string);
-  const stockResult = productIds.length ? await db.from("inventory_stock").select("product_id, branch_id, quantity").in("product_id", productIds) : { data: [], error: null };
-  if (stockResult.error) throw new HttpError(500, "REPORT_FAILED", stockResult.error.message);
   const saleIds = salesRows.map((sale) => sale.id as string);
   const refundIds = refundRows.map((refund) => refund.id as string);
   const loadSaleItems = (ids: string[]) => context.accountType === "WORKER"
-    ? db.from("sale_items").select("sale_id, product_id, quantity, unit_price, discount, unit_label, unit_conversion_factor").in("sale_id", ids)
-    : supabaseAdmin().from("sale_items").select("sale_id, product_id, quantity, unit_price, discount, unit_label, unit_conversion_factor, unit_cost, cost_basis, product_version, cost_flags").in("sale_id", ids);
+    ? queryInChunks(ids, async (chunk) => db.from("sale_items").select("sale_id, product_id, quantity, unit_price, discount, unit_label, unit_conversion_factor").in("sale_id", chunk))
+    : queryInChunks(ids, async (chunk) => supabaseAdmin().from("sale_items").select("sale_id, product_id, quantity, unit_price, discount, unit_label, unit_conversion_factor, unit_cost, cost_basis, product_version, cost_flags").in("sale_id", chunk));
   const [paymentResult, itemResult, refundItemResult, refundPaymentResult] = saleIds.length || refundIds.length ? await Promise.all([
-    db.from("sale_payments").select("sale_id, method, amount").in("sale_id", saleIds),
+    queryInChunks(saleIds, async (chunk) => db.from("sale_payments").select("sale_id, method, amount").in("sale_id", chunk)),
     loadSaleItems(saleIds),
-    db.from("sale_refund_items").select("refund_id, product_id, quantity, unit_price, total, unit_conversion_factor").in("refund_id", refundIds),
-    db.from("sale_refund_payments").select("refund_id, method, amount").in("refund_id", refundIds),
+    queryInChunks(refundIds, async (chunk) => db.from("sale_refund_items").select("refund_id, product_id, quantity, unit_price, total, unit_conversion_factor").in("refund_id", chunk)),
+    queryInChunks(refundIds, async (chunk) => db.from("sale_refund_payments").select("refund_id, method, amount").in("refund_id", chunk)),
   ]) : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
   if (paymentResult.error || itemResult.error || refundItemResult.error || refundPaymentResult.error) throw new HttpError(500, "REPORT_FAILED", paymentResult.error?.message ?? itemResult.error?.message ?? refundItemResult.error?.message ?? refundPaymentResult.error?.message ?? "Could not load report details");
-  const detailedSales = salesRows.map((sale) => ({ ...sale, payments: (paymentResult.data ?? []).filter((payment) => payment.sale_id === sale.id), items: (itemResult.data ?? []).filter((item) => item.sale_id === sale.id) }));
+  const detailedSales = salesRows.map((sale) => ({ ...sale, payments: paymentResult.data.filter((payment) => payment.sale_id === sale.id), items: itemResult.data.filter((item) => (item as { sale_id?: unknown }).sale_id === sale.id) }));
   const detailedRefunds = refundRows.map((refund) => ({
     ...refund,
-    items: (refundItemResult.data ?? []).filter((item) => item.refund_id === refund.id),
-    payments: (refundPaymentResult.data ?? []).filter((payment) => payment.refund_id === refund.id),
+    items: refundItemResult.data.filter((item) => item.refund_id === refund.id),
+    payments: refundPaymentResult.data.filter((payment) => payment.refund_id === refund.id),
   }));
-  const response = { from: range.from, to: range.to, branchId: range.branchId, salesTotal: salesRows.reduce((sum, row) => sum + Number(row.total), 0) - refundRows.reduce((sum, row) => sum + Number(row.total_refunded), 0), expensesTotal: expenseRows.reduce((sum, row) => sum + Number(row.amount), 0), salesCount: salesRows.length, refundCount: refundRows.length, refundsTotal: refundRows.reduce((sum, row) => sum + Number(row.total_refunded), 0), purchaseCount: purchaseRows.length, sales: detailedSales, refunds: detailedRefunds, creditMovements: creditMovements.data ?? [], expenses: expenseRows, purchases: purchaseRows, products: products ?? [], stock: stockResult.data ?? [] };
+  const response = { from: range.from, to: range.to, branchId: range.branchId, salesTotal: salesRows.reduce((sum, row) => sum + Number(row.total), 0) - refundRows.reduce((sum, row) => sum + Number(row.total_refunded), 0), expensesTotal: expenseRows.reduce((sum, row) => sum + Number(row.amount), 0), salesCount: salesRows.length, refundCount: refundRows.length, refundsTotal: refundRows.reduce((sum, row) => sum + Number(row.total_refunded), 0), purchaseCount: purchaseRows.length, sales: detailedSales, refunds: detailedRefunds, creditMovements: creditMovements.data ?? [], expenses: expenseRows, purchases: purchaseRows, products: products ?? [], stock: stockRows };
   if (context.accountType === "WORKER") {
     return { ...response, expensesTotal: 0, expenses: [], purchases: [], products: [], stock: [] };
   }

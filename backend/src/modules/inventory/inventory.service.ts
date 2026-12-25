@@ -58,14 +58,23 @@ export async function listInventory(db: SupabaseClient, actor: User) {
   const context = await resolveAccountContext(supabaseAdmin(), actor);
   if (!context.businessId) throw new HttpError(403, "FORBIDDEN", "A business account is required");
   requireCapability(context, "VIEW_BRANCH_STOCK");
-  const { data: products, error: productError } = await db.from("products").select("id").eq("business_id", context.businessId);
-  if (productError) throw new HttpError(500, "INVENTORY_LOAD_FAILED", productError.message);
-  const productIds = (products ?? []).map((product) => product.id as string);
-  if (!productIds.length) return { stock: [], branchIds: context.branchIds };
-  const { data, error } = await db.from("inventory_stock").select("product_id, branch_id, quantity").in("product_id", productIds);
+  const branchIds = context.accountType === "WORKER"
+    ? context.branchIds
+    : await (async () => {
+        const { data: branches, error: branchError } = await db
+          .from("branches")
+          .select("id")
+          .eq("business_id", context.businessId);
+        if (branchError) throw new HttpError(500, "INVENTORY_LOAD_FAILED", branchError.message);
+        return (branches ?? []).map((b) => b.id as string);
+      })();
+  if (!branchIds.length) return { stock: [], branchIds: context.branchIds };
+  const { data, error } = await db
+    .from("inventory_stock")
+    .select("product_id, branch_id, quantity")
+    .in("branch_id", branchIds);
   if (error) throw new HttpError(500, "INVENTORY_LOAD_FAILED", error.message);
-  const stock = context.accountType === "WORKER" ? (data ?? []).filter((row) => context.branchIds.includes(row.branch_id as string)) : (data ?? []);
-  return { stock, branchIds: context.branchIds };
+  return { stock: data ?? [], branchIds: context.branchIds };
 }
 
 export async function adjustStock(db: SupabaseClient, actor: User, input: unknown) {

@@ -1,45 +1,31 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertCircle } from "lucide-react";
-import { getBrandingConfig } from "@/config/branding";
-import { StateCard } from "@/components/ui/StateCard";
+import { ErrorState } from "@/components/ui/ErrorState";
 
-interface ErrorProps {
+/**
+ * In-shell error boundary for authenticated screens.
+ * Keeps TopStoreHeader, BottomNav, and SyncEngine alive so a single screen
+ * crash recovers in place without touching saved offline Dexie/outbox work.
+ */
+export default function AppScreenError({
+  error,
+  reset,
+}: {
   error: Error & { digest?: string };
   reset: () => void;
-}
-
-export default function AppError({ error, reset }: ErrorProps) {
-  const branding = getBrandingConfig();
-
+}) {
   useEffect(() => {
-    // Log crash to console in development and monitoring in production
-    console.error("[AppCrash]", error);
+    console.error("[AppScreenError]", error);
   }, [error]);
 
   return (
-    <div className="flex min-h-[70vh] flex-col p-6">
-      <main className="my-auto flex w-full flex-col self-center">
-        <StateCard
-          role="alert"
-          tone="danger"
-          icon={AlertCircle}
-          title="Something unexpected happened"
-          description={`Your ${branding.businessName} data is safe. Your saved work stays on this device.`}
-          action={{
-            label: "Reload",
-            onClick: () => reset(),
-          }}
-          secondaryAction={{
-            label: "Go back",
-            onClick: () => {
-              if (window.history.length > 1) window.history.back();
-              else reset();
-            },
-          }}
-        />
-      </main>
+    <div className="flex flex-1 flex-col items-center justify-center py-8">
+      <ErrorState
+        title="This screen ran into a problem"
+        message="Your saved sales and stock are safe on this device. Tap below to try loading this screen again."
+        onRetry={reset}
+      />
     </div>
   );
 }
