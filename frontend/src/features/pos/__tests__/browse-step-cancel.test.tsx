@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { BrowseStep } from "../components/BrowseStep";
 import { ToastProvider } from "@/components/ui/Toast";
 import { NavigationProvider } from "@/components/ui/NavigationContext";
+import type { Product } from "@/types/product";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -88,5 +89,51 @@ describe("BrowseStep floating cart menu and cancel flow", () => {
     const fab = screen.getByRole("button", { name: "Scan barcode" });
     expect(fab).not.toHaveAttribute("aria-expanded");
     expect(fab).not.toHaveAttribute("aria-controls");
+  });
+
+  it("blocks a fresh alternate-unit add when its combined base-unit demand exceeds branch stock", async () => {
+    const product: Product = {
+      id: "white-bread",
+      businessId: "business-1",
+      name: "White Bread",
+      sku: "BREAD-01",
+      barcode: null,
+      categoryId: null,
+      brandId: null,
+      unitLabel: "piece",
+      altUnitLabel: "small pack",
+      altUnitConversionFactor: 10,
+      altUnitSellPrice: 500,
+      costPrice: 30,
+      sellPrice: 60,
+      expiryTracking: "off",
+      expiryDate: null,
+      lowStockThreshold: null,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    const onAddToCart = vi.fn();
+    renderBrowseStep({
+      ...dummyProps,
+      filteredProducts: [product],
+      allProducts: [product],
+      cart: {
+        "white-bread__piece": {
+          productId: product.id,
+          quantity: 10,
+          unitPrice: 60,
+          unitLabel: "piece",
+          conversionFactor: 1,
+        },
+      },
+      onAddToCart,
+      itemCount: 10,
+      total: 600,
+      stockByProduct: { [product.id]: 15 },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Add White Bread \(small pack\)/i }));
+    expect(onAddToCart).not.toHaveBeenCalled();
+    expect(await screen.findByText(/cart would need 20/i)).toBeInTheDocument();
   });
 });

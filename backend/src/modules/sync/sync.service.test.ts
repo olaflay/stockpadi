@@ -77,6 +77,54 @@ describe("Node sync push contract", () => {
     expect((db.rpc as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
   });
 
+  it("rejects fractional alternate-unit factors before applying product sync", async () => {
+    const product = {
+      id: "product-1",
+      version: 1,
+      name: "White Bread",
+      altUnitLabel: "half pack",
+      altUnitConversionFactor: 0.5,
+    };
+    const db = dbWithRpc({ data: null });
+
+    await expect(pushSyncBatch(db, actor, {
+      batch: [batchItem({ type: "product", payload: product, expected_version: 1 })],
+    })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect((db.rpc as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+  });
+
+  it("rejects ambiguous duplicate unit labels before applying product sync", async () => {
+    const product = {
+      id: "product-1",
+      version: 1,
+      name: "White Bread",
+      unitLabel: "piece",
+      altUnitLabel: "Piece",
+      altUnitConversionFactor: 10,
+    };
+    const db = dbWithRpc({ data: null });
+
+    await expect(pushSyncBatch(db, actor, {
+      batch: [batchItem({ type: "product", payload: product, expected_version: 1 })],
+    })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect((db.rpc as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+  });
+
+  it("rejects fractional sale conversion factors before integer database movements are written", async () => {
+    const sale = {
+      id: "sale-1",
+      branchId: "branch-a",
+      clientId: "sale-1",
+      items: [{ productId: "product-1", quantity: 1, conversionFactor: 0.5 }],
+    };
+    const db = dbWithRpc({ data: null });
+
+    await expect(pushSyncBatch(db, actor, {
+      batch: [batchItem({ payload: sale })],
+    })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect((db.rpc as unknown as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();
+  });
+
   it("accepts a legacy v1 sync request without explicit mutation, idempotency, or payload version fields", async () => {
     resolveAccountContext.mockResolvedValue({ accountType: "BUSINESS_OWNER", businessId: "business-1", branchIds: [], permissions: [] });
     const db = dbWithRpc({ data: { status: "applied" } });

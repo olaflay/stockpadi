@@ -30,7 +30,7 @@ export const productFormSchema = z
       .optional(),
     unitLabel: z.string().trim().min(1, "Unit is required").default("piece"),
     altUnitLabel: z.string().trim().optional(),
-    altUnitConversionFactor: z.coerce.number().optional(),
+    altUnitConversionFactor: z.coerce.number().int("Conversion factor must be a whole number of base units").optional(),
     altUnitSellPrice: z.coerce.number().optional(),
   })
   .refine((values) => values.expiryTracking !== "mandatory" || Boolean(values.expiryDate), {
@@ -49,6 +49,15 @@ export const productFormSchema = z
     message: "Enter how many base units make up one of these",
     path: ["altUnitConversionFactor"],
   })
+  .refine(
+    (values) =>
+      !values.altUnitLabel?.trim() ||
+      values.altUnitLabel.trim().toLowerCase() !== values.unitLabel.trim().toLowerCase(),
+    {
+      message: "Alternate unit name must differ from the base unit name",
+      path: ["altUnitLabel"],
+    }
+  )
   .refine((values) => !values.altUnitLabel?.trim() || (values.altUnitSellPrice ?? -1) >= 0, {
     message: "Enter a valid price for this unit",
     path: ["altUnitSellPrice"],

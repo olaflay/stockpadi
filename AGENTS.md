@@ -15,6 +15,7 @@ Offline-first inventory and point-of-sale PWA, built for retail businesses (1 to
 | `docs/PRD.md` | The product requirements doc: users, journeys, functional/non-functional requirements, architecture, milestones. Section 8.1 carries the TRUST standard as a product requirement |
 | `docs/LAUNCH_SCOPE.md` | The frozen Must / V1.1 / Future boundary, with every capability classified against real evidence. Read before starting any feature work |
 | `docs/COSTING-AND-PRICING.md` | The costing decision (how cost is calculated and snapshotted) and the customer pricing decision, with citations |
+| `docs/POS-STOCK-VALIDATION-AUDIT.md` | Executed POS stock display/checkout investigation, corrections, regression evidence, and remaining verification limits |
 | `docs/ROADMAP-AND-BACKLOG.md` | Single unified roadmap, commercial plan tiers (Free/Pro/Enterprise), architectural backlog ($0 R2 backups, hardware pilot, shift ledger), and AI safety constitution |
 | `docs/complete-improvement-audit.md` | Consolidated vetted master plan: what is kept, what gets built, what was rejected and why |
 | `docs/adr/0001-canonical-application-flow.md` | Canonical application flow ADR: single-flight sync coordinator, same-origin Node API, Postgres authority |

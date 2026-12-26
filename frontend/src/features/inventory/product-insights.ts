@@ -1,7 +1,9 @@
 import { db } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
-import { getPendingStockMovementIds } from "@/features/inventory/stock";
+import { getStockByProduct } from "@/features/inventory/stock";
+import type { StockBranchScope } from "@/features/inventory/stock";
 import type { Product } from "@/types/product";
+export { getStockByProduct, type StockBranchScope } from "@/features/inventory/stock";
 
 /**
  * Shared read-only helpers for "which products need attention" — used by
@@ -80,54 +82,6 @@ export function isShortOnStock(
  * summation in use-dashboard-metrics.ts and pos/page.tsx so every screen
  * reads quantity the same way — see .agents/rules/offline-sync-and-ledger.md.
  */
-export type StockBranchScope = string | readonly string[] | null;
-
-export async function getStockByProduct(
-  branchScope: StockBranchScope = null
-): Promise<Map<string, number>> {
-  const branchIds = Array.isArray(branchScope) ? new Set(branchScope) : null;
-  const branchId = typeof branchScope === "string" ? branchScope : null;
-  const movements =
-    branchIds
-      ? (await tenantArray(db.stockMovements)).filter((movement) => branchIds.has(movement.branchId))
-      : branchId !== null
-        ? await tenantArray(db.stockMovements.where("branchId").equals(branchId))
-        : await tenantArray(db.stockMovements);
-  const stockByProduct = new Map<string, number>();
-  if (db.tables.some((table) => table.name === "inventoryStock")) {
-    const projections = branchIds
-      ? (await tenantArray(db.inventoryStock)).filter((projection) => branchIds.has(projection.branchId))
-      : branchId === null
-        ? await tenantArray(db.inventoryStock)
-        : await tenantArray(db.inventoryStock.where("branchId").equals(branchId));
-    const products = await tenantArray(db.products);
-    const productIds = new Set(products.filter((product) => product.businessId).map((product) => product.id));
-    const projectionKeys = new Set<string>();
-    for (const projection of projections) {
-      if (!productIds.has(projection.productId)) continue;
-      projectionKeys.add(`${projection.productId}:${projection.branchId}`);
-      stockByProduct.set(projection.productId, (stockByProduct.get(projection.productId) ?? 0) + projection.quantity);
-    }
-    const pendingMovementIds = await getPendingStockMovementIds();
-    for (const movement of movements) {
-      // A projection row is authoritative even when its quantity is zero.
-      // If the exact product/branch row is absent, fall back to the local
-      // ledger so a partial/stale pull cannot turn known stock into 0.
-      const hasAuthoritativeProjection = projectionKeys.has(`${movement.productId}:${movement.branchId}`);
-      if (!pendingMovementIds.has(movement.clientId) && hasAuthoritativeProjection) continue;
-      stockByProduct.set(movement.productId, (stockByProduct.get(movement.productId) ?? 0) + movement.quantityDelta);
-    }
-    return stockByProduct;
-  }
-  for (const movement of movements) {
-    stockByProduct.set(
-      movement.productId,
-      (stockByProduct.get(movement.productId) ?? 0) + movement.quantityDelta
-    );
-  }
-  return stockByProduct;
-}
-
 export async function getLowStockProductIds(
   defaultThreshold: number = LOW_STOCK_THRESHOLD,
   branchScope: StockBranchScope = null,

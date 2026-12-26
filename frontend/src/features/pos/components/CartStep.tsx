@@ -9,6 +9,10 @@ import { formatCurrency } from "@/lib/format";
 import { cartLineKey } from "@/features/pos/use-cart";
 import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
+import {
+  getCartStockShortages,
+  resolveCartStockDemand,
+} from "@/features/pos/cart-stock";
 
 export function CartStep(props: {
   cartLines: CartLine[];
@@ -28,6 +32,7 @@ export function CartStep(props: {
   canParkSale?: boolean;
   onContinueToPayment: () => void;
   stockByProduct?: Record<string, number>;
+  branchUnavailable?: boolean;
   hideHeader?: boolean;
 }) {
   const {
@@ -48,6 +53,7 @@ export function CartStep(props: {
     canParkSale = true,
     onContinueToPayment,
     stockByProduct,
+    branchUnavailable = false,
     hideHeader = false,
   } = props;
 
@@ -59,14 +65,29 @@ export function CartStep(props: {
   // read as "no problem": unresolved blocks checkout and increment.
   // Once resolved, untracked products (stock === undefined) are not artificially clamped to 0.
   const isStockResolved = stockByProduct !== undefined;
-  const invalidLines = isStockResolved
-    ? cartLines.filter((l) => {
-        const stock = stockByProduct?.[l.productId];
-        if (stock === undefined) return false;
-        return stock < l.quantity * l.conversionFactor;
-      })
+  const stockDemand = resolveCartStockDemand(cartLines, products);
+  const shortages = isStockResolved
+    ? getCartStockShortages(stockDemand.requestedByProduct, stockByProduct)
     : [];
+  const shortageByProduct = new Map(shortages.map((shortage) => [shortage.productId, shortage]));
+  const invalidUnitProductIds = new Set(stockDemand.invalidUnitLines.map((line) => line.productId));
+  const missingStockProductIds = new Set(
+    isStockResolved
+      ? [...stockDemand.requestedByProduct.keys()].filter((productId) => stockByProduct[productId] === undefined)
+      : []
+  );
+  const invalidLines = cartLines.filter((line) =>
+    shortageByProduct.has(line.productId) ||
+    invalidUnitProductIds.has(line.productId) ||
+    missingStockProductIds.has(line.productId)
+  );
   const hasOutOfStockItem = invalidLines.length > 0;
+  const effectiveLineByKey = new Map(
+    stockDemand.effectiveLines.map((line) => [
+      cartLineKey(line.productId, line.unitLabel),
+      line,
+    ])
+  );
 
   function applyDiscount() {
     const val = parseFloat(discountInput);
@@ -122,15 +143,23 @@ export function CartStep(props: {
           const product = products.find((p) => p.id === line.productId);
           if (!product) return null;
           const key = cartLineKey(line.productId, line.unitLabel);
+          const effectiveLine = effectiveLineByKey.get(key);
           const stock = stockByProduct?.[line.productId];
-          const requestedBase = line.quantity * line.conversionFactor;
-          const isOverStock = isStockResolved && stock !== undefined && requestedBase > stock;
-          const maxAvailableQty = stock !== undefined ? Math.max(0, Math.floor(stock / line.conversionFactor)) : line.quantity;
+          const productDemand = stockDemand.requestedByProduct.get(line.productId) ?? 0;
+          const shortage = shortageByProduct.get(line.productId);
+          const isOverStock = invalidUnitProductIds.has(line.productId) ||
+            missingStockProductIds.has(line.productId) ||
+            Boolean(shortage);
+          const conversionFactor = effectiveLine?.conversionFactor ?? line.conversionFactor;
+          const otherLineDemand = productDemand - line.quantity * conversionFactor;
+          const maxAvailableQty = stock !== undefined && conversionFactor > 0
+            ? Math.max(0, Math.floor((stock - otherLineDemand) / conversionFactor))
+            : line.quantity;
           const canIncrement = !isStockResolved
             ? false
-            : stock === undefined
-              ? true
-              : (line.quantity + 1) * line.conversionFactor <= stock;
+            : stock !== undefined &&
+              effectiveLine !== undefined &&
+              productDemand + conversionFactor <= stock;
 
           return (
             <li
@@ -150,6 +179,11 @@ export function CartStep(props: {
                     </span>{" "}
                     / {line.unitLabel}
                   </p>
+                  {conversionFactor !== 1 && effectiveLine && (
+                    <p className="mt-0.5 text-xs text-on-surface-muted">
+                      1 {line.unitLabel} consumes {conversionFactor} base units ({product.unitLabel})
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 select-none">
@@ -193,15 +227,22 @@ export function CartStep(props: {
               {isOverStock && (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-danger/25 pt-2 text-xs">
                   <span className="font-semibold">
-                    {stock <= 0 ? "Out of stock" : (
-                      <>
-                        Only <span className="font-number font-bold tabular-nums">{stock}</span> in stock (need{" "}
-                        <span className="font-number font-bold tabular-nums">{requestedBase}</span>)
-                      </>
-                    )}
+                    {invalidUnitProductIds.has(line.productId)
+                      ? `The ${line.unitLabel} unit changed. Remove it and add the current unit.`
+                      : missingStockProductIds.has(line.productId)
+                        ? "No stock is recorded for this item at the selected branch."
+                        : stock !== undefined && stock <= 0
+                          ? "Out of stock"
+                          : (
+                            <>
+                              Only <span className="font-number font-bold tabular-nums">{shortage?.available}</span>{" "}
+                              {product.unitLabel} available (cart needs{" "}
+                              <span className="font-number font-bold tabular-nums">{shortage?.requested}</span>)
+                            </>
+                          )}
                   </span>
                   <div className="flex items-center gap-2 select-none">
-                    {stock > 0 && maxAvailableQty > 0 && onSetQuantity && (
+                    {stock !== undefined && stock > 0 && maxAvailableQty > 0 && onSetQuantity && (
                       <button
                         type="button"
                         onClick={() => onSetQuantity(key, maxAvailableQty)}
@@ -234,12 +275,18 @@ export function CartStep(props: {
       <div className="mt-auto flex shrink-0 flex-col gap-2.5 border-t border-outline-variant/25 bg-surface pt-3 pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+1rem))]">
         {hasOutOfStockItem && (
           <div className="rounded-xl bg-danger-container px-3.5 py-2.5 text-xs font-medium text-on-danger-container">
-            {invalidLines.length} item{invalidLines.length === 1 ? "" : "s"} exceed available stock. Adjust or remove to continue.
+            {shortages.length > 0
+              ? "Combined quantities exceed available stock. Adjust or remove items before payment."
+              : invalidUnitProductIds.size > 0
+                ? "A cart unit changed. Remove the outdated unit and add the current one before payment."
+                : "Stock is not recorded for this item at the selected branch. Record starting stock before payment."}
           </div>
         )}
         {!isStockResolved && cartLines.length > 0 && (
           <div className="rounded-xl bg-surface-container px-3.5 py-2.5 text-xs font-medium text-on-surface-muted">
-            Checking stock before checkout…
+            {branchUnavailable
+              ? "No selling branch is available. Configure or select a branch before checkout."
+              : "Checking stock before checkout…"}
           </div>
         )}
 

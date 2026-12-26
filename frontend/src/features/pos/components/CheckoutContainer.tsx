@@ -9,6 +9,7 @@ import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
 import type { LocalCustomer } from "@/lib/db";
 import type { PaymentMethod, SalePayment } from "@/types/sale";
+import { getCartStockShortages, resolveCartStockDemand } from "@/features/pos/cart-stock";
 
 export interface CheckoutContainerProps {
   // Cart props
@@ -27,6 +28,7 @@ export interface CheckoutContainerProps {
   onParkSale?: () => void;
   canParkSale?: boolean;
   stockByProduct?: Record<string, number>;
+  branchUnavailable?: boolean;
 
   // Payment props
   effectivePayments: SalePayment[];
@@ -67,14 +69,27 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
   const [prevInitialTab, setPrevInitialTab] = useState(props.initialTab);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const stockByProduct = props.stockByProduct;
+  const branchUnavailable = props.branchUnavailable ?? false;
+  const stockDemand = resolveCartStockDemand(props.cartLines, props.products);
+  const hasMissingStock = stockByProduct !== undefined &&
+    [...stockDemand.requestedByProduct.keys()].some((productId) => stockByProduct[productId] === undefined);
+  const canProceedToPayment =
+    props.cartLines.length > 0 &&
+    !branchUnavailable &&
+    stockByProduct !== undefined &&
+    stockDemand.invalidUnitLines.length === 0 &&
+    !hasMissingStock &&
+    getCartStockShortages(stockDemand.requestedByProduct, stockByProduct).length === 0;
 
   // Sync initial tab when changed externally during render (React recommended pattern)
   if (props.initialTab !== prevInitialTab) {
     setPrevInitialTab(props.initialTab);
     if (props.initialTab) {
-      setActiveTab(props.initialTab);
+      setActiveTab(props.initialTab === "payment" && canProceedToPayment ? "payment" : "cart");
     }
   }
+  if (activeTab === "payment" && !canProceedToPayment) setActiveTab("cart");
 
   function handleBack() {
     if (activeTab === "payment") {
@@ -103,7 +118,7 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
 
     // Only register horizontal swipe if horizontal distance is significantly larger than vertical scroll
     if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-      if (deltaX < 0 && activeTab === "cart" && props.itemCount > 0) {
+      if (deltaX < 0 && activeTab === "cart" && canProceedToPayment) {
         // Swipe left -> go to Payment
         setActiveTab("payment");
       } else if (deltaX > 0 && activeTab === "payment") {
@@ -117,7 +132,7 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
 
   const segmentOptions = [
     { value: "cart", label: `Cart (${props.itemCount})` },
-    { value: "payment", label: "Payment" },
+    { value: "payment", label: "Payment", disabled: !canProceedToPayment },
   ];
 
   return (
@@ -140,7 +155,9 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
             type="single"
             options={segmentOptions}
             value={activeTab}
-            onChange={(val) => setActiveTab(val as "cart" | "payment")}
+            onChange={(val) => {
+              if (val !== "payment" || canProceedToPayment) setActiveTab(val as "cart" | "payment");
+            }}
             size="default"
             ariaLabel="Checkout step tabs"
           />
@@ -172,8 +189,11 @@ export function CheckoutContainer(props: CheckoutContainerProps) {
               onSetDiscount={props.onSetDiscount}
               onParkSale={props.onParkSale}
               canParkSale={props.canParkSale}
-              onContinueToPayment={() => setActiveTab("payment")}
+              onContinueToPayment={() => {
+                if (canProceedToPayment) setActiveTab("payment");
+              }}
               stockByProduct={props.stockByProduct}
+              branchUnavailable={branchUnavailable}
               hideHeader={true}
             />
           </div>

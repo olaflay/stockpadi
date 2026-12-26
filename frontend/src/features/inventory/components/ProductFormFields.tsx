@@ -353,10 +353,10 @@ export function ProductUnitConversionFields({
                   <TextInput
                     type="number"
                     min="0"
-                    step="0.01"
-                    inputMode="decimal"
+                    step="1"
+                    inputMode="numeric"
                     {...register("altUnitConversionFactor")}
-                    placeholder="e.g. 24"
+                    placeholder="e.g. 24 pieces"
                     hasError={Boolean(errors.altUnitConversionFactor)}
                     errorId="field-error-alt-unit-factor"
                   />

@@ -44,6 +44,11 @@ import { getCurrentStock } from "@/features/inventory/stock";
 import { resolveDefaultBranch } from "@/features/branches/resolve-default-branch";
 import { searchProductsFuzzy } from "@/lib/fuzzy-search";
 import { getBestSellingProductIds, getStockByProduct } from "@/features/inventory/product-insights";
+import {
+  getProductUnitConversionFactor,
+  getCartStockShortages,
+  resolveCartStockDemand,
+} from "@/features/pos/cart-stock";
 import { feedbackSaleComplete } from "@/lib/feedback";
 
 function PosPageContent() {
@@ -66,11 +71,13 @@ function PosPageContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const checkoutAttemptRef = useRef<{ fingerprint: string; saleId: string } | null>(null);
+  const processedAddParamRef = useRef<string | null>(null);
   const [paymentSessionKey, setPaymentSessionKey] = useState(0);
   const [showParkedSales, setShowParkedSales] = useState(false);
   const [showSplitClearConfirm, setShowSplitClearConfirm] = useState(false);
 
   const cart = useCart();
+  const addToCart = cart.addToCart;
   const payment = useSplitPayment(cart.total);
   const [parkedSales, setParkedSales] = useState<ParkedSale[]>(() => getParkedSales(user.businessId, user.id));
 
@@ -179,21 +186,47 @@ function PosPageContent() {
   const bestSellerIds = useLiveQuery(() => getBestSellingProductIds(10), [], new Set<string>());
 
   useEffect(() => {
-    if (addProductId && result?.products && result.products.length > 0) {
-      const prod = result.products.find((p) => p.id === addProductId);
-      if (prod) {
-        // Genuine one-time sync of external URL state (?add=) into local
-        // cart state, not a derived-value calculation — the case effects
-        // are for. router.replace immediately below removes the param so
-        // this doesn't re-fire.
-        cart.addToCart(prod.id, prod.sellPrice, prod.unitLabel, 1);
-        setTimeout(() => setStep("cart"), 0);
-        // Remove search param from URL to prevent duplicate adds on reload
-        router.replace("/pos");
-      }
+    if (!addProductId) {
+      processedAddParamRef.current = null;
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addProductId, result, router]);
+    if (processedAddParamRef.current === addProductId || !result?.products) return;
+    const product = result.products.find((candidate) => candidate.id === addProductId);
+    if (!product) return;
+
+    if (!activeBranchId) {
+      processedAddParamRef.current = addProductId;
+      showToast("No selling branch is available. Configure or select a branch before selling.", "warning");
+      router.replace("/pos");
+      return;
+    }
+    if (stockByProduct === undefined) return;
+
+    processedAddParamRef.current = addProductId;
+    const stock = stockByProduct[product.id];
+    const factor = getProductUnitConversionFactor(product, product.unitLabel);
+    const currentDemand = resolveCartStockDemand(
+      Object.values(cart.cart),
+      result.products
+    ).requestedByProduct.get(product.id) ?? 0;
+    if (stock === undefined) {
+      showToast(
+        `No stock is recorded for "${product.name}" at the selected branch. Record starting stock before selling it.`,
+        "warning"
+      );
+    } else if (factor === null || currentDemand + factor > stock) {
+      showToast(
+        stock <= 0
+          ? `Out of stock: "${product.name}" has 0 available.`
+          : `Only ${stock} ${product.unitLabel} available; this cart would need ${currentDemand + (factor ?? 1)}.`,
+        "warning"
+      );
+    } else {
+      addToCart(product.id, product.sellPrice, product.unitLabel, factor);
+      setTimeout(() => setStep("cart"), 0);
+    }
+    router.replace("/pos");
+  }, [addProductId, activeBranchId, addToCart, cart.cart, result, router, showToast, stockByProduct]);
 
   // Strip the optional quantity prefix (e.g. "5 sugar" → search "sugar")
   // using deferred value to keep checkout/cart steppers at 60fps
@@ -415,6 +448,7 @@ function PosPageContent() {
         onSetQuantity={cart.setLineQuantity}
         onRemoveLine={cart.removeLine}
         stockByProduct={stockByProduct}
+        branchUnavailable={!activeBranchId}
         effectivePayments={payment.effectivePayments}
         remaining={payment.remaining}
         hasCreditLine={payment.hasCreditLine}
@@ -487,19 +521,34 @@ function PosPageContent() {
             onOpenParkedSales={() => setShowParkedSales(true)}
             onGoToSettings={() => router.push("/settings/branches")}
             stockByProduct={stockByProduct}
+            branchUnavailable={!activeBranchId}
           />
         </div>
 
         {/* Tablet/desktop persistent live cart pane (Square / Toast / Shopify POS pattern) */}
         {isSplitView && (() => {
           const isSplitStockResolved = stockByProduct !== undefined;
-          const splitInvalidLines = isSplitStockResolved
-            ? cart.cartLines.filter((line) => {
-                const stock = stockByProduct?.[line.productId];
-                return stock !== undefined && stock < line.quantity * line.conversionFactor;
-              })
+          const splitDemand = resolveCartStockDemand(cart.cartLines, result.products);
+          const splitShortages = isSplitStockResolved
+            ? getCartStockShortages(splitDemand.requestedByProduct, stockByProduct)
             : [];
-          const hasSplitOverStock = splitInvalidLines.length > 0;
+          const splitShortageIds = new Set(splitShortages.map((shortage) => shortage.productId));
+          const splitInvalidUnitIds = new Set(splitDemand.invalidUnitLines.map((line) => line.productId));
+          const splitMissingStockIds = new Set(
+            isSplitStockResolved
+              ? [...splitDemand.requestedByProduct.keys()].filter((productId) => stockByProduct[productId] === undefined)
+              : []
+          );
+          const effectiveLineByKey = new Map(
+            splitDemand.effectiveLines.map((line) => [
+              cartLineKey(line.productId, line.unitLabel),
+              line,
+            ])
+          );
+          const hasSplitOverStock =
+            splitShortageIds.size > 0 ||
+            splitInvalidUnitIds.size > 0 ||
+            splitMissingStockIds.size > 0;
           const canHold = parkedSales.length < MAX_PARKED_SALES;
           return (
         <aside
@@ -550,7 +599,16 @@ function PosPageContent() {
 
             {hasSplitOverStock && (
               <p className="mt-2 rounded-lg bg-danger/10 px-2.5 py-1.5 text-xs font-medium text-danger">
-                Adjust or remove out-of-stock items before charging.
+                {splitShortages.length > 0
+                  ? "Combined quantities exceed available stock. Adjust the cart before charging."
+                  : splitInvalidUnitIds.size > 0
+                    ? "A cart unit changed. Replace the outdated unit before charging."
+                    : "Stock is not recorded for this item at the selected branch."}
+              </p>
+            )}
+            {!activeBranchId && cart.itemCount > 0 && (
+              <p role="status" className="mt-2 rounded-lg bg-warning-container px-2.5 py-1.5 text-xs font-medium text-on-warning-container">
+                No selling branch is available. Configure or select a branch before charging.
               </p>
             )}
 
@@ -587,16 +645,25 @@ function PosPageContent() {
             <ul className="min-h-0 flex-1 divide-y divide-outline-variant/30 overflow-y-auto overscroll-contain py-1 pr-0.5">
               {cart.cartLines.map((line) => {
                 const key = cartLineKey(line.productId, line.unitLabel);
-                const productName = result.products.find((p) => p.id === line.productId)?.name ?? "Product";
+                const product = result.products.find((candidate) => candidate.id === line.productId);
+                const productName = product?.name ?? "Product";
                 const stock = stockByProduct?.[line.productId];
-                const requestedBase = line.quantity * line.conversionFactor;
-                const isOverStock = isSplitStockResolved && stock !== undefined && requestedBase > stock;
-                const maxAvailableQty = stock !== undefined ? Math.max(0, Math.floor(stock / line.conversionFactor)) : line.quantity;
+                const effectiveLine = effectiveLineByKey.get(key);
+                const requestedBase = splitDemand.requestedByProduct.get(line.productId) ?? 0;
+                const isOverStock =
+                  splitShortageIds.has(line.productId) ||
+                  splitInvalidUnitIds.has(line.productId) ||
+                  splitMissingStockIds.has(line.productId);
+                const conversionFactor = effectiveLine?.conversionFactor ?? line.conversionFactor;
+                const otherLineDemand = requestedBase - line.quantity * conversionFactor;
+                const maxAvailableQty = stock !== undefined && conversionFactor > 0
+                  ? Math.max(0, Math.floor((stock - otherLineDemand) / conversionFactor))
+                  : line.quantity;
                 const canIncrement = !isSplitStockResolved
                   ? false
-                  : stock === undefined
-                    ? true
-                    : (line.quantity + 1) * line.conversionFactor <= stock;
+                  : stock !== undefined &&
+                    effectiveLine !== undefined &&
+                    requestedBase + conversionFactor <= stock;
                 return (
                   <li key={key} className={`flex flex-col gap-1.5 py-2.5 ${isOverStock ? "rounded-xl bg-danger-container/60 px-2" : ""}`}>
                     <div className="flex items-center justify-between gap-2">
@@ -605,6 +672,11 @@ function PosPageContent() {
                         <p className="truncate font-number text-xs tabular-nums text-on-surface-muted">
                           {formatCurrency(line.unitPrice)} × {line.quantity} · {line.unitLabel}
                         </p>
+                        {conversionFactor !== 1 && effectiveLine && (
+                          <p className="text-[11px] text-on-surface-muted">
+                            1 {line.unitLabel} consumes {conversionFactor} base units ({product?.unitLabel ?? "units"})
+                          </p>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
                         <button
@@ -632,10 +704,16 @@ function PosPageContent() {
                     {isOverStock && (
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-danger">
                         <span className="font-semibold">
-                          {stock <= 0 ? "Out of stock" : `Only ${stock} left`}
+                          {splitInvalidUnitIds.has(line.productId)
+                            ? `${line.unitLabel} is no longer configured.`
+                            : splitMissingStockIds.has(line.productId)
+                              ? "No stock recorded at this branch."
+                              : stock !== undefined && stock <= 0
+                                ? "Out of stock"
+                                : `Only ${splitShortages.find((shortage) => shortage.productId === line.productId)?.available} ${result.products.find((product) => product.id === line.productId)?.unitLabel ?? "units"} available; cart needs ${requestedBase}.`}
                         </span>
                         <div className="flex items-center gap-2">
-                          {stock > 0 && maxAvailableQty > 0 && (
+                          {stock !== undefined && stock > 0 && maxAvailableQty > 0 && (
                             <button
                               type="button"
                               onClick={() => cart.setLineQuantity(key, maxAvailableQty)}

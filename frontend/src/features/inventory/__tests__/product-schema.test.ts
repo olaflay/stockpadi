@@ -77,4 +77,26 @@ describe("productFormSchema", () => {
     });
     expect(valid.success).toBe(true);
   });
+
+  it("requires alternate-unit conversion factors to be whole base units", () => {
+    const baseProduct = {
+      name: "White Bread",
+      sku: "BREAD-01",
+      sellPrice: 60,
+      costPrice: 30,
+      expiryTracking: "off" as const,
+      unitLabel: "piece",
+      altUnitLabel: "pack",
+      altUnitSellPrice: 500,
+    };
+
+    expect(productFormSchema.safeParse({ ...baseProduct, altUnitConversionFactor: "10" }).success).toBe(true);
+    expect(productFormSchema.safeParse({ ...baseProduct, altUnitConversionFactor: "0.5" }).success).toBe(false);
+    expect(productFormSchema.safeParse({
+      ...baseProduct,
+      unitLabel: "Piece",
+      altUnitLabel: "piece",
+      altUnitConversionFactor: "10",
+    }).success).toBe(false);
+  });
 });

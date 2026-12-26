@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useAccountDraft } from "@/hooks/use-account-draft";
 import { toKobo, fromKobo } from "@/lib/kobo";
 import type { CartLine } from "@/features/pos/complete-sale";
@@ -33,7 +34,7 @@ export function useCart() {
     setDiscountState(clamped);
   }
 
-  function addToCart(productId: string, unitPrice: number, unitLabel: string, conversionFactor: number, qty = 1) {
+  const addToCart = useCallback((productId: string, unitPrice: number, unitLabel: string, conversionFactor: number, qty = 1) => {
     const key = cartLineKey(productId, unitLabel);
     setCart((current) => {
       const existing = current[key];
@@ -48,7 +49,7 @@ export function useCart() {
         },
       };
     });
-  }
+  }, [setCart]);
 
   function incrementLine(key: string) {
     setCart((current) => {

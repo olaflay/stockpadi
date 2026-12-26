@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+import { clearLocalBusinessId, setLocalBusinessId } from "@/lib/local-tenant";
 import { completeSale, type CartLine } from "@/features/pos/complete-sale";
 import { getCurrentStock } from "@/features/inventory/stock";
 import { getCustomerCreditBalance } from "@/features/customers/credit";
@@ -43,15 +44,20 @@ function line(overrides: Partial<CartLine> = {}): CartLine {
 
 describe("completeSale", () => {
   beforeEach(async () => {
+    clearLocalBusinessId();
     await db.sales.clear();
+    await db.products.clear();
+    await db.inventoryStock.clear();
     await db.stockMovements.clear();
     await db.customerCreditMovements.clear();
     await db.outbox.clear();
+    await setLocalBusinessId("test-business");
 
     // Seed initial stock (100 units) to prevent negative stock errors on checkout
     await db.stockMovements.add({
       id: crypto.randomUUID(),
       clientId: crypto.randomUUID(),
+      businessId: "test-business",
       branchId: BRANCH_ID,
       productId: PRODUCT_ID,
       quantityDelta: 100,
@@ -62,6 +68,230 @@ describe("completeSale", () => {
       createdAt: new Date().toISOString(),
       createdByUserId: "admin",
     });
+  });
+
+  const WHITE_BREAD_ID = "white-bread";
+
+  async function seedWhiteBread(
+    branchStock: Array<{ branchId: string; quantity: number }>,
+    alternate?: { label: string; factor: number; price: number }
+  ): Promise<void> {
+    await db.products.put({
+        id: WHITE_BREAD_ID,
+        businessId: "test-business",
+        sku: "BREAD-01",
+        barcode: null,
+        name: "White Bread",
+        categoryId: null,
+        brandId: null,
+        unitLabel: "piece",
+        altUnitLabel: alternate?.label ?? null,
+        altUnitConversionFactor: alternate?.factor ?? null,
+        altUnitSellPrice: alternate?.price ?? null,
+        costPrice: 30,
+        sellPrice: 60,
+        expiryTracking: "off",
+        expiryDate: null,
+        lowStockThreshold: null,
+        version: 1,
+        updatedAt: new Date().toISOString(),
+    });
+    for (const { branchId, quantity } of branchStock) {
+      const clientId = `opening-${branchId}`;
+      await db.stockMovements.put({
+          id: clientId,
+          clientId,
+          businessId: "test-business",
+          branchId,
+          productId: WHITE_BREAD_ID,
+          quantityDelta: quantity,
+          source: "initial_stock",
+          sourceReferenceId: null,
+          reasonCode: null,
+          createdAtLocal: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          createdByUserId: "owner",
+      });
+      await db.inventoryStock.put({
+          id: `test-business:${WHITE_BREAD_ID}:${branchId}`,
+          businessId: "test-business",
+          productId: WHITE_BREAD_ID,
+          branchId,
+          quantity,
+          updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  describe("White Bread stock-validation regression", () => {
+      beforeEach(async () => {
+        await db.sales.clear();
+        await db.products.clear();
+        await db.inventoryStock.clear();
+        await db.stockMovements.clear();
+        await db.customerCreditMovements.clear();
+        await db.outbox.clear();
+      });
+
+      it("sells one piece at 60 and deducts exactly one base unit", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }]);
+
+        const sale = await completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 60 }],
+          lines: [line({ productId: WHITE_BREAD_ID, quantity: 1, unitPrice: 60 })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        });
+
+        expect(sale.items[0]).toMatchObject({ quantity: 1, unitPrice: 60, unitLabel: "piece", conversionFactor: 1 });
+        expect(await getCurrentStock(WHITE_BREAD_ID, BRANCH_ID)).toBe(14);
+        expect((await db.stockMovements.toArray()).find((movement) => movement.sourceReferenceId === sale.id)?.quantityDelta).toBe(-1);
+      });
+
+      it("allows selling all 15 available pieces and reaches zero", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }]);
+
+        await completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 900 }],
+          lines: [line({ productId: WHITE_BREAD_ID, quantity: 15, unitPrice: 60 })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        });
+
+        expect(await getCurrentStock(WHITE_BREAD_ID, BRANCH_ID)).toBe(0);
+      });
+
+      it("rejects 16 pieces atomically when only 15 are available", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }]);
+
+        await expect(completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 960 }],
+          lines: [line({ productId: WHITE_BREAD_ID, quantity: 16, unitPrice: 60 })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        })).rejects.toThrow('Not enough stock: "White Bread" only has 15 available (16 requested).');
+
+        expect(await db.sales.count()).toBe(0);
+        expect(await db.stockMovements.count()).toBe(1);
+        expect(await db.outbox.count()).toBe(0);
+        expect(await getCurrentStock(WHITE_BREAD_ID, BRANCH_ID)).toBe(15);
+      });
+
+      it("rejects an alternate unit requiring 60 pieces and does not use its price as quantity", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }], {
+          label: "pack",
+          factor: 60,
+          price: 2500,
+        });
+
+        await expect(completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 2500 }],
+          lines: [line({
+            productId: WHITE_BREAD_ID,
+            quantity: 1,
+            unitPrice: 2500,
+            unitLabel: "pack",
+            conversionFactor: 60,
+          })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        })).rejects.toThrow('Not enough stock: "White Bread" only has 15 available (60 requested).');
+
+        expect(await db.sales.count()).toBe(0);
+        expect(await db.stockMovements.count()).toBe(1);
+      });
+
+      it("aggregates base and alternate units before the final stock check", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }], {
+          label: "small pack",
+          factor: 10,
+          price: 500,
+        });
+
+        await expect(completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 1100 }],
+          lines: [
+            line({ productId: WHITE_BREAD_ID, quantity: 10, unitPrice: 60 }),
+            line({
+              productId: WHITE_BREAD_ID,
+              quantity: 1,
+              unitPrice: 500,
+              unitLabel: "small pack",
+              conversionFactor: 10,
+            }),
+          ],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        })).rejects.toThrow('Not enough stock: "White Bread" only has 15 available (20 requested).');
+
+        expect(await db.sales.count()).toBe(0);
+        expect(await db.stockMovements.count()).toBe(1);
+      });
+
+      it("refreshes a held cart's conversion factor from current product settings", async () => {
+        await seedWhiteBread([{ branchId: BRANCH_ID, quantity: 15 }], {
+          label: "small pack",
+          factor: 10,
+          price: 500,
+        });
+
+        const sale = await completeSale({
+          branchId: BRANCH_ID,
+          customerId: null,
+          payments: [{ method: "cash", amount: 500 }],
+          lines: [line({
+            productId: WHITE_BREAD_ID,
+            quantity: 1,
+            unitPrice: 500,
+            unitLabel: "small pack",
+            conversionFactor: 60,
+          })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        });
+
+        expect(sale.items[0].conversionFactor).toBe(10);
+        expect(await getCurrentStock(WHITE_BREAD_ID, BRANCH_ID)).toBe(5);
+      });
+
+      it("keeps stock branch-specific and never borrows from another branch", async () => {
+        await seedWhiteBread([
+          { branchId: "branch-a", quantity: 15 },
+          { branchId: "branch-b", quantity: 0 },
+        ]);
+
+        await completeSale({
+          branchId: "branch-a",
+          customerId: null,
+          payments: [{ method: "cash", amount: 60 }],
+          lines: [line({ productId: WHITE_BREAD_ID, quantity: 1, unitPrice: 60 })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        });
+        expect(await getCurrentStock(WHITE_BREAD_ID, "branch-a")).toBe(14);
+
+        await expect(completeSale({
+          branchId: "branch-b",
+          customerId: null,
+          payments: [{ method: "cash", amount: 60 }],
+          lines: [line({ productId: WHITE_BREAD_ID, quantity: 1, unitPrice: 60 })],
+          createdByUserId: CASHIER.id,
+          actor: CASHIER,
+        })).rejects.toThrow('Out of stock: "White Bread" has 0 in stock.');
+
+        expect(await db.sales.count()).toBe(1);
+        expect(await getCurrentStock(WHITE_BREAD_ID, "branch-b")).toBe(0);
+      });
   });
 
   it("writes the sale, a matching stock movement, and one outbox entry for a cash sale", async () => {
@@ -248,6 +478,7 @@ describe("completeSale", () => {
     const ZERO_PRODUCT_ID = "product-zero";
     await db.products.put({
       id: ZERO_PRODUCT_ID,
+      businessId: "test-business",
       name: "Cold Water",
       sku: "COLD-01",
       barcode: null,
@@ -271,7 +502,7 @@ describe("completeSale", () => {
         branchId: BRANCH_ID,
         customerId: null,
         payments: [{ method: "cash", amount: 200 }],
-        lines: [line({ productId: ZERO_PRODUCT_ID, quantity: 2, unitPrice: 100 })],
+        lines: [line({ productId: ZERO_PRODUCT_ID, quantity: 2, unitPrice: 100, unitLabel: "bottle" })],
         createdByUserId: CASHIER.id,
         actor: CASHIER,
       })

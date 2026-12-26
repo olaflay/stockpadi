@@ -8,6 +8,10 @@ import { enqueueOutboxWrite } from "@/features/sync/enqueue-outbox-write";
 import { tenantGet, withLocalBusinessId } from "@/lib/local-tenant";
 import { assertHighRiskWriteAllowed } from "@/features/sync/sync-safety";
 import { assertCapability } from "@/features/auth/authorization";
+import {
+  aggregateCartBaseUnitDemand,
+  getProductUnitConversionFactor,
+} from "@/features/pos/cart-stock";
 
 export interface CartLine {
   productId: string;
@@ -76,10 +80,26 @@ export async function completeSale(params: {
     if (prod) productMap.set(prod.id, prod);
   }
 
-  const items: SaleItem[] = params.lines.map((line) => {
+  const effectiveLines = params.lines.map((line) => {
+    const product = productMap.get(line.productId);
+    const conversionFactor = product
+      ? getProductUnitConversionFactor(product, line.unitLabel)
+      : line.conversionFactor;
+    if (conversionFactor === null) {
+      throw new Error(
+        `The "${line.unitLabel}" unit for this item has changed. Remove it and add the current unit again.`
+      );
+    }
+    if (!Number.isInteger(conversionFactor) || conversionFactor <= 0) {
+      throw new Error("Every sale unit must convert to a positive whole number of base units.");
+    }
+    return { ...line, conversionFactor };
+  });
+
+  const items: SaleItem[] = effectiveLines.map((line) => {
     const prod = productMap.get(line.productId);
     const baseCost = prod?.costPrice ?? 0;
-    const factor = line.conversionFactor || 1;
+    const factor = line.conversionFactor;
     const unitCost = baseCost > 0 ? Number((baseCost * factor).toFixed(2)) : null;
     const itemDiscount = line.discount && line.discount > 0 ? Number(line.discount.toFixed(2)) : 0;
     return {
@@ -103,11 +123,7 @@ export async function completeSale(params: {
   // availability check runs inside the write transaction below, so it's
   // atomic with the stock-movement writes rather than a separate read that
   // a concurrent sale in another tab could race past.
-  const requestedBaseQtyByProduct = new Map<string, number>();
-  for (const item of items) {
-    const baseQty = item.quantity * item.conversionFactor;
-    requestedBaseQtyByProduct.set(item.productId, (requestedBaseQtyByProduct.get(item.productId) ?? 0) + baseQty);
-  }
+  const requestedBaseQtyByProduct = aggregateCartBaseUnitDemand(effectiveLines);
 
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   const lineDiscountSum = items.reduce((sum, item) => sum + item.discount, 0);

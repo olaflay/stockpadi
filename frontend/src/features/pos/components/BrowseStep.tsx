@@ -21,6 +21,10 @@ import { formatCurrency } from "@/lib/format";
 import { getRecentCategoryIds, markCategoryUsed } from "@/lib/last-used-category";
 import { cartLineKey } from "@/features/pos/use-cart";
 import { resolveStockStatus } from "@/features/inventory/product-insights";
+import {
+  getProductUnitConversionFactor,
+  resolveCartStockDemand,
+} from "@/features/pos/cart-stock";
 import type { CartLine } from "@/features/pos/complete-sale";
 import type { Product } from "@/types/product";
 import type { LocalCategory } from "@/lib/db";
@@ -46,6 +50,7 @@ export function BrowseStep(props: {
   onClearCart?: () => void;
   onGoToSettings: () => void;
   stockByProduct?: Record<string, number>;
+  branchUnavailable?: boolean;
   parkedSalesCount?: number;
   canParkSale?: boolean;
   onOpenParkedSales?: () => void;
@@ -69,6 +74,7 @@ export function BrowseStep(props: {
     onParkSale,
     onClearCart,
     stockByProduct,
+    branchUnavailable = false,
     parkedSalesCount = 0,
     canParkSale = true,
     onOpenParkedSales,
@@ -156,6 +162,10 @@ export function BrowseStep(props: {
         .map((id) => allProducts.find((p) => p.id === id))
         .filter((p: Product | undefined): p is Product => p != null && !p.archived)
     : [];
+  const cartDemand = useMemo(
+    () => resolveCartStockDemand(Object.values(cart), allProducts).requestedByProduct,
+    [cart, allProducts]
+  );
 
   // Reset visible limit when products or category changes
   useEffect(() => {
@@ -204,8 +214,69 @@ export function BrowseStep(props: {
     conversionFactor: number,
     qty = 1
   ) {
+    const product = allProducts.find((candidate) => candidate.id === productId);
+    const currentFactor = product
+      ? getProductUnitConversionFactor(product, unitLabel)
+      : conversionFactor;
+    if (currentFactor === null) {
+      showToast(`The ${unitLabel} unit is no longer configured for this item.`, "warning");
+      return;
+    }
+    if (!canAddQuantity(productId, unitLabel, currentFactor, qty, true)) return;
     feedbackAddToCart();
-    onAddToCart(productId, unitPrice, unitLabel, conversionFactor, qty);
+    onAddToCart(productId, unitPrice, unitLabel, currentFactor, qty);
+  }
+
+  function canAddQuantity(
+    productId: string,
+    unitLabel: string,
+    factor: number,
+    quantity: number,
+    notify: boolean
+  ): boolean {
+    if (branchUnavailable) {
+      if (notify) showToast("No selling branch is available. Configure or select a branch before selling.", "warning");
+      return false;
+    }
+    if (!stockByProduct) {
+      if (notify) showToast("Checking stock for the selected branch. Try again in a moment.", "warning");
+      return false;
+    }
+    const product = allProducts.find((candidate) => candidate.id === productId);
+    const stock = stockByProduct[productId];
+    if (stock === undefined) {
+      if (notify) {
+        showToast(
+          `No stock is recorded for "${product?.name ?? "this item"}" at the selected branch. Record starting stock before selling it.`,
+          "warning"
+        );
+      }
+      return false;
+    }
+    const alreadyRequested = cartDemand.get(productId) ?? 0;
+    const requested = alreadyRequested + factor * quantity;
+    if (requested <= stock) return true;
+    if (notify) {
+      showToast(
+        stock <= 0
+          ? `Out of stock: "${product?.name ?? "This item"}" has 0 available.`
+          : `Only ${stock} ${product?.unitLabel ?? "units"} available. ${quantity} ${unitLabel} needs ${factor * quantity}; the cart would need ${requested}.`,
+        "warning"
+      );
+    }
+    return false;
+  }
+
+  function canAddCurrentUnit(product: Product, unitLabel: string): boolean {
+    const factor = getProductUnitConversionFactor(product, unitLabel);
+    return factor !== null && canAddQuantity(product.id, unitLabel, factor, 1, false);
+  }
+
+  function handleIncrement(product: Product, key: string, unitLabel: string) {
+    const factor = getProductUnitConversionFactor(product, unitLabel);
+    if (factor !== null && canAddQuantity(product.id, unitLabel, factor, 1, true)) {
+      onIncrementLine(key);
+    }
   }
 
   /**
@@ -215,8 +286,7 @@ export function BrowseStep(props: {
    * between every tap. One tap per unit, stepper-free.
    */
   function handleBestSellerAdd(product: Product) {
-    feedbackAddToCart();
-    onAddToCart(product.id, product.sellPrice, product.unitLabel, 1);
+    handleFreshAdd(product.id, product.sellPrice, product.unitLabel, 1);
   }
 
   const bottomPaddingClass =
@@ -234,6 +304,11 @@ export function BrowseStep(props: {
 
       {!scanning && (
         <>
+          {branchUnavailable && (
+            <p role="status" className="rounded-xl bg-warning-container px-3.5 py-2.5 text-xs font-medium text-on-warning-container">
+              No selling branch is available. Configure or select a branch before selling.
+            </p>
+          )}
           {(parkedSalesCount > 0 || itemCount > 0) && typeof document !== "undefined" && createPortal(
           <div
             data-pos-floating-stack=""
@@ -442,8 +517,7 @@ export function BrowseStep(props: {
                 if (!product) return null;
                 const baseKey = cartLineKey(product.id, product.unitLabel);
                 const qty = cart[baseKey]?.quantity ?? 0;
-                const stock = stockByProduct?.[product.id];
-                const canAdd = stock === undefined || qty + 1 <= stock;
+                const canAdd = canAddCurrentUnit(product, product.unitLabel);
 
                 return (
                   <div
@@ -461,11 +535,9 @@ export function BrowseStep(props: {
                       qty={qty}
                       label={product.name}
                       onDecrement={() => onDecrementLine(baseKey)}
-                      onIncrement={() => onIncrementLine(baseKey)}
+                      onIncrement={() => handleIncrement(product, baseKey, product.unitLabel)}
                       incrementDisabled={!canAdd}
-                      onIncrementBlocked={() =>
-                        showToast(`Only ${stock} of "${product.name}" in stock.`, "warning")
-                      }
+                      onIncrementBlocked={() => handleIncrement(product, baseKey, product.unitLabel)}
                     />
                   </div>
                 );
@@ -602,18 +674,10 @@ export function BrowseStep(props: {
             const isLowStock = isStockResolved && status === "low";
             const isUntracked = isStockResolved && status === "untracked";
 
-            const altFactor = product.altUnitConversionFactor ?? 1;
-            const currentTotalBaseUnits = baseQty * 1 + altQty * altFactor;
-            const canAddBase = !isStockResolved
-              ? false
-              : stock === undefined
-                ? true
-                : currentTotalBaseUnits + 1 <= stock;
-            const canAddAlt = !isStockResolved
-              ? false
-              : stock === undefined
-                ? true
-                : currentTotalBaseUnits + altFactor <= stock;
+            const canAddBase = canAddCurrentUnit(product, product.unitLabel);
+            const canAddAlt = product.altUnitLabel
+            ? canAddCurrentUnit(product, product.altUnitLabel)
+            : false;
 
             return (
             <li key={product.id}>
@@ -660,19 +724,10 @@ export function BrowseStep(props: {
                         qty={baseQty}
                         label={`${product.name} (${product.unitLabel})`}
                         onDecrement={() => onDecrementLine(baseKey)}
-                        onIncrement={() => onIncrementLine(baseKey)}
+                        onIncrement={() => handleIncrement(product, baseKey, product.unitLabel)}
                         incrementDisabled={!canAddBase}
                         size="sm"
-                        onIncrementBlocked={() =>
-                          showToast(
-                            `Only ${stock} of "${product.name}" available in stock.`,
-                            "warning",
-                            {
-                              label: "Restock",
-                              onClick: () => router.push("/purchases/new"),
-                            }
-                          )
-                        }
+                        onIncrementBlocked={() => handleIncrement(product, baseKey, product.unitLabel)}
                       />
                     ) : (
                       <RippleButton
@@ -701,19 +756,10 @@ export function BrowseStep(props: {
                         qty={altQty}
                         label={`${product.name} (${product.altUnitLabel})`}
                         onDecrement={() => onDecrementLine(altKey!)}
-                        onIncrement={() => onIncrementLine(altKey!)}
+                        onIncrement={() => handleIncrement(product, altKey!, product.altUnitLabel!)}
                         incrementDisabled={!canAddAlt}
                         size="sm"
-                        onIncrementBlocked={() =>
-                          showToast(
-                            `Only ${stock} left. Needs ${altFactor} for another ${product.altUnitLabel}.`,
-                            "warning",
-                            {
-                              label: "Restock",
-                              onClick: () => router.push("/purchases/new"),
-                            }
-                          )
-                        }
+                        onIncrementBlocked={() => handleIncrement(product, altKey!, product.altUnitLabel!)}
                       />
                     ) : (
                       <RippleButton
@@ -760,18 +806,9 @@ export function BrowseStep(props: {
                       qty={baseQty}
                       label={product.name}
                       onDecrement={() => onDecrementLine(baseKey)}
-                      onIncrement={() => onIncrementLine(baseKey)}
+                      onIncrement={() => handleIncrement(product, baseKey, product.unitLabel)}
                       incrementDisabled={!canAddBase}
-                      onIncrementBlocked={() =>
-                        showToast(
-                          `Cannot add more: only ${stock} of "${product.name}" in stock.`,
-                          "warning",
-                          {
-                            label: "Restock",
-                            onClick: () => router.push("/purchases/new"),
-                          }
-                        )
-                      }
+                      onIncrementBlocked={() => handleIncrement(product, baseKey, product.unitLabel)}
                     />
                   </div>
                 ) : (

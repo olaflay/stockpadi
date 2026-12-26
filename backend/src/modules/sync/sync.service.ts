@@ -120,6 +120,36 @@ function parseRequest(input: unknown): SyncBatchRequest {
     )) {
       throw new HttpError(400, "VALIDATION_ERROR", "Product mutations must include a matching expected version");
     }
+    if (normalized.type === "product") {
+      const product = normalized.payload as Record<string, unknown>;
+      const altUnitLabel = typeof product.altUnitLabel === "string" ? product.altUnitLabel.trim() : "";
+      const factor = product.altUnitConversionFactor;
+      const baseUnitLabel = typeof product.unitLabel === "string" && product.unitLabel.trim()
+        ? product.unitLabel.trim()
+        : "piece";
+      if (altUnitLabel && altUnitLabel.toLowerCase() === baseUnitLabel.toLowerCase()) {
+        throw new HttpError(400, "VALIDATION_ERROR", "Alternate unit name must differ from the base unit name");
+      }
+      if (altUnitLabel && (
+        typeof factor !== "number" ||
+        !Number.isInteger(factor) ||
+        factor <= 0
+      )) {
+        throw new HttpError(400, "VALIDATION_ERROR", "Alternate-unit conversion factor must be a positive whole number of base units");
+      }
+    }
+    if (normalized.type === "sale") {
+      const items = (normalized.payload as Record<string, unknown>).items;
+      if (Array.isArray(items)) {
+        for (const [itemIndex, item] of items.entries()) {
+          if (!isRecord(item)) throw new HttpError(400, "VALIDATION_ERROR", `Sale item ${itemIndex + 1} must be an object`);
+          const factor = item.conversionFactor ?? 1;
+          if (typeof factor !== "number" || !Number.isInteger(factor) || factor <= 0) {
+            throw new HttpError(400, "VALIDATION_ERROR", `Sale item ${itemIndex + 1} must use a positive whole-number base-unit conversion factor`);
+          }
+        }
+      }
+    }
     return normalized;
   });
 
