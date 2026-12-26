@@ -72,7 +72,7 @@ export function FilterDropdownBar({
   const activeGroup = filters.find((f) => f.id === openFilterId);
 
   return (
-    <div ref={containerRef} className={`relative flex flex-col gap-2.5 ${className}`} aria-label={ariaLabel}>
+    <div ref={containerRef} className={`relative flex flex-col gap-2.5 ${className}`} role="group" aria-label={ariaLabel}>
       {/* Top Filter Buttons Row */}
       <div className={`flex items-center gap-[var(--filter-control-gap)] overflow-x-auto no-scrollbar ${size === "compact" ? "" : "pb-0.5"}`}>
         {filters.map((group) => {

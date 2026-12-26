@@ -217,7 +217,7 @@ test("admin pages are clean, interactive, and responsive", async ({ page }, test
   // Announcements (/admin/broadcasts)
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/admin/broadcasts");
-  await expect(page.getByRole("heading", { name: "Announcements", exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("heading", { name: "Messages", exact: true })).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("Scheduled maintenance tonight")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("admin-broadcasts-1280.png"), fullPage: true });

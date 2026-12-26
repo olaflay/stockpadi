@@ -38,6 +38,7 @@ describe("FilterDropdownBar", () => {
 
   it("renders top filter buttons with chevron down", () => {
     render(<FilterDropdownBar filters={mockFilters} />);
+    expect(screen.getByRole("group", { name: "Filter transactions" })).toBeDefined();
     expect(screen.getByText("All Payment Methods")).toBeDefined();
     expect(screen.getByText("All Categories")).toBeDefined();
   });

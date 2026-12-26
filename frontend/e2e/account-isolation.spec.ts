@@ -61,7 +61,7 @@ test("switching users on one device keeps store profiles and products scoped", a
   await expect(page.getByText("Test item", { exact: true })).toHaveCount(0);
   await switchTo("dashboard-browser-test");
   await page.reload();
-  await expect(page.getByText("Test item", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: /^Test item\b/ })).toBeVisible({ timeout: 15_000 });
   await page.goto("/more");
   await expect(page.getByRole("link", { name: /Original store/ })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Wrong legacy store", { exact: true })).toHaveCount(0);
