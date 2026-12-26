@@ -136,4 +136,41 @@ describe("BrowseStep floating cart menu and cancel flow", () => {
     expect(onAddToCart).not.toHaveBeenCalled();
     expect(await screen.findByText(/cart would need 20/i)).toBeInTheDocument();
   });
+
+  it("labels missing stock as unrecorded for the selected branch and blocks selling", async () => {
+    const product: Product = {
+      id: "bread-unrecorded",
+      businessId: "business-1",
+      name: "Bread",
+      sku: "BREAD-02",
+      barcode: null,
+      categoryId: null,
+      brandId: null,
+      unitLabel: "piece",
+      altUnitLabel: null,
+      altUnitConversionFactor: null,
+      altUnitSellPrice: null,
+      costPrice: 30,
+      sellPrice: 60,
+      expiryTracking: "off",
+      expiryDate: null,
+      lowStockThreshold: null,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    };
+    const onAddToCart = vi.fn();
+    renderBrowseStep({
+      ...dummyProps,
+      filteredProducts: [product],
+      allProducts: [product],
+      stockByProduct: {},
+      onAddToCart,
+    });
+
+    expect(screen.getByText("No stock recorded at this branch")).toBeInTheDocument();
+    expect(screen.queryByText("Out of stock")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add Bread for/i }));
+    expect(onAddToCart).not.toHaveBeenCalled();
+    expect(await screen.findByText(/No stock is recorded for "Bread" at the selected branch/i)).toBeInTheDocument();
+  });
 });

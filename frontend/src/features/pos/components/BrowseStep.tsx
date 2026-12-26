@@ -704,8 +704,8 @@ export function BrowseStep(props: {
                           Low · {stock} left
                         </span>
                       ) : isUntracked ? (
-                        <span className="shrink-0 text-[11px] text-on-surface-muted">
-                          Not tracked
+                        <span className="text-[11px] font-medium text-warning">
+                          No stock recorded at this branch
                         </span>
                       ) : (
                         <span className="shrink-0 text-[11px] text-on-surface-muted font-number tabular-nums">
@@ -839,8 +839,8 @@ export function BrowseStep(props: {
                           {stock} left
                         </span>
                       ) : isUntracked ? (
-                        <span className="shrink-0 text-xs text-on-surface-muted">
-                          Not tracked
+                        <span className="text-xs font-medium text-warning">
+                          No stock recorded at this branch
                         </span>
                       ) : null}
                     </div>

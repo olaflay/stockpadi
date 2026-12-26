@@ -12,7 +12,7 @@ describe("resolveStockStatus and helpers", () => {
     expect(resolveStockStatus(NaN)).toBe("untracked");
     expect(isOutOfStock(undefined)).toBe(false);
     expect(isLowStock(undefined)).toBe(false);
-    expect(stockStatusLabel("untracked")).toBe("No stock tracked");
+    expect(stockStatusLabel("untracked")).toBe("No stock recorded");
   });
 
   it("identifies out-of-stock when quantity <= 0", () => {

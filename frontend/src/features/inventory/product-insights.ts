@@ -60,7 +60,7 @@ export function isOutOfStock(quantity: number | undefined): boolean {
 
 /** Plain-language label for a stock status, as the cashier reads it. */
 export function stockStatusLabel(status: StockStatus, quantity?: number): string {
-  if (status === "untracked") return "No stock tracked";
+  if (status === "untracked") return "No stock recorded";
   if (status === "out") return "Out of stock";
   if (status === "low") return `Only ${quantity} left`;
   return `${quantity} in stock`;
