@@ -65,15 +65,16 @@ describe("BLOCKER B4: sync_apply_batch", () => {
     expect(duration).toBeLessThan(5000);
   });
 
-  it("handles idempotent batch replay cleanly with skipped statuses", async () => {
+  it("replays a committed sale as skipped without duplicating its payment or stock movement", async () => {
     const saleId = crypto.randomUUID();
+    const saleClientId = crypto.randomUUID();
     const batch = [
       {
         type: "sale",
         client_id: `replay-sale-1`,
         payload: {
           id: saleId,
-          clientId: saleId,
+          clientId: saleClientId,
           branchId: tenant.branchId,
           customerId: null,
           payments: [{ method: "cash", amount: 150 }],
@@ -108,6 +109,54 @@ describe("BLOCKER B4: sync_apply_batch", () => {
       [JSON.stringify(batch), tenant.ownerId]
     );
     expect(res2.rows[0].results[0].status).toBe("skipped");
+
+    const sales = await pg.query<{ count: number }>(
+      `select count(*)::int as count from sales where client_id = $1;`,
+      [saleClientId]
+    );
+    const payments = await pg.query<{ count: number }>(
+      `select count(*)::int as count from sale_payments where sale_id = $1;`,
+      [saleId]
+    );
+    const movements = await pg.query<{ count: number }>(
+      `select count(*)::int as count from stock_movements where source_reference_id = $1 and source = 'sale';`,
+      [saleId]
+    );
+    expect(sales.rows[0].count).toBe(1);
+    expect(payments.rows[0].count).toBe(1);
+    expect(movements.rows[0].count).toBe(1);
+  });
+
+  it("advances mutable category and expense timestamps so incremental pulls can observe updates", async () => {
+    const categoryId = crypto.randomUUID();
+    await pg.query(
+      `insert into categories (id, business_id, name, created_at) values ($1, $2, 'Old name', '2000-01-01T00:00:00Z');`,
+      [categoryId, tenant.businessId]
+    );
+    await pg.query(
+      `select sync_apply_category($1::jsonb, $2::uuid);`,
+      [JSON.stringify({ id: categoryId, name: "New name" }), tenant.ownerId]
+    );
+    const category = await pg.query<{ updated: boolean }>(
+      `select updated_at > created_at as updated from categories where id = $1;`,
+      [categoryId]
+    );
+    expect(category.rows[0].updated).toBe(true);
+
+    const expense = await pg.query<{ id: string }>(
+      `insert into expenses (business_id, category, amount, created_at, created_by_user_id)
+       values ($1, 'Transport', 25, '2000-01-01T00:00:00Z', $2) returning id;`,
+      [tenant.businessId, tenant.ownerId]
+    );
+    await pg.query(
+      `select sync_apply_expense_reversal($1::jsonb, $2::uuid);`,
+      [JSON.stringify({ expenseId: expense.rows[0].id, reversalReason: "Duplicate entry" }), tenant.ownerId]
+    );
+    const reversedExpense = await pg.query<{ updated: boolean }>(
+      `select updated_at > created_at as updated from expenses where id = $1;`,
+      [expense.rows[0].id]
+    );
+    expect(reversedExpense.rows[0].updated).toBe(true);
   });
 
   it("isolates failures via SAVEPOINT so corrupt mutations do not abort sibling writes", async () => {

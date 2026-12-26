@@ -6,7 +6,11 @@ import { BackendRequestError } from "@/platform/api/backend-client";
 const serverGet = vi.hoisted(() => vi.fn());
 vi.mock("@/platform/api/backend-client", () => ({
   serverGet,
-  BackendRequestError: class BackendRequestError extends Error { code = "SERVER_ERROR"; status = 500; },
+  BackendRequestError: class BackendRequestError extends Error {
+    constructor(readonly status: number, readonly code: string, message: string) {
+      super(message);
+    }
+  },
   NetworkUnavailableError: class NetworkUnavailableError extends Error { code = "NETWORK_UNAVAILABLE"; },
 }));
 
@@ -17,6 +21,7 @@ describe("preloadSessionData diagnostics", () => {
     await db.products.clear();
     await db.suppliers.clear();
     await db.sales.clear();
+    await db.expenses.clear();
     await db.inventoryStock.clear();
     await db.stockMovements.clear();
     await db.outbox.clear();
@@ -135,6 +140,150 @@ describe("preloadSessionData diagnostics", () => {
     expect(await db.inventoryStock.get("test-business:new-product:main")).toMatchObject({ quantity: 0 });
   });
 
+  it("preserves a local expense reversal while its reversal mutation is pending", async () => {
+    const reversedAt = "2026-09-20T10:05:00.000Z";
+    await db.expenses.put({
+      id: "expense-pending-reversal",
+      businessId: "test-business",
+      branchId: null,
+      category: "Transport",
+      amount: 25,
+      note: null,
+      createdAtLocal: "2026-09-20T09:00:00.000Z",
+      createdByUserId: "owner",
+      reversedAt,
+      reversedByUserId: "owner",
+      reversalReason: "Duplicate entry",
+    });
+    await db.outbox.put({
+      clientId: "expense-reversal-mutation",
+      mutationId: "expense-reversal-mutation",
+      idempotencyKey: "expense-reversal-mutation",
+      businessId: "test-business",
+      type: "expense_reversal",
+      operation: "append",
+      payload: {
+        id: "expense-reversal-mutation",
+        expenseId: "expense-pending-reversal",
+        reversedAt,
+        reversedByUserId: "owner",
+        reversalReason: "Duplicate entry",
+      },
+      createdAtLocal: reversedAt,
+      status: "pending",
+      attemptCount: 0,
+      lastError: null,
+    });
+    serverGet.mockResolvedValue({
+      ok: true,
+      businessId: "test-business",
+      serverTime: "2026-09-20T10:06:00.000Z",
+      cursor: "expense-pull-cursor",
+      nextCursor: null,
+      hasMore: false,
+      entities: [{
+        entity: "expenses",
+        success: true,
+        records: [{
+          id: "expense-pending-reversal",
+          branch_id: null,
+          category: "Transport",
+          amount: 25,
+          note: null,
+          created_at: "2026-09-20T09:00:00.000Z",
+          created_by_user_id: "owner",
+          reversed_at: null,
+          reversed_by_user_id: null,
+          reversal_reason: null,
+        }],
+        lastSuccessfulPullAt: "2026-09-20T10:06:00.000Z",
+        error: null,
+      }],
+    });
+
+    const result = await preloadSessionData(true, "manual");
+
+    expect(result.fullySynced).toBe(true);
+    expect(await db.expenses.get("expense-pending-reversal")).toMatchObject({
+      reversedAt,
+      reversedByUserId: "owner",
+      reversalReason: "Duplicate entry",
+    });
+  });
+
+  it("applies authoritative category, void, and expense reversal updates from a pull", async () => {
+    const voidedAt = "2026-09-20T10:05:00.000Z";
+    serverGet.mockResolvedValue({
+      ok: true,
+      businessId: "test-business",
+      serverTime: "2026-09-20T10:06:00.000Z",
+      cursor: "updated-records-cursor",
+      nextCursor: null,
+      hasMore: false,
+      entities: [
+        {
+          entity: "categories",
+          success: true,
+          records: [{ id: "category-updated", name: "New name", created_at: "2026-09-19T10:00:00.000Z", updated_at: "2026-09-20T10:05:00.000Z" }],
+          lastSuccessfulPullAt: "2026-09-20T10:06:00.000Z",
+          error: null,
+        },
+        {
+          entity: "sales",
+          success: true,
+          records: [{
+            id: "sale-voided",
+            client_id: "sale-voided-client",
+            branch_id: "branch-1",
+            customer_id: null,
+            subtotal: 25,
+            discount: 0,
+            total: 25,
+            created_at_local: "2026-09-19T10:00:00.000Z",
+            created_at: "2026-09-19T10:00:00.000Z",
+            updated_at: voidedAt,
+            created_by_user_id: "owner",
+            voided_at: voidedAt,
+            items: [],
+            payments: [],
+          }],
+          lastSuccessfulPullAt: "2026-09-20T10:06:00.000Z",
+          error: null,
+        },
+        {
+          entity: "expenses",
+          success: true,
+          records: [{
+            id: "expense-reversed",
+            branch_id: null,
+            category: "Transport",
+            amount: 25,
+            note: null,
+            created_at: "2026-09-19T10:00:00.000Z",
+            updated_at: voidedAt,
+            created_by_user_id: "owner",
+            reversed_at: voidedAt,
+            reversed_by_user_id: "owner",
+            reversal_reason: "Duplicate entry",
+          }],
+          lastSuccessfulPullAt: "2026-09-20T10:06:00.000Z",
+          error: null,
+        },
+      ],
+    });
+
+    const result = await preloadSessionData(true, "manual");
+
+    expect(result.fullySynced).toBe(true);
+    expect(await db.categories.get("category-updated")).toMatchObject({ name: "New name" });
+    expect(await db.sales.get("sale-voided")).toMatchObject({ voidedAt });
+    expect(await db.expenses.get("expense-reversed")).toMatchObject({
+      reversedAt: voidedAt,
+      reversedByUserId: "owner",
+      reversalReason: "Duplicate entry",
+    });
+  });
+
   it("uses the last completed cursor so a later device pull receives newer records", async () => {
     serverGet
       .mockResolvedValueOnce({
@@ -179,6 +328,94 @@ describe("preloadSessionData diagnostics", () => {
       lastCompletePullAt: "2026-09-20T10:06:00.000Z",
       lastPullTrigger: "poll",
       lastServerContactAt: expect.any(String),
+    });
+  });
+
+  it("restarts once from a full pull when the saved server cursor is invalid", async () => {
+    await db.syncPullState.put({
+      id: "test-business:session",
+      businessId: "test-business",
+      cursor: "stale-cursor",
+      startedAt: null,
+      completedAt: null,
+      pagesFetched: 0,
+      entityCounts: {},
+      partialErrors: [],
+      lastCompletePullAt: null,
+      lastPullTrigger: null,
+      lastInvalidationReceivedAt: null,
+      lastServerContactAt: null,
+      lastSuccessfulPushAt: null,
+    });
+    serverGet
+      .mockResolvedValueOnce({
+        ok: true,
+        businessId: "test-business",
+        serverTime: "2026-09-20T10:00:00.000Z",
+        cursor: null,
+        nextCursor: "expired-continuation",
+        hasMore: true,
+        entities: [{
+          entity: "products",
+          success: true,
+          records: [{
+            id: "p-staged",
+            name: "Must not partially apply",
+            sku: "STAGED",
+            cost_price: 1,
+            sell_price: 2,
+            unit_label: "piece",
+            expiry_tracking: "off",
+            expiry_date: null,
+            low_stock_threshold: null,
+            version: 1,
+            updated_at: "2026-09-20T09:59:00.000Z",
+          }],
+          lastSuccessfulPullAt: "2026-09-20T10:00:00.000Z",
+          error: null,
+        }],
+      })
+      .mockRejectedValueOnce(new BackendRequestError(400, "INVALID_CURSOR", "A complete refresh is required."))
+      .mockResolvedValueOnce({
+        ok: true,
+        businessId: "test-business",
+        serverTime: "2026-09-20T10:00:00.000Z",
+        cursor: "fresh-cursor",
+        nextCursor: null,
+        hasMore: false,
+        entities: [{
+          entity: "products",
+          success: true,
+          records: [{
+            id: "p-full",
+            name: "Recovered full snapshot",
+            sku: "FULL",
+            cost_price: 1,
+            sell_price: 2,
+            unit_label: "piece",
+            expiry_tracking: "off",
+            expiry_date: null,
+            low_stock_threshold: null,
+            version: 1,
+            updated_at: "2026-09-20T09:59:30.000Z",
+          }],
+          lastSuccessfulPullAt: "2026-09-20T10:00:00.000Z",
+          error: null,
+        }],
+      });
+
+    const result = await preloadSessionData(true, "manual");
+
+    expect(result.fullySynced).toBe(true);
+    expect(serverGet).toHaveBeenCalledTimes(3);
+    expect(serverGet.mock.calls[0][0]).toBe("/api/sync/pull?cursor=stale-cursor");
+    expect(serverGet.mock.calls[1][0]).toBe("/api/sync/pull?cursor=expired-continuation");
+    expect(serverGet.mock.calls[2][0]).toBe("/api/sync/pull");
+    expect(await db.products.get("p-staged")).toBeUndefined();
+    expect(await db.products.get("p-full")).toMatchObject({ name: "Recovered full snapshot" });
+    expect(await db.syncPullState.get("test-business:session")).toMatchObject({
+      cursor: "fresh-cursor",
+      lastPullStatus: "success",
     });
   });
 

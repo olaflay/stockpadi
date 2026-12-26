@@ -174,7 +174,7 @@ async function preloadSessionDataOnce(force: boolean, trigger: SyncPullTrigger):
   const pullStateId = `${businessId}:session`;
   const priorState = await db.syncPullState.get(pullStateId);
   const restoreOwnerSensitiveData = localUser?.accountType !== "WORKER" && priorState?.workerCostReadModelsRedacted === true;
-  const initialCursor = restoreOwnerSensitiveData ? null : priorState?.cursor ?? null;
+  let initialCursor = restoreOwnerSensitiveData ? null : priorState?.cursor ?? null;
   const bypassBackoff = restoreOwnerSensitiveData || ["manual", "push-success", "online", "local-write", "realtime-reconnect", "resume", "service-worker"].includes(trigger)
     || (trigger === "online" && priorState?.lastPullErrorCode === "NETWORK_UNAVAILABLE");
   if (!bypassBackoff && priorState?.nextPullAttemptAt && priorState.nextPullAttemptAt > startedAt) {
@@ -188,6 +188,7 @@ async function preloadSessionDataOnce(force: boolean, trigger: SyncPullTrigger):
   const successfulPullAt = new Map<PullEntityName, string | null>();
   const pullStartedAt = new Date().toISOString();
   const pullStartedClock = Date.now();
+  let recoveredInvalidCursor = false;
   const isInvalidationTrigger = [
     "startup", "boot", "online", "auth", "focus", "resume", "local-write", "realtime",
     "realtime-reconnect", "service-worker", "retry", "reconciliation", "push-success",
@@ -209,40 +210,76 @@ async function preloadSessionDataOnce(force: boolean, trigger: SyncPullTrigger):
     lastSuccessfulPushAt: priorState?.lastSuccessfulPushAt ?? null,
   });
   try {
-    let response: SessionPullResponse;
-    do {
-      const rawResponse = await serverGet<unknown>(`${SYNC_ROUTES.pull}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
-      await db.syncPullState.update(pullStateId, { lastServerContactAt: new Date().toISOString() });
-      response = validateSessionPullResponse(rawResponse, businessId, localUser);
-      pagesFetched += 1;
-      for (const entity of response.entities ?? []) {
-        const entityName = entity.entity as PullEntityName;
-        if (!entity.success) {
-          const error = entity.error ?? { code: "PULL_FAILED", message: "Could not refresh this data." };
-          const result: PullEndpointResult = {
-            endpoint: SYNC_ROUTES.pull,
-            entity: entityName,
-            success: false,
-            lastSuccessfulPullAt: await previousSuccessfulPullAt(businessId, entityName),
-            error,
-            httpStatus: null,
-            recordsApplied: 0,
-          };
-          pulls.push(result);
-          partialErrors.push(`${entityName}:${error.code}`);
-          await storeDiagnostic(businessId, result, priorState?.pullRetryCount ?? 0);
-          continue;
+    let pullCompleted = false;
+    let response: SessionPullResponse | undefined;
+    while (!pullCompleted) {
+      let restartFromFullPull = false;
+      do {
+        let rawResponse: unknown;
+        try {
+          rawResponse = await serverGet<unknown>(`${SYNC_ROUTES.pull}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
+        } catch (error) {
+          if (cursor && !recoveredInvalidCursor && error instanceof BackendRequestError && error.code === "INVALID_CURSOR") {
+            // A stale/corrupt continuation cursor must not trap this tenant in
+            // the same 400 on every reconnect. No staged page has been applied
+            // yet, so restart safely from a full snapshot exactly once.
+            recoveredInvalidCursor = true;
+            initialCursor = null;
+            cursor = null;
+            response = undefined;
+            pagesFetched = 0;
+            pulls.length = 0;
+            partialErrors.length = 0;
+            stagedRecords.clear();
+            successfulPullAt.clear();
+            await db.syncPullState.update(pullStateId, {
+              cursor: null,
+              pagesFetched: 0,
+              entityCounts: {},
+              partialErrors: [],
+            });
+            restartFromFullPull = true;
+            break;
+          }
+          throw error;
         }
-        const existing = stagedRecords.get(entityName) ?? [];
-        stagedRecords.set(entityName, [...existing, ...entity.records]);
-        successfulPullAt.set(entityName, entity.lastSuccessfulPullAt);
+        await db.syncPullState.update(pullStateId, { lastServerContactAt: new Date().toISOString() });
+        response = validateSessionPullResponse(rawResponse, businessId, localUser);
+        pagesFetched += 1;
+        for (const entity of response.entities ?? []) {
+          const entityName = entity.entity as PullEntityName;
+          if (!entity.success) {
+            const error = entity.error ?? { code: "PULL_FAILED", message: "Could not refresh this data." };
+            const result: PullEndpointResult = {
+              endpoint: SYNC_ROUTES.pull,
+              entity: entityName,
+              success: false,
+              lastSuccessfulPullAt: await previousSuccessfulPullAt(businessId, entityName),
+              error,
+              httpStatus: null,
+              recordsApplied: 0,
+            };
+            pulls.push(result);
+            partialErrors.push(`${entityName}:${error.code}`);
+            await storeDiagnostic(businessId, result, priorState?.pullRetryCount ?? 0);
+            continue;
+          }
+          const existing = stagedRecords.get(entityName) ?? [];
+          stagedRecords.set(entityName, [...existing, ...entity.records]);
+          successfulPullAt.set(entityName, entity.lastSuccessfulPullAt);
+        }
+        if (partialErrors.length) {
+          const [dataset, code = "PULL_FAILED"] = partialErrors[0].split(":");
+          throw new PullProcessError(code, "One or more datasets could not be refreshed.", dataset);
+        }
+        cursor = response.nextCursor ?? response.cursor;
+      } while (response?.hasMore === true);
+      if (!restartFromFullPull) {
+        if (!response) throw new PullProcessError("PULL_INVALID_RESPONSE", "The server returned no completed sync page.", "session");
+        pullCompleted = true;
       }
-      if (partialErrors.length) {
-        const [dataset, code = "PULL_FAILED"] = partialErrors[0].split(":");
-        throw new PullProcessError(code, "One or more datasets could not be refreshed.", dataset);
-      }
-      cursor = response.nextCursor ?? response.cursor;
-    } while (response.hasMore);
+    }
+    if (!response) throw new PullProcessError("PULL_INVALID_RESPONSE", "The server returned no completed sync page.", "session");
 
     // Apply inventory last. A valid stock projection is never committed when
     // another dataset failed validation or application in the same pull.
@@ -694,7 +731,17 @@ async function applyProducts(records: unknown[], businessId: string): Promise<nu
 }
 
 async function applyExpenses(records: unknown[], businessId: string): Promise<number> {
-  const protectedIds = await pendingIds(businessId, "expense");
+  const activeOutbox = await db.outbox.toArray();
+  const protectedIds = new Set<string>();
+  for (const item of activeOutbox) {
+    if (item.businessId !== businessId || !PROTECTED_OUTBOX_STATUSES.includes(item.status)) continue;
+    if (item.type === "expense_reversal" && isRecord(item.payload) && typeof item.payload.expenseId === "string") {
+      protectedIds.add(item.payload.expenseId);
+    } else if (item.type === "expense") {
+      const payloadId = isRecord(item.payload) && typeof item.payload.id === "string" ? item.payload.id : undefined;
+      protectedIds.add(item.entityId ?? payloadId ?? item.clientId);
+    }
+  }
   const expenses = (records as Array<Record<string, unknown>>).filter((expense) => !protectedIds.has(String(expense.id)));
   await db.expenses.bulkPut(expenses.map((expense) => ({
     id: expense.id as string,

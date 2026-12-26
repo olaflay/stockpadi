@@ -333,28 +333,48 @@ describe("Offline-to-Online Synchronization Pipeline & Express Dashboard Read La
     // 2. Simulate Mid-Push failure: server receives push and records idempotency key,
     // but connection abruptly drops before client gets the 200 OK.
     let pushAttempts = 0;
+    const committedServerSales = new Set<string>();
+    const committedServerPayments = new Set<string>();
+    const committedServerMovements = new Set<string>();
     fetchSpy.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes("/api/sync/push")) {
         pushAttempts++;
-        if (pushAttempts === 1) {
-          // Drop connection
-          throw new TypeError("Failed to fetch: Network connection lost mid-stream");
-        }
-        // Second attempt: succeeds
         const body = init?.body ? JSON.parse(init.body as string) : {};
         const batch = body?.batch || [];
+        const results = batch.map((item: {
+          client_id: string;
+          mutation_id?: string;
+          idempotency_key: string;
+          type: string;
+          payload: { id?: string; clientId?: string; items?: Array<{ movementClientId?: string }> };
+        }) => {
+          const wasCommitted = committedIdempotencyKeys.has(item.idempotency_key);
+          if (!wasCommitted) {
+            committedIdempotencyKeys.add(item.idempotency_key);
+            if (item.type === "sale") {
+              const saleId = item.payload.clientId ?? item.payload.id ?? item.client_id;
+              committedServerSales.add(saleId);
+              for (const [index, saleItem] of (item.payload.items ?? []).entries()) {
+                if (saleItem.movementClientId) committedServerMovements.add(saleItem.movementClientId);
+                committedServerPayments.add(`${saleId}:${index}`);
+              }
+            }
+          }
+          return {
+            clientId: item.client_id,
+            mutationId: item.mutation_id,
+            status: wasCommitted ? "skipped" : "applied",
+          };
+        });
+        if (pushAttempts === 1) {
+          // The server-side transaction committed, but its response was lost.
+          throw new TypeError("Failed to fetch: Network connection lost mid-stream");
+        }
         return {
           ok: true,
           status: 200,
           headers: new Headers({ "x-build-version": "1.0.0" }),
-          json: () =>
-            Promise.resolve({
-              results: batch.map((item: { client_id: string; mutation_id?: string }) => ({
-                clientId: item.client_id,
-                mutationId: item.mutation_id,
-                status: "applied",
-              })),
-            }),
+          json: () => Promise.resolve({ results }),
         };
       }
       return { ok: true, status: 200, json: () => Promise.resolve({}) };
@@ -379,11 +399,16 @@ describe("Offline-to-Online Synchronization Pipeline & Express Dashboard Read La
     expect(recoveredDrain.drained).toBe(1);
     expect(recoveredDrain.pendingRemaining).toBe(0);
 
-    // Verify exactly 1 sale exists in database (0 duplicates)
-    const salesInDb = await db.sales.where("id").equals(sale.id).toArray();
-    expect(salesInDb).toHaveLength(1);
+    // The local sale remains singular, and the simulated server committed the
+    // sale, payment, and stock movement only once despite the lost response.
+    const localSales = await db.sales.where("id").equals(sale.id).toArray();
+    expect(localSales).toHaveLength(1);
+    expect(committedServerSales).toEqual(new Set([sale.id]));
+    expect(committedServerPayments).toHaveLength(1);
+    expect(committedServerMovements).toEqual(new Set([sale.items[0].movementClientId]));
+    expect(committedIdempotencyKeys).toEqual(new Set([originalIdempotencyKey]));
 
-    // Verify exactly 1 stock movement for this sale was recorded (0 duplicate deductions)
+    // Verify exactly 1 local stock movement for this sale was recorded.
     const allMovements = await db.stockMovements.where("businessId").equals(BUSINESS_ID).toArray();
     const movements = allMovements.filter((m) => m.sourceReferenceId === sale.id);
     expect(movements).toHaveLength(1);

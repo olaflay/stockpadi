@@ -67,12 +67,13 @@ describe("Blocker B1 — void_sale payment leg reversal", () => {
     expect(voidResult.rows[0].void_sale.reversedMovements).toBe(1);
 
     // 6. Verify sale is marked voided
-    const saleCheck = await db.query<{ voided_at: string | null; void_reason: string }>(
-      `select voided_at, void_reason from public.sales where id = $1;`,
+    const saleCheck = await db.query<{ voided_at: string | null; void_reason: string; updated_at: string }>(
+      `select voided_at, void_reason, updated_at from public.sales where id = $1;`,
       [saleId]
     );
     expect(saleCheck.rows[0].voided_at).not.toBeNull();
     expect(saleCheck.rows[0].void_reason).toBe("Customer returned goods");
+    expect(Date.parse(saleCheck.rows[0].updated_at)).toBeGreaterThanOrEqual(Date.parse(saleCheck.rows[0].voided_at!));
 
     // 7. Verify stock reversal created
     const stockReversals = await db.query<{ quantity_delta: number; source: string }>(

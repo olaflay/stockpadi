@@ -166,9 +166,9 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
   await pullEntity(entities, "categories", async () => {
     if (!hasCapability(context, "VIEW_PRODUCTS")) return skip("categories");
     allow("categories");
-    let query = db.from("categories").select("id, name, created_at").eq("business_id", context.businessId).lte("created_at", cursor.upperWatermark).order("created_at").order("id").limit(PAGE_SIZE + 1);
+    let query = db.from("categories").select("id, name, created_at, updated_at").eq("business_id", context.businessId).lte("updated_at", cursor.upperWatermark).order("updated_at").order("id").limit(PAGE_SIZE + 1);
     const position = cursor.positions.categories;
-    if (isTimestampPosition(position)) query = query.or(`created_at.gt.${position.time},and(created_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("created_at", cursor.lowerWatermark);
+    if (isTimestampPosition(position)) query = query.or(`updated_at.gt.${position.time},and(updated_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("updated_at", cursor.lowerWatermark);
     const { data, error } = await query; if (error) throw new HttpError(500, "CATEGORIES_LOAD_FAILED", error.message);
     const page = takePage(cursor, "categories", data ?? [], position); more.push(page.hasMore); return page.records;
   });
@@ -261,13 +261,13 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
     const canViewBranchSales = hasCapability(context, "VIEW_BRANCH_SALES");
     if (context.accountType === "WORKER" && ((!canViewOwnSales && !canViewBranchSales) || !hasCapability(context, "VIEW_RECEIPTS"))) return skip("sales");
     allow("sales");
-    let query = db.from("sales").select("id, client_id, branch_id, customer_id, subtotal, discount, total, created_at_local, created_at, created_by_user_id, voided_at").eq("business_id", context.businessId).lte("created_at", cursor.upperWatermark).order("created_at").order("id").limit(PAGE_SIZE + 1);
+    let query = db.from("sales").select("id, client_id, branch_id, customer_id, subtotal, discount, total, created_at_local, created_at, updated_at, created_by_user_id, voided_at").eq("business_id", context.businessId).lte("updated_at", cursor.upperWatermark).order("updated_at").order("id").limit(PAGE_SIZE + 1);
     if (context.accountType === "WORKER") {
       query = query.in("branch_id", context.branchIds);
       if (!canViewBranchSales) query = query.eq("created_by_user_id", actor.id);
     }
     const position = cursor.positions.sales;
-    if (isTimestampPosition(position)) query = query.or(`created_at.gt.${position.time},and(created_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("created_at", cursor.lowerWatermark);
+    if (isTimestampPosition(position)) query = query.or(`updated_at.gt.${position.time},and(updated_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("updated_at", cursor.lowerWatermark);
     const { data, error } = await query; if (error) throw new HttpError(500, "SALES_LOAD_FAILED", error.message);
     const page = takePage(cursor, "sales", data ?? [], position);
     const ids = page.records.map((row) => (row as { id: string }).id);
@@ -331,9 +331,10 @@ export async function pullSession(db: SupabaseClient, actor: User, requestedCurs
       if (entity === "expenses" && !hasCapability(context, "MANAGE_EXPENSES")) return skip("expenses");
       if (entity === "purchases" && !hasCapability(context, "RECEIVE_STOCK")) return skip("purchases");
       allow(entity);
-      let query = db.from(table).select(select).eq("business_id", context.businessId).lte("created_at", cursor.upperWatermark).order("created_at").order("id").limit(PAGE_SIZE + 1);
+      const timestampColumn = entity === "expenses" ? "updated_at" : "created_at";
+      let query = db.from(table).select(select).eq("business_id", context.businessId).lte(timestampColumn, cursor.upperWatermark).order(timestampColumn).order("id").limit(PAGE_SIZE + 1);
       const position = cursor.positions[entity];
-      if (isTimestampPosition(position)) query = query.or(`created_at.gt.${position.time},and(created_at.eq.${position.time},id.gt.${position.id})`); else query = query.gt("created_at", cursor.lowerWatermark);
+      if (isTimestampPosition(position)) query = query.or(`${timestampColumn}.gt.${position.time},and(${timestampColumn}.eq.${position.time},id.gt.${position.id})`); else query = query.gt(timestampColumn, cursor.lowerWatermark);
       const { data, error } = await query; if (error) throw new HttpError(500, `${entity.toUpperCase()}_LOAD_FAILED`, error.message);
       const page = takePage(cursor, entity, data ?? [], position);
       if (entity === "purchases") {
