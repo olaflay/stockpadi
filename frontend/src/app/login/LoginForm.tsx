@@ -11,9 +11,9 @@ import { WORKER_CAPABILITIES, type WorkerCapability } from "@/features/auth/auth
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { RippleButton } from "@/components/ui/Ripple";
 import { GoogleIcon } from "@/components/ui/GoogleIcon";
-import { WelcomeIllustration } from "@/components/illustrations/WelcomeIllustration";
 import { TextInput } from "@/components/ui/TextInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthErrorBanner, AuthOfflineBanner, PasswordInput } from "@/components/auth/AuthFormParts";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { BackendError, callBackend } from "@/features/auth/backend-client";
@@ -185,114 +185,100 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="auth-viewport mx-auto flex w-full max-w-md flex-col">
-      <div className="flex shrink-0 flex-col items-center gap-3 px-6 pt-8 pb-5 text-center">
-        <div
-          className="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container"
-          aria-hidden
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in to manage your shop"
+      scrollRef={formRegionRef}
+      footer={
+        <Link
+          href="/register"
+          className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-accent hover:underline"
         >
-          <WelcomeIllustration className="h-11 w-11" />
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-            Welcome back
-          </h1>
-          <p className="text-sm text-on-surface-muted">
-            Sign in to manage your shop
-          </p>
-        </div>
-      </div>
+          Create a business account
+        </Link>
+      }
+    >
+      {!isOnline && <AuthOfflineBanner message="Sign-in needs a connection. Your details will stay here." />}
+      {error && <AuthErrorBanner ref={errorRef} id="login-form-error" message={error} />}
 
-      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-5 pb-8 sm:px-6">
-        {!isOnline && <AuthOfflineBanner message="Sign-in needs a connection. Your details will stay here." />}
-        {error && <AuthErrorBanner ref={errorRef} id="login-form-error" message={error} />}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSignIn();
+        }}
+        className="flex flex-col gap-4"
+      >
+        {GOOGLE_AUTH_ENABLED && (
+          <>
+            <RippleButton
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={busy}
+              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-surface-container px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50"
+            >
+              <GoogleIcon />
+              Continue with Google
+            </RippleButton>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSignIn();
-          }}
-          className="flex flex-col gap-4"
-        >
-          {GOOGLE_AUTH_ENABLED && (
-            <>
-              <RippleButton
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={busy}
-                className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-surface-container px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50"
-              >
-                <GoogleIcon />
-                Continue with Google
-              </RippleButton>
-
-              <div className="flex w-full items-center gap-3 opacity-60">
-                <hr className="flex-1 border-outline-variant/40" />
-                <span className="text-xs font-medium text-on-surface-muted">or</span>
-                <hr className="flex-1 border-outline-variant/40" />
-              </div>
-            </>
-          )}
-
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-muted">
-                Email address
-              </span>
-              <TextInput
-                id="login-email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
-                autoCapitalize="none"
-                inputMode="email"
-                enterKeyHint="next"
-                aria-describedby={error ? "login-form-error" : undefined}
-              />
-            </label>
-
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="login-password" className="text-xs font-semibold text-on-surface-muted">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs font-semibold text-brand-accent no-underline hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <PasswordInput
-                id="login-password"
-                value={password}
-                onChange={setPassword}
-                autoComplete="current-password"
-                enterKeyHint="done"
-                ariaDescribedBy={error ? "login-form-error" : undefined}
-              />
+            <div className="flex w-full items-center gap-3 opacity-60">
+              <hr className="flex-1 border-outline-variant/40" />
+              <span className="text-xs font-medium text-on-surface-muted">or</span>
+              <hr className="flex-1 border-outline-variant/40" />
             </div>
+          </>
+        )}
+
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-on-surface-muted">
+              Email address
+            </span>
+            <TextInput
+              id="login-email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+              autoCapitalize="none"
+              inputMode="email"
+              enterKeyHint="next"
+              aria-describedby={error ? "login-form-error" : undefined}
+            />
+          </label>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="login-password" className="text-xs font-semibold text-on-surface-muted">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-brand-accent no-underline hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
+              id="login-password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+              enterKeyHint="done"
+              ariaDescribedBy={error ? "login-form-error" : undefined}
+            />
           </div>
+        </div>
 
-          <RippleButton
-            id="login-submit"
-            type="submit"
-            disabled={busy}
-            className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
-          >
-            {busy ? "Signing in…" : "Sign in"}
-          </RippleButton>
-
-          <Link
-            href="/register"
-            className="flex min-h-11 items-center justify-center rounded-full text-center text-sm font-semibold text-brand-accent hover:underline"
-          >
-            Create a business account
-          </Link>
-        </form>
-      </div>
+        <RippleButton
+          id="login-submit"
+          type="submit"
+          disabled={busy}
+          className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+        >
+          {busy ? "Signing in…" : "Sign in"}
+        </RippleButton>
+      </form>
 
       <ConfirmDialog
         isOpen={isApprovalModalOpen}
@@ -305,6 +291,6 @@ export default function LoginForm() {
         hideCancelButton
         icon={<Clock size={22} />}
       />
-    </div>
+    </AuthShell>
   );
 }

@@ -2,8 +2,10 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { AlertTriangle, CheckCircle2, KeyRound } from "lucide-react";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { RippleButton } from "@/components/ui/Ripple";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthErrorBanner, AuthOfflineBanner, PasswordInput } from "@/components/auth/AuthFormParts";
 import { useScrollToError } from "@/hooks/use-scroll-to-error";
 import { isPasswordPwned } from "@/lib/pwned-passwords";
@@ -79,99 +81,112 @@ export default function ResetPasswordForm() {
 
   if (success) {
     return (
-      <div className="auth-viewport mx-auto flex w-full max-w-md flex-col items-center justify-center px-6 text-center">
-        <h1 className="mb-2 text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-          Password updated
-        </h1>
-        <p className="mb-8 text-sm text-on-surface-muted">
-          Your password has been changed successfully.
-        </p>
+      <AuthShell
+        title="Password updated"
+        subtitle="Your password has been changed successfully."
+        badge={
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success-container text-on-success-container" aria-hidden>
+            <CheckCircle2 size={28} />
+          </div>
+        }
+      >
         <Link
           href="/login?force=true"
           className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
         >
           Sign in
         </Link>
-      </div>
+      </AuthShell>
     );
   }
 
   if (recoveryToken === null) {
-    return <p role="status" className="p-6 text-center text-sm text-on-surface-muted">Checking your reset link…</p>;
+    return (
+      <AuthShell
+        title="Checking your link"
+        subtitle="Just a moment while we verify your reset request."
+      >
+        <p role="status" className="py-4 text-center text-sm text-on-surface-muted">
+          Checking your reset link…
+        </p>
+      </AuthShell>
+    );
   }
 
   if (!recoveryToken || linkError) {
     return (
-      <div className="auth-viewport mx-auto flex w-full max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold text-on-surface">
-          Request a new reset link
-        </h1>
-        <p className="text-sm text-on-surface-muted">{linkError ?? "This reset link is missing, invalid, or expired."}</p>
+      <AuthShell
+        title="Request a new reset link"
+        subtitle={linkError ?? "This reset link is missing, invalid, or expired."}
+        badge={
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-container text-on-warning-container" aria-hidden>
+            <AlertTriangle size={28} />
+          </div>
+        }
+      >
         <Link
           href="/forgot-password"
-          className="inline-flex min-h-12 items-center rounded-full bg-brand-accent px-6 text-sm font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
+          className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand-accent px-6 text-sm font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
         >
           Send a new reset link
         </Link>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="auth-viewport mx-auto flex w-full max-w-md flex-col">
-      <div className="flex shrink-0 flex-col items-center gap-1 px-6 pt-10 pb-6 text-center">
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-          Create new password
-        </h1>
-        <p className="text-sm text-on-surface-muted">
-          Choose a strong password you can remember
-        </p>
-      </div>
+    <AuthShell
+      title="Create new password"
+      subtitle="Choose a strong password you can remember"
+      scrollRef={formRegionRef}
+      badge={
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container lg:hidden" aria-hidden>
+          <KeyRound size={26} />
+        </div>
+      }
+    >
+      {!isOnline && <AuthOfflineBanner message="Password change needs a connection. Your work will stay here." />}
+      {error && <AuthErrorBanner ref={errorRef} id="reset-password-error" message={error} />}
 
-      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-5 pb-10 sm:px-6">
-        {!isOnline && <AuthOfflineBanner message="Password change needs a connection. Your work will stay here." />}
-        {error && <AuthErrorBanner ref={errorRef} id="reset-password-error" message={error} />}
-
-        <form
-          method="post"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSubmit(e.currentTarget);
-          }}
-          className="flex flex-col gap-4"
-        >
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="reset-password" className="text-xs font-semibold text-on-surface-muted">
-                New password
-              </label>
-              <PasswordInput
-                id="reset-password"
-                name="password"
-                value={password}
-                onChange={setPassword}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                enterKeyHint="done"
-                ariaDescribedBy="reset-password-guidance"
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-              />
-              <div id="reset-password-guidance">
-                <PasswordGuidance password={password} active={passwordFocused} />
-              </div>
+      <form
+        method="post"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit(e.currentTarget);
+        }}
+        className="flex flex-col gap-4"
+      >
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="reset-password" className="text-xs font-semibold text-on-surface-muted">
+              New password
+            </label>
+            <PasswordInput
+              id="reset-password"
+              name="password"
+              value={password}
+              onChange={setPassword}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              enterKeyHint="done"
+              ariaDescribedBy="reset-password-guidance"
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={() => setPasswordFocused(false)}
+            />
+            <div id="reset-password-guidance">
+              <PasswordGuidance password={password} active={passwordFocused} />
             </div>
           </div>
+        </div>
 
-          <RippleButton
-            type="submit"
-            disabled={busy}
-            className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
-          >
-            {busy ? "Updating…" : "Reset password"}
-          </RippleButton>
-        </form>
-      </div>
-    </div>
+        <RippleButton
+          type="submit"
+          disabled={busy}
+          className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+        >
+          {busy ? "Updating…" : "Reset password"}
+        </RippleButton>
+      </form>
+    </AuthShell>
   );
 }

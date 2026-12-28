@@ -28,6 +28,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CheckCircle2, Clock, Mail } from "lucide-react";
 import { db, SESSION_SINGLETON_ID } from "@/lib/db";
 import { RippleButton } from "@/components/ui/Ripple";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { getBrandingConfig } from "@/config/branding";
 import { signOut } from "@/features/auth/logout";
 import { callBackend, BackendError } from "@/features/auth/backend-client";
@@ -137,109 +138,98 @@ export default function PendingApprovalPage() {
 
   if (!resolved || resolved.kind !== "active") {
     return (
-      <div className="flex min-h-dvh w-full flex-col items-center justify-center p-6">
-        <div className="w-full max-w-md flex flex-col gap-3">
-          <Skeleton className="h-12 w-12 rounded-full mx-auto" />
-          <Skeleton className="h-6 w-48 mx-auto" />
-          <Skeleton className="h-4 w-64 mx-auto" />
+      <AuthShell
+        title="Under review"
+        subtitle="Checking your store approval status..."
+      >
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-14 w-full rounded-2xl" />
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center justify-center p-6 bg-surface-container/20">
-      <div className="w-full max-w-md flex flex-col gap-6">
-
-        {/* Progress indicator — email verification precedes approval */}
+    <AuthShell
+      title="Under review"
+      subtitle="Your email is verified. We are reviewing your store profile now. Approval usually takes under 24 hours."
+      badge={
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-container text-on-warning-container" aria-hidden>
+          <Clock size={28} />
+        </div>
+      }
+      footer={
+        <RippleButton
+          type="button"
+          onClick={async () => {
+            await signOut();
+            router.replace("/login?force=true");
+          }}
+          className="inline-flex min-h-[var(--touch-target-min)] items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-accent hover:underline"
+        >
+          Sign out / Switch account
+        </RippleButton>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {/* Progress indicator */}
         <div className="flex items-center gap-2 text-[length:var(--font-size-caption)] text-on-surface-muted">
-          <div className="flex items-center gap-1.5 opacity-50">
-            <span className="h-5 w-5 rounded-full bg-brand-accent flex items-center justify-center text-brand-accent-contrast text-[length:var(--font-size-caption)]">
+          <div className="flex items-center gap-1.5 opacity-60">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-accent text-brand-accent-contrast">
               <CheckCircle2 className="h-3 w-3" />
             </span>
             <span className="line-through">Account</span>
           </div>
           <div className="h-px flex-1 bg-brand-accent/40" />
           <div className="flex items-center gap-1.5">
-            <span className="h-5 w-5 rounded-full bg-brand-accent flex items-center justify-center text-brand-accent-contrast text-[length:var(--font-size-caption)] font-bold">2</span>
-            <span className="font-semibold text-brand-accent">Admin approval</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-accent text-[length:var(--font-size-caption)] font-bold text-brand-accent-contrast">2</span>
+            <span className="font-semibold text-brand-accent">Approval</span>
           </div>
-          <div className="h-px flex-1 bg-border" />
-          <div className="flex items-center gap-1.5 opacity-40">
-            <span className="h-5 w-5 rounded-full border border-border flex items-center justify-center text-[length:var(--font-size-caption)] font-bold">3</span>
-            <span>Email</span>
-          </div>
-          <div className="h-px flex-1 bg-border" />
-          <div className="flex items-center gap-1.5 opacity-40">
-            <span className="h-5 w-5 rounded-full border border-border flex items-center justify-center text-[length:var(--font-size-caption)] font-bold">4</span>
+          <div className="h-px flex-1 bg-outline-variant/40" />
+          <div className="flex items-center gap-1.5 opacity-45">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-container-high text-[length:var(--font-size-caption)] font-bold">3</span>
             <span>Start</span>
           </div>
         </div>
 
-        {/* Main card */}
-        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-6 flex flex-col items-center gap-4 text-center shadow-[var(--shadow-elevation-1)]">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-warning-container text-on-warning-container">
-            <Clock size={28} aria-hidden />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-[length:var(--font-size-title-lg)] font-bold text-on-surface">
-              Under Review
-            </h1>
-            <p className="text-[length:var(--font-size-body)] text-on-surface-muted leading-relaxed">
-              Your email is verified. We are reviewing your store profile now.
-              Approval usually takes under 24 hours.
-            </p>
-          </div>
-
+        <div className="flex flex-col gap-4 rounded-2xl bg-surface-container p-5">
           {/* Checklist */}
-          <div className="w-full flex flex-col gap-2 text-left mt-1">
-            <div className="flex items-center gap-2 text-[length:var(--font-size-body)]">
-              <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden />
+          <div className="flex flex-col gap-2.5 text-left">
+            <div className="flex items-center gap-2.5 text-[length:var(--font-size-body)]">
+              <CheckCircle2 size={16} className="shrink-0 text-success" aria-hidden />
               <span className="text-on-surface">Account created</span>
             </div>
-            <div className="flex items-center gap-2 text-[length:var(--font-size-body)]">
-              <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden />
+            <div className="flex items-center gap-2.5 text-[length:var(--font-size-body)]">
+              <CheckCircle2 size={16} className="shrink-0 text-success" aria-hidden />
               <span className="text-on-surface">Email verified</span>
             </div>
-            <div className="flex items-center gap-2 text-[length:var(--font-size-body)]">
-              <span className="h-4 w-4 rounded-full border border-border flex items-center justify-center text-[length:var(--font-size-caption)] font-bold text-on-surface-muted" aria-hidden>3</span>
+            <div className="flex items-center gap-2.5 text-[length:var(--font-size-body)]">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-warning-container text-[10px] font-bold text-on-warning-container" aria-hidden>3</span>
               <span className="text-on-surface-muted">Waiting for admin approval</span>
             </div>
           </div>
 
-          {/* Contact */}
-          <div className="w-full rounded-[var(--radius-card)] bg-surface-container/60 px-4 py-3 flex items-start gap-3 text-left">
-            <Mail size={16} className="text-brand-accent shrink-0 mt-0.5" aria-hidden />
-            <p className="text-[length:var(--font-size-body)] text-on-surface-muted leading-snug">
-              Need help? Email{" "}
-              <a
-                href={`mailto:${getBrandingConfig().supportEmail}`}
-                className="text-brand-accent font-semibold hover:underline"
-              >
-                {getBrandingConfig().supportEmail}
-              </a>
-            </p>
-          </div>
+          {getBrandingConfig().supportEmail && (
+            <div className="flex items-start gap-3 rounded-xl bg-surface-container-low px-4 py-3 text-left">
+              <Mail size={16} className="mt-0.5 shrink-0 text-brand-accent" aria-hidden />
+              <p className="text-[length:var(--font-size-body)] leading-snug text-on-surface-muted">
+                Need help? Email{" "}
+                <a
+                  href={`mailto:${getBrandingConfig().supportEmail}`}
+                  className="font-semibold text-brand-accent hover:underline"
+                >
+                  {getBrandingConfig().supportEmail}
+                </a>
+              </p>
+            </div>
+          )}
 
-          <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">
+          <p className="text-center text-[length:var(--font-size-caption)] text-on-surface-muted">
             This page checks for approval automatically every minute.
           </p>
         </div>
-
-        <div className="text-center">
-          <RippleButton
-            type="button"
-            onClick={async () => {
-              await signOut();
-              router.replace("/login?force=true");
-            }}
-            className="text-[length:var(--font-size-body)] font-semibold text-brand-accent hover:underline min-h-[var(--touch-target-min)] px-2"
-          >
-            Sign out / Switch account
-          </RippleButton>
-        </div>
       </div>
-    </div>
+    </AuthShell>
   );
 }

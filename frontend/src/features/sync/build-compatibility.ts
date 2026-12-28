@@ -2,7 +2,9 @@ import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { notifyPwaUpdateRequired } from "@/lib/pwa-update-events";
 
 const VERSION_CHECK_TIMEOUT_MS = 3_500;
-const VERSION_CHECK_TTL_MS = 5_000;
+// Every API response also carries compatibility headers. Avoid a separate
+// version request on each focus, resume, and sync cycle during a deployment.
+const VERSION_CHECK_TTL_MS = 60_000;
 
 interface BackendVersion {
   build?: string;

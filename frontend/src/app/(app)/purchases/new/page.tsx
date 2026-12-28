@@ -232,7 +232,7 @@ function NewPurchaseContent() {
                 : "bg-surface-container text-on-surface hover:bg-surface-container-high"
             }`}
           >
-            Pick date
+            Pick date…
           </button>
         </div>
         {dateOption === "custom" && (

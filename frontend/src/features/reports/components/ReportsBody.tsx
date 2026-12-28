@@ -153,36 +153,6 @@ export function ReportsBody({
   ];
   const paymentMixSum = paymentMix.reduce((sum, entry) => sum + entry.amount, 0);
 
-  const attentionItems = [
-    profitMetrics.unavailableCostLines > 0
-      ? {
-          label: "Profit needs cost history",
-          detail: `${profitMetrics.unavailableCostLines} sale line${profitMetrics.unavailableCostLines === 1 ? "" : "s"} have no recorded cost. Changing product costs cannot repair historical profit.`,
-          href: "/sales",
-          action: "View sales history",
-          tone: "warning" as const,
-        }
-      : null,
-    lowStockProducts.length > 0
-      ? {
-          label: `${lowStockProducts.length} item${lowStockProducts.length === 1 ? "" : "s"} running low`,
-          detail: "Restock before these items interrupt sales.",
-          href: "/purchases",
-          action: "Restock items",
-          tone: "danger" as const,
-        }
-      : null,
-    totalCreditSales > 0
-      ? {
-          label: `${formatCurrency(totalCreditSales)} sold on credit`,
-          detail: "Some may already be repaid. Check customer balances for amounts still owed.",
-          href: "/contacts?tab=debtors",
-          action: "Review debtors",
-          tone: "credit" as const,
-        }
-      : null,
-  ].filter((item): item is NonNullable<typeof item> => item !== null);
-
   const maxDayRevenue = Math.max(1, ...dayOfWeekStats.map((d) => d.total));
   const peakDay = dayOfWeekStats.find((d) => d.total > 0 && d.total === maxDayRevenue);
 
@@ -316,38 +286,6 @@ export function ReportsBody({
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="rounded-[var(--radius-focus-block)] bg-surface-container-low p-4 sm:p-5" aria-labelledby="report-purpose-title">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-accent">Business snapshot</p>
-            <h2 id="report-purpose-title" className="mt-1 text-xl font-bold tracking-tight text-on-surface sm:text-2xl">Know what happened, then decide what to do next.</h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-on-surface-muted">Start with the summary. Use Sales to check the money made, and Stock to protect the money tied up in products.</p>
-          </div>
-          <div className="rounded-full bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface-muted">{PERIOD_LABELS[period]}</div>
-        </div>
-        {attentionItems.length > 0 ? (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {attentionItems.map((item) => (
-              <RippleLink key={item.label} href={item.href} className="group rounded-[var(--radius-card)] bg-surface p-3 transition-colors hover:bg-surface-container-high">
-                <div className="flex items-start gap-2">
-                  <span className={`mt-1 size-2 shrink-0 rounded-full ${item.tone === "danger" ? "bg-danger" : item.tone === "credit" ? "bg-credit" : "bg-warning"}`} aria-hidden />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-on-surface">{item.label}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-on-surface-muted">{item.detail}</p>
-                    <span className="mt-2 inline-flex text-xs font-semibold text-brand-accent group-hover:underline">{item.action} <ArrowRight size={13} className="ml-1" aria-hidden /></span>
-                  </div>
-                </div>
-              </RippleLink>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-4 flex items-center gap-2 rounded-[var(--radius-card)] bg-success-container px-3 py-2.5 text-sm text-on-success-container">
-            <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
-            <span>No low-stock or missing-cost flags in this summary.</span>
-          </div>
-        )}
-      </section>
-
       {/* Compact sticky report-type and period controls stay pinned under the page header while scrolling. */}
       <div
         data-sticky-filter-bar=""

@@ -145,7 +145,7 @@ async function executeSyncCycle(trigger: SyncPullTrigger, waitForLease = false):
     setCoordinatorPhase("idle");
   }, 12_000);
   try {
-    const build = await ensureBackendBuildCompatibility(true);
+    const build = await ensureBackendBuildCompatibility();
     if (!build.compatible) return null;
 
     const saleFastLane = trigger === "sale";

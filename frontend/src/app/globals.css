@@ -216,7 +216,7 @@ body {
   -webkit-overflow-scrolling: touch;
   scroll-padding-top: 1rem;
   scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
 }
 
 /* Keep scrollbars discoverable. Hide them only on explicitly marked horizontal rails. */

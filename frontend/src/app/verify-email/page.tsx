@@ -19,7 +19,9 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { MailCheck } from "lucide-react";
 import { db, SESSION_SINGLETON_ID } from "@/lib/db";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { EmailVerificationCard } from "@/features/auth/EmailVerificationCard";
 import { signOut } from "@/features/auth/logout";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -55,15 +57,15 @@ export default function VerifyEmailPage() {
 
   if (!resolved || resolved.kind !== "active") {
     return (
-      <div className="flex min-h-dvh w-full flex-col items-center justify-center p-6 bg-surface">
-        <div className="w-full max-w-sm flex flex-col gap-4 items-center">
-          <Skeleton className="h-14 w-14 rounded-2xl" />
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-4 w-56" />
-          <Skeleton className="h-14 w-full rounded-xl mt-4" />
+      <AuthShell
+        title="Verify your email"
+        subtitle="Enter or paste the 6-digit code from your email."
+      >
+        <div className="w-full flex flex-col gap-4 items-center">
+          <Skeleton className="h-14 w-full rounded-xl" />
           <Skeleton className="h-12 w-full rounded-xl" />
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
@@ -72,31 +74,39 @@ export default function VerifyEmailPage() {
   }
 
   return (
-    <main className="flex min-h-dvh w-full flex-col items-center justify-center p-4 sm:p-6 bg-surface">
-      <div className="w-full max-w-sm flex flex-col gap-6 items-center">
-        <EmailVerificationCard
-          userId={resolved.user.id}
-          onSuccess={() => {
-            void resolvePostLoginDestination({
-              accountType: "BUSINESS_OWNER",
-              businessId: resolved.user.businessId,
-              businessStatus: resolved.user.businessStatus,
-              emailVerified: true,
-            }).then((destination) => router.replace(destination));
-          }}
-        />
-
+    <AuthShell
+      title="Verify your email"
+      subtitle="Enter or paste the 6-digit code from your email."
+      badge={
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container lg:hidden" aria-hidden>
+          <MailCheck size={26} />
+        </div>
+      }
+      footer={
         <button
           type="button"
           onClick={async () => {
             await signOut();
             router.replace("/login?force=true");
           }}
-          className="text-[length:var(--font-size-body)] text-on-surface-muted hover:text-on-surface transition-colors py-2 min-h-[var(--touch-target-min)]"
+          className="inline-flex min-h-[var(--touch-target-min)] items-center justify-center rounded-full px-4 text-sm font-semibold text-on-surface-muted transition-colors hover:text-on-surface hover:underline"
         >
           Use a different account
         </button>
-      </div>
-    </main>
+      }
+    >
+      <EmailVerificationCard
+        userId={resolved.user.id}
+        hideHeader
+        onSuccess={() => {
+          void resolvePostLoginDestination({
+            accountType: "BUSINESS_OWNER",
+            businessId: resolved.user.businessId,
+            businessStatus: resolved.user.businessStatus,
+            emailVerified: true,
+          }).then((destination) => router.replace(destination));
+        }}
+      />
+    </AuthShell>
   );
 }

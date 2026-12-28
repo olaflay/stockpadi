@@ -10,6 +10,7 @@ import {
   Mail,
   Megaphone,
   PackageMinus,
+  RefreshCw,
 } from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -34,6 +35,7 @@ const ALERT_ICONS: Record<AlertType, React.ElementType> = {
   customer_credit: HandCoins,
   broadcast: Megaphone,
   direct: Mail,
+  pwa_update: RefreshCw,
 };
 
 function getAlertTone(alert: Alert): { iconBg: string; tagBg: string } {
@@ -67,6 +69,12 @@ function getAlertTone(alert: Alert): { iconBg: string; tagBg: string } {
       tagBg: "bg-surface-container-high text-on-surface-muted",
     };
   }
+  if (alert.type === "pwa_update") {
+    return {
+      iconBg: "bg-brand-container text-on-brand-container",
+      tagBg: "bg-brand-container/80 text-on-brand-container",
+    };
+  }
   return {
     iconBg: "bg-surface-container-high text-on-surface-muted",
     tagBg: "bg-surface-container-high text-on-surface-muted",
@@ -80,6 +88,7 @@ function getSenderLabel(alert: Alert): string {
   if (alert.type === "low_stock") return "Stock alert";
   if (alert.type === "expiring") return "Expiry alert";
   if (alert.type === "customer_credit") return "Credit balance";
+  if (alert.type === "pwa_update") return "App update";
   return "Sync status";
 }
 
@@ -361,9 +370,15 @@ export default function AlertsPage() {
                 Close
               </button>
               {activeAlert.href && (
-                <RippleLink
+                  <RippleLink
                   href={activeAlert.href}
-                  onClick={() => setActiveAlert(null)}
+                  onClick={(event) => {
+                    if (activeAlert.type === "pwa_update") {
+                      event.preventDefault();
+                      window.dispatchEvent(new CustomEvent("stockpadi:pwa-open-update"));
+                    }
+                    setActiveAlert(null);
+                  }}
                   className="inline-flex min-h-11 items-center justify-center rounded-full bg-brand-accent px-5 text-sm font-semibold text-brand-accent-contrast transition-all hover:brightness-105"
                 >
                   {activeAlert.actionLabel ?? "Open"}

@@ -10,7 +10,7 @@ import {
 } from "@/features/inventory/product-insights";
 import { getAllCustomerCreditBalances } from "@/features/customers/credit";
 
-export type AlertType = "low_stock" | "expiring" | "unsynced" | "customer_credit" | "broadcast" | "direct";
+export type AlertType = "low_stock" | "expiring" | "unsynced" | "customer_credit" | "broadcast" | "direct" | "pwa_update";
 
 export interface Alert {
   id: string;
@@ -41,6 +41,20 @@ export async function getAlerts(unsyncedCount: number, options: AlertQueryOption
   const alerts: Alert[] = [];
   const branchScope = options.branchScope ?? null;
   const lowStockOnly = options.lowStockOnly ?? false;
+
+  if (!lowStockOnly && typeof window !== "undefined" && window.localStorage.getItem("stockpadi-pwa-update-pending-v1") === "1") {
+    alerts.push({
+      id: "pwa-update",
+      type: "pwa_update",
+      title: "App update ready",
+      description: "Update when you are ready. Your current work can continue safely.",
+      href: "#update-app",
+      badgeLabel: "App update",
+      actionLabel: "Update now",
+      createdAt: new Date().toISOString(),
+      priority: 1,
+    });
+  }
 
   // A worker without an assigned branch must not see another branch's stock.
   if (Array.isArray(branchScope) && branchScope.length === 0) return alerts;

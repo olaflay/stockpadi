@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { RippleButton } from "@/components/ui/Ripple";
 import { TextInput } from "@/components/ui/TextInput";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthErrorBanner, AuthOfflineBanner } from "@/components/auth/AuthFormParts";
 import { useScrollToError } from "@/hooks/use-scroll-to-error";
 import { useAuthFieldVisibility } from "@/hooks/use-auth-field-visibility";
@@ -49,82 +50,78 @@ export default function ForgotPasswordForm() {
 
   if (success) {
     return (
-      <div className="auth-viewport mx-auto flex w-full max-w-md flex-col items-center justify-center px-6 text-center">
-        <h1 className="mb-2 text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-          Check your email
-        </h1>
-        <p className="mb-8 text-sm text-on-surface-muted">
-          If an account exists for that email, you&apos;ll get a reset link. Check spam if you don&apos;t see it.
-        </p>
+      <AuthShell
+        title="Check your email"
+        subtitle="If an account exists for that email, you'll get a reset link. Check spam if you don't see it."
+        badge={
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success-container text-on-success-container" aria-hidden>
+            <MailCheck size={28} />
+          </div>
+        }
+      >
         <Link
           href="/login"
           className="flex min-h-12 w-full items-center justify-center rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast no-underline transition-all hover:brightness-105"
         >
           Return to sign in
         </Link>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="auth-viewport mx-auto flex w-full max-w-md flex-col">
-      <div className="flex shrink-0 flex-col items-center gap-1 px-6 pt-10 pb-6 text-center">
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-          Reset password
-        </h1>
-        <p className="text-sm text-on-surface-muted">
-          Enter your email to get a reset link
-        </p>
-      </div>
-
-      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-5 pb-10 sm:px-6">
-        {!isOnline && <AuthOfflineBanner message="Password reset needs a connection. Your email will stay here." />}
-        {error && <AuthErrorBanner ref={errorRef} id="forgot-password-error" message={error} />}
-
-        <form
-          method="post"
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSubmit(event.currentTarget);
-          }}
+    <AuthShell
+      title="Reset password"
+      subtitle="Enter your email to get a reset link"
+      scrollRef={formRegionRef}
+      footer={
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-on-surface-muted transition-colors hover:text-on-surface hover:underline"
         >
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-muted">
-                Email address
-              </span>
-              <TextInput
-                id="reset-email"
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
-                autoCapitalize="none"
-                inputMode="email"
-                enterKeyHint="done"
-                aria-describedby={error ? "forgot-password-error" : undefined}
-              />
-            </label>
-          </div>
+          <ArrowLeft size={16} aria-hidden />
+          Back to sign in
+        </Link>
+      }
+    >
+      {!isOnline && <AuthOfflineBanner message="Password reset needs a connection. Your email will stay here." />}
+      {error && <AuthErrorBanner ref={errorRef} id="forgot-password-error" message={error} />}
 
-          <RippleButton
-            type="submit"
-            disabled={busy}
-            className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
-          >
-            {busy ? "Sending…" : "Send reset link"}
-          </RippleButton>
+      <form
+        method="post"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit(event.currentTarget);
+        }}
+      >
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-on-surface-muted">
+              Email address
+            </span>
+            <TextInput
+              id="reset-email"
+              name="email"
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="email"
+              autoCapitalize="none"
+              inputMode="email"
+              enterKeyHint="done"
+              aria-describedby={error ? "forgot-password-error" : undefined}
+            />
+          </label>
+        </div>
 
-          <Link
-            href="/login"
-            className="flex min-h-11 items-center justify-center gap-2 rounded-full text-sm font-semibold text-on-surface-muted transition-colors hover:text-on-surface hover:underline"
-          >
-            <ArrowLeft size={16} aria-hidden />
-            Back to sign in
-          </Link>
-        </form>
-      </div>
-    </div>
+        <RippleButton
+          type="submit"
+          disabled={busy}
+          className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+        >
+          {busy ? "Sending…" : "Send reset link"}
+        </RippleButton>
+      </form>
+    </AuthShell>
   );
 }

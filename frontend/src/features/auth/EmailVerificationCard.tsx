@@ -13,9 +13,10 @@ const CODE_LENGTH = 6;
 interface EmailVerificationCardProps {
   userId: string;
   onSuccess?: () => void;
+  hideHeader?: boolean;
 }
 
-export function EmailVerificationCard({ userId, onSuccess }: EmailVerificationCardProps) {
+export function EmailVerificationCard({ userId, onSuccess, hideHeader = false }: EmailVerificationCardProps) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
@@ -120,14 +121,16 @@ export function EmailVerificationCard({ userId, onSuccess }: EmailVerificationCa
       aria-label="Email verification"
       className="w-full max-w-sm mx-auto"
     >
-      <div className="text-center mb-8">
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold text-on-surface mb-2">
-          Verify your email
-        </h1>
-        <p id="otp-instructions" className="text-[length:var(--font-size-body)] text-on-surface-muted">
-          Enter or paste the 6-digit code from your email.
-        </p>
-      </div>
+      {!hideHeader && (
+        <div className="text-center mb-8">
+          <h1 className="text-[length:var(--font-size-title-lg)] font-bold text-on-surface mb-2">
+            Verify your email
+          </h1>
+          <p id="otp-instructions" className="text-[length:var(--font-size-body)] text-on-surface-muted">
+            Enter or paste the 6-digit code from your email.
+          </p>
+        </div>
+      )}
 
       {error && (
         <div

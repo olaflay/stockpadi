@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
 import { ensureBackendBuildCompatibility } from "@/features/sync/build-compatibility";
-import { PWA_DATA_REFRESH_EVENT, PWA_DATABASE_BLOCKED_EVENT, PWA_DATABASE_READY_EVENT, PWA_UPDATE_REQUIRED_EVENT } from "@/lib/pwa-update-events";
+import { PWA_DATA_REFRESH_EVENT, PWA_DATABASE_BLOCKED_EVENT, PWA_DATABASE_READY_EVENT, PWA_OPEN_UPDATE_EVENT, PWA_UPDATE_REQUIRED_EVENT } from "@/lib/pwa-update-events";
 import { beginPwaCriticalActivity, hasPwaCriticalActivity } from "@/lib/pwa-update-activity";
 import { persistFormDraftsForReload, restoreFormDraftsAfterReload } from "@/lib/pwa-reload-drafts";
 import { OFFLINE_BOOT_ROUTES } from "@/lib/offline-routes";
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const UPDATE_REMINDER_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const UPDATE_REMINDER_KEY = "pwa-update-remind-at-v1";
+const UPDATE_PENDING_KEY = "pwa-update-pending-v1";
 const MAX_SAFE_WAIT_MS = 7_500;
 const RELOAD_LOOP_KEY = "stockpadi-pwa-auto-reload-attempt-v1";
 
@@ -36,6 +39,7 @@ export function ServiceWorkerRegister() {
   const coreWarmTimer = useRef<number | null>(null);
   const coreWarmSent = useRef(false);
   const updateInProgressRef = useRef(false);
+  const reminderTimer = useRef<number | null>(null);
 
   useEffect(() => {
     syncPhaseRef.current = syncPhase;
@@ -44,7 +48,32 @@ export function ServiceWorkerRegister() {
   const showFallback = useCallback((message?: string) => {
     if (updateInProgressRef.current) return;
     if (message) setUpdateMessage(message);
+    let remindAt = 0;
+    try { remindAt = Number(window.localStorage.getItem(UPDATE_REMINDER_KEY)) || 0; } catch { /* storage optional */ }
+    if (remindAt > Date.now()) {
+      if (reminderTimer.current !== null) window.clearTimeout(reminderTimer.current);
+      reminderTimer.current = window.setTimeout(() => {
+        reminderTimer.current = null;
+        try { window.localStorage.removeItem(UPDATE_REMINDER_KEY); } catch { /* storage optional */ }
+        setFallbackVisible(true);
+      }, remindAt - Date.now());
+      return;
+    }
     setFallbackVisible(true);
+  }, []);
+
+  const postponeUpdate = useCallback(() => {
+    setFallbackVisible(false);
+    const remindAt = Date.now() + UPDATE_REMINDER_INTERVAL_MS;
+    try {
+      window.localStorage.setItem(UPDATE_REMINDER_KEY, String(remindAt));
+      window.localStorage.setItem(UPDATE_PENDING_KEY, "1");
+    } catch { /* storage optional */ }
+    if (reminderTimer.current !== null) window.clearTimeout(reminderTimer.current);
+    reminderTimer.current = window.setTimeout(() => {
+      reminderTimer.current = null;
+      setFallbackVisible(true);
+    }, UPDATE_REMINDER_INTERVAL_MS);
   }, []);
 
   const persistDraftsAndReload = useCallback(() => {
@@ -94,7 +123,7 @@ export function ServiceWorkerRegister() {
 
   const refreshCurrentData = useCallback(() => {
     if (typeof navigator !== "undefined" && navigator.onLine) {
-      void ensureBackendBuildCompatibility(true);
+      void ensureBackendBuildCompatibility();
     }
   }, []);
 
@@ -163,7 +192,13 @@ export function ServiceWorkerRegister() {
         .finally(() => { registrationPromise.current = null; });
       return registrationPromise.current;
     };
+    let lastUpdateCheckAt = 0;
     const updateRegistration = (): Promise<void> => {
+      const now = Date.now();
+      if (now - lastUpdateCheckAt < 5 * 60_000) {
+        return Promise.resolve();
+      }
+      lastUpdateCheckAt = now;
       if (updateCheckPromise.current) return updateCheckPromise.current;
       const check = (async () => {
         try {
@@ -193,14 +228,20 @@ export function ServiceWorkerRegister() {
         hadController.current = true;
         return;
       }
-      scheduleSafeReload();
+      if (activationRequested.current) scheduleSafeReload();
+      else showFallback("An app update is ready. Update when you have finished your task.");
     };
     const onUpdateRequired = (event: Event) => {
       const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason;
       setUpdateMessage(reason || "An app update is ready.");
       activationRequested.current = false;
       void updateRegistration();
-      scheduleSafeReload();
+      showFallback();
+    };
+    const onOpenUpdate = () => {
+      try { window.localStorage.removeItem(UPDATE_REMINDER_KEY); } catch { /* storage optional */ }
+      setUpdateMessage("An app update is ready.");
+      setFallbackVisible(true);
     };
     const onDatabaseBlocked = () => {
       databaseBlockedRef.current = true;
@@ -210,9 +251,11 @@ export function ServiceWorkerRegister() {
       const wasBlocked = databaseBlockedRef.current;
       databaseBlockedRef.current = false;
       setDatabaseBlocked(false);
-      if (wasBlocked || reloadRequested.current) {
+      if (reloadRequested.current) {
         void updateRegistration();
         scheduleSafeReload();
+      } else if (wasBlocked) {
+        showFallback("An app update is ready.");
       }
     };
     const onDataRefresh = () => refreshCurrentData();
@@ -235,6 +278,7 @@ export function ServiceWorkerRegister() {
 
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     window.addEventListener(PWA_UPDATE_REQUIRED_EVENT, onUpdateRequired);
+    window.addEventListener(PWA_OPEN_UPDATE_EVENT, onOpenUpdate);
     window.addEventListener(PWA_DATABASE_BLOCKED_EVENT, onDatabaseBlocked);
     window.addEventListener(PWA_DATABASE_READY_EVENT, onDatabaseReady);
     window.addEventListener(PWA_DATA_REFRESH_EVENT, onDataRefresh);
@@ -254,6 +298,7 @@ export function ServiceWorkerRegister() {
       window.clearInterval(periodicUpdateCheck);
       if (reloadTimer.current !== null) window.clearTimeout(reloadTimer.current);
       if (coreWarmTimer.current !== null) window.clearTimeout(coreWarmTimer.current);
+      if (reminderTimer.current !== null) window.clearTimeout(reminderTimer.current);
       for (const activity of activeFormTimers.values()) {
         window.clearTimeout(activity.timer);
         activity.finish();
@@ -265,6 +310,7 @@ export function ServiceWorkerRegister() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("online", onOnline);
       window.removeEventListener(PWA_UPDATE_REQUIRED_EVENT, onUpdateRequired);
+      window.removeEventListener(PWA_OPEN_UPDATE_EVENT, onOpenUpdate);
       window.removeEventListener(PWA_DATABASE_BLOCKED_EVENT, onDatabaseBlocked);
       window.removeEventListener(PWA_DATABASE_READY_EVENT, onDatabaseReady);
       window.removeEventListener(PWA_DATA_REFRESH_EVENT, onDataRefresh);
@@ -277,6 +323,9 @@ export function ServiceWorkerRegister() {
   const updateNow = async () => {
     if (updateInProgressRef.current) return;
     updateInProgressRef.current = true;
+    if (reminderTimer.current !== null) window.clearTimeout(reminderTimer.current);
+    try { window.localStorage.removeItem(UPDATE_REMINDER_KEY); } catch { /* storage optional */ }
+    try { window.localStorage.removeItem(UPDATE_PENDING_KEY); } catch { /* storage optional */ }
     setUpdateBusy(true);
     setUpdateMessage("Preparing the update…");
     setFallbackVisible(true);
@@ -286,7 +335,7 @@ export function ServiceWorkerRegister() {
       registrationRef.current = registration;
       await registration.update();
       if (registration.waiting) {
-        activationRequested.current = false;
+        activationRequested.current = true;
         registration.waiting.postMessage({ type: "SKIP_WAITING" });
         try { window.sessionStorage.setItem(RELOAD_LOOP_KEY, `manual:${Date.now()}`); } catch { /* best effort retry override */ }
         // controllerchange confirms activation; reloading here can reopen the old app.
@@ -308,7 +357,7 @@ export function ServiceWorkerRegister() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[9998] flex items-start justify-center bg-on-surface/20 px-4 pt-[calc(env(safe-area-inset-top,0px)+5rem)] backdrop-blur-[2px]"
+      className="fixed inset-0 z-[9998] flex items-center justify-center bg-on-surface/20 p-4 backdrop-blur-[2px]"
     >
       <div className="w-full max-w-sm overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-5 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/30 animate-step-in">
         <div className="mb-4 flex items-center gap-3">
@@ -322,7 +371,7 @@ export function ServiceWorkerRegister() {
           </div>
         </div>
         {updateBusy && <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-label="Updating app"><div className="h-full w-2/5 rounded-full bg-brand-accent motion-safe:animate-[update-progress_1.25s_ease-in-out_infinite]" /></div>}
-        {fallbackVisible && !databaseBlocked && <button type="button" onClick={() => void updateNow()} disabled={updateBusy} className="min-h-11 w-full rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80">{updateBusy ? "Updating…" : "Update now"}</button>}
+        {fallbackVisible && !databaseBlocked && <div className="flex gap-2"><button type="button" onClick={() => void updateNow()} disabled={updateBusy} className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80">{updateBusy ? "Updating…" : "Update now"}</button>{!updateBusy && <button type="button" onClick={postponeUpdate} className="min-h-11 rounded-[var(--radius-control)] bg-surface-container-highest px-4 py-2 text-sm font-semibold text-on-surface">Cancel</button>}</div>}
       </div>
     </div>
   );

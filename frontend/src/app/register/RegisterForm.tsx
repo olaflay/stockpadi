@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
 import { GoogleIcon } from "@/components/ui/GoogleIcon";
 import { TextInput } from "@/components/ui/TextInput";
+import { AuthShell } from "@/components/auth/AuthShell";
 import { AuthErrorBanner, AuthOfflineBanner, PasswordInput } from "@/components/auth/AuthFormParts";
 import { BackendError, callBackend } from "@/features/auth/backend-client";
 import { useScrollToError } from "@/hooks/use-scroll-to-error";
@@ -196,138 +197,136 @@ export default function RegisterForm() {
   }
 
   return (
-    <div className="auth-viewport mx-auto flex w-full max-w-md flex-col">
-      <div className="flex shrink-0 flex-col items-center gap-2 px-6 pt-6 pb-4 text-center sm:pt-8">
+    <AuthShell
+      title="Create your account"
+      subtitle="Set up your shop in under a minute."
+      showcaseTitle="Built for busy shop counters."
+      showcaseSubtitle="Track every sale, stock count, and customer balance from any phone or computer."
+      scrollRef={formRegionRef}
+      badge={
         <div
-          className="mb-1 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-container"
+          className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-brand-container lg:hidden"
           aria-hidden
         >
-          <Image src="/register-shop.webp" alt="" width={64} height={64} unoptimized className="h-full w-full rounded-[inherit] object-cover" />
+          <Image src="/register-shop.webp" alt="" width={56} height={56} unoptimized className="h-full w-full object-cover" />
         </div>
-        <h1 className="text-[length:var(--font-size-title-lg)] font-bold tracking-tight text-on-surface">
-          Create your account
-        </h1>
-        <p className="text-sm text-on-surface-muted">
-          Set up your shop in under a minute.
-        </p>
-      </div>
-
-      <div ref={formRegionRef} data-auth-scroll-region className="auth-scroll-region px-5 pb-8 sm:px-6">
-        {!isOnline && <AuthOfflineBanner message="No connection. Initial signup needs internet." />}
-        {error && <AuthErrorBanner ref={errorRef} id="register-form-error" message={error} />}
-
-        <form
-          id="register-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleSubmit();
-          }}
-          className="flex flex-col gap-4"
+      }
+      footer={
+        <Link
+          href="/login"
+          className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-semibold text-brand-accent hover:underline"
         >
-          {GOOGLE_AUTH_ENABLED && (
-            <>
-              <RippleButton
-                type="button"
-                onClick={handleGoogleSignUp}
-                disabled={busy}
-                className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-surface-container px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50"
-              >
-                <GoogleIcon />
-                Continue with Google
-              </RippleButton>
+          Already have an account? Sign in
+        </Link>
+      }
+    >
+      {!isOnline && <AuthOfflineBanner message="No connection. Initial signup needs internet." />}
+      {error && <AuthErrorBanner ref={errorRef} id="register-form-error" message={error} />}
 
-              <div className="flex w-full items-center gap-3 opacity-60">
-                <hr className="flex-1 border-outline-variant/40" />
-                <span className="text-xs font-medium text-on-surface-muted">or</span>
-                <hr className="flex-1 border-outline-variant/40" />
-              </div>
-            </>
-          )}
+      <form
+        id="register-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+        className="flex flex-col gap-4"
+      >
+        {GOOGLE_AUTH_ENABLED && (
+          <>
+            <RippleButton
+              type="button"
+              onClick={handleGoogleSignUp}
+              disabled={busy}
+              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-surface-container px-5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50"
+            >
+              <GoogleIcon />
+              Continue with Google
+            </RippleButton>
 
-          <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-muted">Full name</span>
-              <TextInput
-                id="register-full-name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Kola Alao"
-                type="text"
-                autoComplete="name"
-                autoCapitalize="words"
-                enterKeyHint="next"
-                aria-describedby={error ? "register-form-error" : undefined}
-              />
+            <div className="flex w-full items-center gap-3 opacity-60">
+              <hr className="flex-1 border-outline-variant/40" />
+              <span className="text-xs font-medium text-on-surface-muted">or</span>
+              <hr className="flex-1 border-outline-variant/40" />
+            </div>
+          </>
+        )}
+
+        <div className="flex flex-col gap-3 rounded-2xl bg-surface-container p-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-on-surface-muted">Full name</span>
+            <TextInput
+              id="register-full-name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="e.g. Kola Alao"
+              type="text"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              aria-describedby={error ? "register-form-error" : undefined}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-on-surface-muted">Shop name</span>
+            <TextInput
+              id="register-business-name"
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
+              placeholder="e.g. Kola Provisions"
+              type="text"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              aria-describedby={error ? "register-form-error" : undefined}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-on-surface-muted">Email address</span>
+            <TextInput
+              id="register-email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              inputMode="email"
+              enterKeyHint="next"
+              aria-describedby={error ? "register-form-error" : undefined}
+            />
+          </label>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="register-password" className="text-xs font-semibold text-on-surface-muted">
+              Password
             </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-muted">Shop name</span>
-              <TextInput
-                id="register-business-name"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g. Kola Provisions"
-                type="text"
-                autoCapitalize="words"
-                enterKeyHint="next"
-                aria-describedby={error ? "register-form-error" : undefined}
-              />
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-on-surface-muted">Email address</span>
-              <TextInput
-                id="register-email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                type="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                inputMode="email"
-                enterKeyHint="next"
-                aria-describedby={error ? "register-form-error" : undefined}
-              />
-            </label>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="register-password" className="text-xs font-semibold text-on-surface-muted">
-                Password
-              </label>
-              <PasswordInput
-                id="register-password"
-                value={password}
-                onChange={setPassword}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                enterKeyHint="done"
-                ariaDescribedBy={error ? "register-password-guidance register-form-error" : "register-password-guidance"}
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-              />
-              <div id="register-password-guidance">
-                <PasswordGuidance password={password} active={passwordFocused} />
-              </div>
+            <PasswordInput
+              id="register-password"
+              value={password}
+              onChange={setPassword}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              enterKeyHint="done"
+              ariaDescribedBy={error ? "register-password-guidance register-form-error" : "register-password-guidance"}
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={() => setPasswordFocused(false)}
+            />
+            <div id="register-password-guidance">
+              <PasswordGuidance password={password} active={passwordFocused} />
             </div>
           </div>
+        </div>
 
-          <RippleButton
-            id="register-submit"
-            type="submit"
-            disabled={busy}
-            className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
-          >
-            {busy ? "Creating account…" : "Create account"}
-          </RippleButton>
-
-          <Link
-            href="/login"
-            className="flex min-h-11 items-center justify-center rounded-full text-center text-sm font-semibold text-brand-accent hover:underline"
-          >
-            Already have an account? Sign in
-          </Link>
-        </form>
-      </div>
-    </div>
+        <RippleButton
+          id="register-submit"
+          type="submit"
+          disabled={busy}
+          className="min-h-12 w-full rounded-full bg-brand-accent px-5 text-base font-bold text-brand-accent-contrast transition-all hover:brightness-105 disabled:opacity-50"
+        >
+          {busy ? "Creating account…" : "Create account"}
+        </RippleButton>
+      </form>
+    </AuthShell>
   );
 }

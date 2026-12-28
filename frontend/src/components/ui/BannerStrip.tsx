@@ -63,7 +63,7 @@ export function BannerStrip() {
   return (
     <div className="flex w-full flex-col">
       {showRecoveryNotice && !hasPersistentStatus && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] z-[var(--z-toast)] flex justify-center px-4 sm:justify-end sm:px-6" role="status" aria-live="polite">
+        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+4.25rem)] z-[var(--z-toast)] flex justify-center px-4 sm:justify-end sm:px-6" role="status" aria-live="polite">
           <div className="pointer-events-auto inline-flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2.5 rounded-full bg-surface-container-high px-3.5 py-2 text-xs font-medium text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning animate-pulse motion-reduce:animate-none" />
             <span className="truncate">Still saving in the background. You can keep working.</span>

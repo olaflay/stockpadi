@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ServiceWorkerRegister } from "./ServiceWorkerRegister";
 import { db } from "@/lib/db";
 
@@ -17,6 +17,7 @@ vi.mock("@/features/sync/sync-runtime-state", () => ({
 describe("ServiceWorkerRegister", () => {
   let updateFound: (() => void) | undefined;
   let workerStateChange: (() => void) | undefined;
+  let controllerChange: (() => void) | undefined;
   const registration = {
     active: { postMessage: vi.fn() } as { postMessage: (message: unknown) => void } | null,
     installing: null as { state: string; addEventListener: (type: string, listener: () => void) => void } | null,
@@ -30,7 +31,9 @@ describe("ServiceWorkerRegister", () => {
   const serviceWorker = {
     controller: {},
     register: vi.fn().mockResolvedValue(registration),
-    addEventListener: vi.fn(),
+    addEventListener: vi.fn((type: string, listener: () => void) => {
+      if (type === "controllerchange") controllerChange = listener;
+    }),
     removeEventListener: vi.fn(),
   };
 
@@ -38,6 +41,8 @@ describe("ServiceWorkerRegister", () => {
     state.phase = "idle";
     updateFound = undefined;
     workerStateChange = undefined;
+    controllerChange = undefined;
+    localStorage.removeItem("pwa-update-remind-at-v1");
     registration.installing = null;
     registration.waiting = null;
     registration.active = { postMessage: vi.fn() };
@@ -126,5 +131,29 @@ describe("ServiceWorkerRegister", () => {
     expect(sessionStorage.getItem("stockpadi-cart")).toContain("product-1");
     expect(await db.outbox.get("pwa-update-pending-sale")).toMatchObject({ status: "pending", idempotencyKey: "pwa-update-pending-sale" });
     expect(screen.queryByText(/Finish the current sale/)).not.toBeInTheDocument();
+  });
+
+  it("does not reload for a background controller change or compatibility notice", async () => {
+    render(<ServiceWorkerRegister />);
+    await waitFor(() => expect(serviceWorker.register).toHaveBeenCalled());
+    controllerChange?.();
+    expect(await screen.findByRole("button", { name: "Update now" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(Number(localStorage.getItem("pwa-update-remind-at-v1"))).toBeGreaterThan(Date.now());
+    window.dispatchEvent(new CustomEvent("stockpadi:pwa-update-required", { detail: { reason: "Update required" } }));
+    expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
+  });
+
+  it("reminds again two hours after Cancel", async () => {
+    render(<ServiceWorkerRegister />);
+    await waitFor(() => expect(serviceWorker.register).toHaveBeenCalled());
+    controllerChange?.();
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    vi.useFakeTimers();
+    fireEvent.click(cancel);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000 - 1); });
+    expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
   });
 });
