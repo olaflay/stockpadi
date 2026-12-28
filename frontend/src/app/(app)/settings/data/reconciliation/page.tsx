@@ -219,18 +219,18 @@ export default function ReconciliationPage() {
         </div>
 
         {/* Emergency Disaster Transfer Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/20">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant/30">
           <button
             type="button"
             onClick={handleEmergencyExport}
-            className="flex items-center gap-1.5 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
+            className="flex min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
             title="Save these changes to move them to another device"
           >
-            <Download size={14} />
+            <Download size={14} aria-hidden />
             <span>Export saved changes</span>
           </button>
-          <label className="flex items-center gap-1.5 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer">
-            <Upload size={14} />
+          <label className="flex min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer">
+            <Upload size={14} aria-hidden />
             <span>Import from another device</span>
             <input type="file" accept="application/json" onChange={handleEmergencyImport} className="hidden" />
           </label>
@@ -238,38 +238,41 @@ export default function ReconciliationPage() {
       </section>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-[var(--filter-control-gap)]">
         <button
           type="button"
           onClick={() => setFilter("issues")}
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+          aria-pressed={filter === "issues"}
+          className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
             filter === "issues"
-              ? "bg-brand-accent text-brand-accent-contrast shadow-sm"
-              : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high"
+              ? "bg-secondary-container text-on-secondary-container"
+              : "bg-surface-container text-on-surface hover:bg-surface-container-high"
           }`}
         >
-          <AlertTriangle size={14} />
+          <AlertTriangle size={14} aria-hidden />
           <span>Issues ({failedOrConflictItems.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setFilter("pending")}
-          className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+          aria-pressed={filter === "pending"}
+          className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
             filter === "pending"
-              ? "bg-brand-accent text-brand-accent-contrast shadow-sm"
-              : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high"
+              ? "bg-secondary-container text-on-secondary-container"
+              : "bg-surface-container text-on-surface hover:bg-surface-container-high"
           }`}
         >
-          <Clock size={14} />
+          <Clock size={14} aria-hidden />
           <span>Pending ({pendingItems.length})</span>
         </button>
         <button
           type="button"
           onClick={() => setFilter("all")}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+          aria-pressed={filter === "all"}
+          className={`flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] items-center rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
             filter === "all"
-              ? "bg-brand-accent text-brand-accent-contrast shadow-sm"
-              : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high"
+              ? "bg-secondary-container text-on-secondary-container"
+              : "bg-surface-container text-on-surface hover:bg-surface-container-high"
           }`}
         >
           <span>All ({outboxItems?.length ?? 0})</span>
@@ -336,14 +339,14 @@ export default function ReconciliationPage() {
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center justify-end gap-2 pt-1 border-t border-border/10">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-outline-variant/25">
                   <button
                     type="button"
                     onClick={() => handleRetry(item)}
-                    className="flex items-center gap-1.5 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
+                    className="flex min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
                   >
-                    <RotateCw size={13} />
-                    <span>Retry Sync</span>
+                    <RotateCw size={13} aria-hidden />
+                    <span>Retry sync</span>
                   </button>
 
                   <button
@@ -352,7 +355,7 @@ export default function ReconciliationPage() {
                       setActiveItem(item);
                       setIsReconcileModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 rounded-xl bg-brand-accent/15 px-3 py-2 text-xs font-bold text-brand-accent hover:bg-brand-accent/25 transition-colors"
+                    className="flex min-h-[var(--filter-control-height)] items-center gap-1.5 rounded-[var(--radius-control)] bg-secondary-container px-3.5 text-xs font-semibold text-on-secondary-container hover:brightness-95 transition-all"
                   >
                     <span>Reconcile & Dismiss</span>
                     <ArrowRight size={13} />

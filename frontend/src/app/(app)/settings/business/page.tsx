@@ -7,16 +7,15 @@ import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { SelectInput } from "@/components/ui/SelectInput";
+import { TextInput } from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { serverPatch } from "@/platform/api/backend-client";
-
-const inputClass =
-  "min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface";
 
 export default function BusinessSettingsPage() {
   const user = useCurrentUser();
@@ -30,7 +29,7 @@ export default function BusinessSettingsPage() {
   if (user.accountType !== "BUSINESS_OWNER") {
     return (
       <div>
-        <ScreenHeader title="Business" backHref="/profile" />
+        <ScreenHeader title="Business" backHref="/settings" />
         <PermissionDenied requiredAccountType="BUSINESS_OWNER" />
       </div>
     );
@@ -39,7 +38,7 @@ export default function BusinessSettingsPage() {
   if (profile === undefined) {
     return (
       <div>
-        <ScreenHeader title="Business" backHref="/profile" />
+        <ScreenHeader title="Business" backHref="/settings" />
         <Skeleton className="h-40" />
       </div>
     );
@@ -48,14 +47,13 @@ export default function BusinessSettingsPage() {
   if (!profile) {
     return (
       <div>
-        <ScreenHeader title="Business" backHref="/profile" />
-        <p className="text-center text-[length:var(--font-size-body)] text-on-surface-muted">
-          Complete{" "}
-          <a href="/onboarding" className="underline">
-            onboarding
-          </a>{" "}
-          first.
-        </p>
+        <ScreenHeader title="Business" backHref="/settings" />
+        <EmptyState
+          scene="shop"
+          title="No business profile yet"
+          description="Finish shop setup so your business name and receipt details appear across the app."
+          action={{ label: "Set up business", href: "/onboarding" }}
+        />
       </div>
     );
   }
@@ -92,9 +90,9 @@ export default function BusinessSettingsPage() {
 
 
       <form id="business-settings-form" onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="flex flex-col gap-4 pb-24">
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className="text-[length:var(--font-size-label)] text-on-surface-muted">Business name</span>
-          <input value={name ?? profile.name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+          <TextInput value={name ?? profile.name} onChange={(e) => setName(e.target.value)} />
         </label>
 
         <label className="flex flex-col gap-1">

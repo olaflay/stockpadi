@@ -34,7 +34,7 @@ export function InventoryView({ worker }: { worker: boolean }) {
       <p className="text-sm text-on-surface-muted">
         {worker ? "View stock for your assigned branch." : "Current stock across your business branches."}
       </p>
-      <div className="flex flex-col divide-y divide-border rounded-[var(--radius-card)] border border-border">
+      <div className="flex flex-col divide-y divide-outline-variant/30 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-low">
         {result.products.map((product) => {
           const quantity = result.quantity.get(product.id);
           // This view used its own rule — "low only when the threshold is set,

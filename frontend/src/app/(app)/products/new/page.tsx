@@ -81,7 +81,7 @@ function NewProductContent() {
           </button>
         }
       />
-      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-surface-container-low px-3.5 py-1.5 text-xs border border-border/30">
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-surface-container-low px-3.5 py-1.5 text-xs">
         <span className="text-on-surface-muted truncate">Adding many products?</span>
         <Link
           href="/products/import"
@@ -133,7 +133,7 @@ function NewProductContent() {
         <Modal
           isOpen={Boolean(successModalProduct)}
           onClose={() => router.replace("/products")}
-          title="Product Added"
+          title="Product added"
           variant="sheet"
           maxWidth="max-w-md"
         >
@@ -169,7 +169,7 @@ function NewProductContent() {
               <RippleButton
                 type="button"
                 onClick={() => router.replace("/products")}
-                className="w-full min-h-[48px] rounded-2xl border border-border bg-surface-container py-3 text-base font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+                className="w-full min-h-[48px] rounded-[var(--radius-control)] bg-surface-container-high py-3 text-base font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
               >
                 Done / View products
               </RippleButton>

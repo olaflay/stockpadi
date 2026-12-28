@@ -145,36 +145,35 @@ export default function HelpPage() {
 
       <section>
         <h2 className="mb-3 px-1 text-[length:var(--font-size-label)] font-medium text-on-surface-muted uppercase tracking-wider">
-          Contact Us
+          Contact us
         </h2>
-        <div className="flex flex-col overflow-hidden rounded-2xl bg-surface-container">
+        <div className="flex flex-col overflow-hidden rounded-2xl bg-surface-container divide-y divide-outline-variant/30">
           <a
             href={buildWhatsAppUrl(undefined, `Hi ${branding.businessName} Team, I have a question about my shop inventory...`)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[var(--touch-target-min)] items-center gap-3 px-4 py-3 text-left hover:bg-surface-container transition-colors"
+            className="flex min-h-[var(--touch-target-min)] items-center gap-3 px-4 py-3 text-left hover:bg-surface-container-high transition-colors"
           >
-            {/* #25D366 is WhatsApp's own brand color, not a design-system token — same exception as the Google "G" logo elsewhere in the app. */}
-            <MessageCircle size={20} className="text-[#25D366]" aria-hidden />
+            <MessageCircle size={20} className="shrink-0 text-success" aria-hidden />
             <div className="flex-1">
               <span className="block text-[length:var(--font-size-body)] font-medium text-on-surface">
-                WhatsApp Support
+                WhatsApp support
               </span>
               <span className="block text-[length:var(--font-size-caption)] text-on-surface-muted">
                 Direct chat with our team
               </span>
             </div>
-            <ChevronRight size={18} className="text-on-surface-muted" aria-hidden />
+            <ChevronRight size={18} className="shrink-0 text-on-surface-muted" aria-hidden />
           </a>
 
           <a
             href={`mailto:${branding.supportEmail}`}
-            className="flex min-h-[var(--touch-target-min)] items-center gap-3 px-4 py-3 text-left hover:bg-surface-container transition-colors"
+            className="flex min-h-[var(--touch-target-min)] items-center gap-3 px-4 py-3 text-left hover:bg-surface-container-high transition-colors"
           >
-            <Mail size={20} className="text-on-surface-muted" aria-hidden />
+            <Mail size={20} className="shrink-0 text-on-surface-muted" aria-hidden />
             <div className="flex-1">
               <span className="block text-[length:var(--font-size-body)] font-medium text-on-surface">
-                Email Support
+                Email support
               </span>
               <span className="block text-[length:var(--font-size-caption)] text-on-surface-muted">
                 {branding.supportEmail}
@@ -208,7 +207,7 @@ export default function HelpPage() {
             ))}
           </div>
 
-          <label className="flex flex-col gap-1 text-left">
+          <label className="flex flex-col gap-1.5 text-left">
             <span className="text-[length:var(--font-size-label)] font-medium text-on-surface">
               What do you love or want improved? (Optional)
             </span>
@@ -217,15 +216,15 @@ export default function HelpPage() {
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
               placeholder="e.g. Really love the WhatsApp receipts, would love to see..."
-              className="w-full rounded-[var(--radius-control)] border border-border bg-surface p-3 text-[length:var(--font-size-body)] text-on-surface placeholder:text-on-surface-muted"
+              className="w-full rounded-[var(--radius-control)] border border-outline-variant/45 bg-surface-container-low p-3 text-[length:var(--font-size-body)] text-on-surface placeholder:text-on-surface-muted outline-none focus:ring-2 focus:ring-brand-accent"
             />
           </label>
 
-          <div className="flex gap-2 pt-2">
+          <div className="flex gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setReviewModalOpen(false)}
-              className="flex-1 min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container transition-colors"
+              className="flex-1 min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-surface-container-high px-4 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container-highest transition-colors"
             >
               Cancel
             </button>
@@ -235,7 +234,7 @@ export default function HelpPage() {
               disabled={submittingReview}
               className="flex-1 min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast hover:opacity-95 transition-opacity"
             >
-              Send Feedback
+              Send feedback
             </RippleButton>
           </div>
         </div>

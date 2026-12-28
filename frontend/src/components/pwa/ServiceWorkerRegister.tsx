@@ -1,7 +1,5 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
@@ -21,6 +19,7 @@ export function ServiceWorkerRegister() {
   const syncPhase = useSyncRuntimePhase();
   const [fallbackVisible, setFallbackVisible] = useState(false);
   const [updateMessage, setUpdateMessage] = useState("An app update is ready.");
+  const [updateBusy, setUpdateBusy] = useState(false);
   const [databaseBlocked, setDatabaseBlocked] = useState(false);
   const databaseBlockedRef = useRef(false);
   const syncPhaseRef = useRef(syncPhase);
@@ -36,12 +35,14 @@ export function ServiceWorkerRegister() {
   const disposed = useRef(false);
   const coreWarmTimer = useRef<number | null>(null);
   const coreWarmSent = useRef(false);
+  const updateInProgressRef = useRef(false);
 
   useEffect(() => {
     syncPhaseRef.current = syncPhase;
   }, [syncPhase]);
 
   const showFallback = useCallback((message?: string) => {
+    if (updateInProgressRef.current) return;
     if (message) setUpdateMessage(message);
     setFallbackVisible(true);
   }, []);
@@ -59,6 +60,9 @@ export function ServiceWorkerRegister() {
     const reloadIdentity = `${appBuild}:${CLIENT_COMPATIBILITY_VERSION}`;
     try {
       if (window.sessionStorage.getItem(RELOAD_LOOP_KEY) === reloadIdentity) {
+        reloadRequested.current = false;
+        updateInProgressRef.current = false;
+        setUpdateBusy(false);
         showFallback("The update did not finish. Tap Update now to try again.");
         return;
       }
@@ -70,9 +74,16 @@ export function ServiceWorkerRegister() {
       reloadTimer.current = null;
       if (disposed.current || !reloadRequested.current) return;
       const waited = Date.now() - reloadStartedAt.current;
-      const safe = syncPhaseRef.current === "idle" && !hasPwaCriticalActivity();
+      const safe = syncPhaseRef.current === "idle" && !hasPwaCriticalActivity() && !databaseBlockedRef.current;
       if (!safe && waited < MAX_SAFE_WAIT_MS) {
         reloadTimer.current = window.setTimeout(checkSafeMoment, 200);
+        return;
+      }
+      if (!safe) {
+        reloadRequested.current = false;
+        updateInProgressRef.current = false;
+        setUpdateBusy(false);
+        showFallback("Finish the current task, then try updating again.");
         return;
       }
       try { window.sessionStorage.setItem(RELOAD_LOOP_KEY, reloadIdentity); } catch { /* best effort loop guard */ }
@@ -264,7 +275,11 @@ export function ServiceWorkerRegister() {
   }, [refreshCurrentData, scheduleSafeReload, showFallback]);
 
   const updateNow = async () => {
-    setFallbackVisible(false);
+    if (updateInProgressRef.current) return;
+    updateInProgressRef.current = true;
+    setUpdateBusy(true);
+    setUpdateMessage("Preparing the update…");
+    setFallbackVisible(true);
     activationRequested.current = false;
     try {
       const registration = registrationRef.current ?? await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
@@ -274,14 +289,14 @@ export function ServiceWorkerRegister() {
         activationRequested.current = false;
         registration.waiting.postMessage({ type: "SKIP_WAITING" });
         try { window.sessionStorage.setItem(RELOAD_LOOP_KEY, `manual:${Date.now()}`); } catch { /* best effort retry override */ }
-        scheduleSafeReload();
+        // controllerchange confirms activation; reloading here can reopen the old app.
         return;
       }
     } catch {
       // The full document request below is still a useful fallback if a worker check is unavailable.
     }
-    persistFormDraftsForReload();
-    window.location.reload();
+    try { window.sessionStorage.removeItem(RELOAD_LOOP_KEY); } catch { /* optional storage */ }
+    scheduleSafeReload();
   };
 
   if (!fallbackVisible && !databaseBlocked) return null;
@@ -293,19 +308,22 @@ export function ServiceWorkerRegister() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom,1rem))] z-[9998] mx-auto flex w-auto max-w-lg items-center gap-3 rounded-[var(--radius-control)] border border-brand-accent/20 bg-surface-container-high px-3.5 py-3 text-on-surface shadow-[var(--shadow-elevation-3)]"
+      className="fixed inset-0 z-[9998] flex items-start justify-center bg-on-surface/20 px-4 pt-[calc(env(safe-area-inset-top,0px)+5rem)] backdrop-blur-[2px]"
     >
-      <RefreshCw size={18} className="shrink-0 text-brand-accent" aria-hidden />
-      <p className="min-w-0 flex-1 text-[length:var(--font-size-caption)] font-medium leading-snug">{message}</p>
-      {fallbackVisible && !databaseBlocked && (
-        <button
-          type="button"
-          onClick={() => void updateNow()}
-          className="shrink-0 rounded-[var(--radius-control)] bg-brand-accent px-3 py-2 text-[length:var(--font-size-caption)] font-semibold text-brand-accent-contrast"
-        >
-          Update now
-        </button>
-      )}
+      <div className="w-full max-w-sm overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-5 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/30 animate-step-in">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.15rem] bg-brand-container text-on-brand-container shadow-elevation-1">
+            <div className="h-6 w-7 rounded-[0.8rem] bg-brand-accent/80 shadow-[inset_0_-3px_0_rgba(0,0,0,0.12)] motion-safe:animate-pulse" aria-hidden />
+            <span className="absolute -bottom-1 h-2 w-8 rounded-full bg-on-brand-container/15 blur-[2px]" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <p className="font-semibold">{updateBusy ? "Updating your app" : databaseBlocked ? "Finish updating safely" : "App update ready"}</p>
+            <p className="mt-0.5 text-xs text-on-surface-muted">{message}</p>
+          </div>
+        </div>
+        {updateBusy && <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-label="Updating app"><div className="h-full w-2/5 rounded-full bg-brand-accent motion-safe:animate-[update-progress_1.25s_ease-in-out_infinite]" /></div>}
+        {fallbackVisible && !databaseBlocked && <button type="button" onClick={() => void updateNow()} disabled={updateBusy} className="min-h-11 w-full rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80">{updateBusy ? "Updating…" : "Update now"}</button>}
+      </div>
     </div>
   );
 }

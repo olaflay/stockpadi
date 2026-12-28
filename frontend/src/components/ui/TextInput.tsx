@@ -67,7 +67,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
         aria-invalid={invalid}
         aria-describedby={description || undefined}
         data-validation-state={validationState === "warning" ? "warning" : undefined}
-        className={`form-field min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-border bg-surface px-3.5 text-[length:var(--font-size-body-lg)] text-on-surface outline-none transition-all duration-[var(--motion-duration-short)] shadow-[var(--shadow-recessed)] ${className}`}
+        className={`form-field min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-outline-variant/45 bg-surface-container-low px-3.5 text-[length:var(--font-size-body-lg)] text-on-surface outline-none transition-all duration-[var(--motion-duration-short)] ${className}`}
       />
     );
   }

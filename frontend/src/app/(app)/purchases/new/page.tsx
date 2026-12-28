@@ -5,12 +5,14 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Camera, Search, UserPlus } from "lucide-react";
+import { Camera, UserPlus } from "lucide-react";
 import { db } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { SelectInput } from "@/components/ui/SelectInput";
+import { TextInput } from "@/components/ui/TextInput";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleButton } from "@/components/ui/Ripple";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -27,9 +29,6 @@ const BarcodeScanner = dynamic(
   () => import("@/components/ui/BarcodeScanner").then((m) => m.BarcodeScanner),
   { ssr: false }
 );
-
-const inputClass =
-  "min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface focus-visible:outline-none focus-visible:border-brand-accent focus-visible:ring-1 focus-visible:ring-brand-accent";
 
 function NewPurchaseContent() {
   const user = useCurrentUser();
@@ -205,10 +204,10 @@ function NewPurchaseContent() {
           <button
             type="button"
             onClick={() => setDateOption("today")}
-            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-all border ${
+            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-colors ${
               dateOption === "today"
-                ? "bg-brand-accent text-brand-accent-contrast border-brand-accent shadow-sm"
-                : "bg-surface text-on-surface border-border hover:bg-surface-container"
+                ? "bg-secondary-container text-on-secondary-container"
+                : "bg-surface-container text-on-surface hover:bg-surface-container-high"
             }`}
           >
             Today
@@ -216,10 +215,10 @@ function NewPurchaseContent() {
           <button
             type="button"
             onClick={() => setDateOption("yesterday")}
-            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-all border ${
+            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-colors ${
               dateOption === "yesterday"
-                ? "bg-brand-accent text-brand-accent-contrast border-brand-accent shadow-sm"
-                : "bg-surface text-on-surface border-border hover:bg-surface-container"
+                ? "bg-secondary-container text-on-secondary-container"
+                : "bg-surface-container text-on-surface hover:bg-surface-container-high"
             }`}
           >
             Yesterday
@@ -227,22 +226,22 @@ function NewPurchaseContent() {
           <button
             type="button"
             onClick={() => setDateOption("custom")}
-            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-all border ${
+            className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-3 text-xs sm:text-sm font-semibold transition-colors ${
               dateOption === "custom"
-                ? "bg-brand-accent text-brand-accent-contrast border-brand-accent shadow-sm"
-                : "bg-surface text-on-surface border-border hover:bg-surface-container"
+                ? "bg-secondary-container text-on-secondary-container"
+                : "bg-surface-container text-on-surface hover:bg-surface-container-high"
             }`}
           >
-            Pick date…
+            Pick date
           </button>
         </div>
         {dateOption === "custom" && (
-          <input
+          <TextInput
             type="date"
             max={todayStr}
             value={customDate}
             onChange={(e) => setCustomDate(e.target.value)}
-            className={`${inputClass} mt-1`}
+            className="mt-1"
           />
         )}
       </div>
@@ -266,32 +265,31 @@ function NewPurchaseContent() {
         <span className="text-[length:var(--font-size-label)] text-on-surface-muted">Supplier *</span>
 
         {selectedSupplier ? (
-          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-brand-accent/40 bg-surface-container-high px-3 py-2">
-            <span className="text-[length:var(--font-size-body)] font-medium text-on-surface">{selectedSupplier.name}</span>
+          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-secondary-container/70 px-3.5 py-2">
+            <span className="text-[length:var(--font-size-body)] font-semibold text-on-secondary-container">{selectedSupplier.name}</span>
             <button
               type="button"
               onClick={() => setSupplierId(null)}
-              className="min-h-[var(--touch-target-min)] px-2 text-[length:var(--font-size-caption)] font-medium text-brand-accent"
+              className="min-h-[var(--touch-target-min)] px-2 text-[length:var(--font-size-caption)] font-semibold text-brand-accent"
             >
               Change
             </button>
           </div>
         ) : supplierList.length === 0 ? (
-          <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-surface-container p-3">
+          <div className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-surface-container p-3.5">
             <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">
               No suppliers yet. Add your first supplier to record stock.
             </p>
-            <input
+            <TextInput
               value={newSupplierName}
               onChange={(e) => setNewSupplierName(e.target.value)}
               placeholder="Supplier name"
-              className={inputClass}
             />
-            <input
+            <TextInput
               value={newSupplierPhone}
               onChange={(e) => setNewSupplierPhone(e.target.value)}
               placeholder="Phone (optional)"
-              className={inputClass}
+              type="tel"
             />
             <RippleButton
               type="button"
@@ -304,12 +302,11 @@ function NewPurchaseContent() {
           </div>
         ) : (
           <>
-            <input
-              type="search"
+            <SearchBar
               value={supplierSearch}
-              onChange={(e) => setSupplierSearch(e.target.value)}
+              onChange={setSupplierSearch}
               placeholder="Search supplier by name or phone"
-              className={inputClass}
+              ariaLabel="Search supplier by name or phone"
             />
 
             {supplierSearch.trim() && matchingSuppliers.length > 0 && (
@@ -352,19 +349,18 @@ function NewPurchaseContent() {
             )}
 
             {showNewSupplierForm ? (
-              <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-surface-container p-2">
-                <p className="text-[length:var(--font-size-caption)] font-medium text-on-surface">Add supplier</p>
-                <input
+              <div className="flex flex-col gap-2.5 rounded-[var(--radius-card)] bg-surface-container p-3.5">
+                <p className="text-[length:var(--font-size-caption)] font-semibold text-on-surface">Add supplier</p>
+                <TextInput
                   value={newSupplierName}
                   onChange={(e) => setNewSupplierName(e.target.value)}
                   placeholder="Supplier name"
-                  className={inputClass}
                 />
-                <input
+                <TextInput
                   value={newSupplierPhone}
                   onChange={(e) => setNewSupplierPhone(e.target.value)}
                   placeholder="Phone (optional)"
-                  className={inputClass}
+                  type="tel"
                 />
                 <div className="flex gap-2">
                   <button
@@ -374,7 +370,7 @@ function NewPurchaseContent() {
                       setNewSupplierName("");
                       setNewSupplierPhone("");
                     }}
-                    className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-[length:var(--font-size-caption)] font-medium text-on-surface"
+                    className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-[length:var(--font-size-caption)] font-semibold text-on-surface"
                   >
                     Cancel
                   </button>
@@ -382,7 +378,7 @@ function NewPurchaseContent() {
                     type="button"
                     onClick={handleAddSupplier}
                     disabled={!newSupplierName.trim()}
-                    className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-brand-accent text-[length:var(--font-size-caption)] font-medium text-brand-accent-contrast disabled:opacity-50"
+                    className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-brand-accent text-[length:var(--font-size-caption)] font-semibold text-brand-accent-contrast disabled:opacity-50"
                   >
                     Add supplier
                   </RippleButton>
@@ -392,7 +388,7 @@ function NewPurchaseContent() {
               <button
                 type="button"
                 onClick={() => setShowNewSupplierForm(true)}
-                className="flex min-h-[var(--touch-target-min)] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-dashed border-border text-[length:var(--font-size-body)] font-medium text-brand-accent"
+                className="flex min-h-[var(--touch-target-min)] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] bg-secondary-container text-[length:var(--font-size-body)] font-semibold text-on-secondary-container transition-colors hover:brightness-95"
               >
                 <UserPlus size={18} aria-hidden />
                 New supplier
@@ -419,25 +415,18 @@ function NewPurchaseContent() {
           />
         ) : (
           <>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search
-                  size={18}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted"
-                  aria-hidden
-                />
-                <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  placeholder="Search product name or barcode…"
-                  className={`${inputClass} w-full pl-10`}
-                />
-              </div>
+            <div className="flex items-center gap-2">
+              <SearchBar
+                value={productSearch}
+                onChange={setProductSearch}
+                placeholder="Search product name or barcode"
+                ariaLabel="Search product name or barcode"
+                className="min-w-0 flex-1"
+              />
               <button
                 type="button"
                 onClick={() => setIsScanning(true)}
-                className="flex min-h-[var(--touch-target-min)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-brand-accent/40 bg-brand-accent/10 px-3.5 text-[length:var(--font-size-body)] font-semibold text-brand-accent hover:bg-brand-accent/20 active:scale-95 transition-all"
+                className="flex h-[var(--search-height)] min-h-[var(--search-height)] shrink-0 items-center justify-center gap-1.5 rounded-full bg-brand-accent/10 px-4 text-[length:var(--font-size-body)] font-semibold text-brand-accent ring-1 ring-brand-accent/35 hover:bg-brand-accent/20 active:scale-95 transition-all"
                 aria-label="Scan barcode with camera"
                 title="Scan barcode with camera"
               >

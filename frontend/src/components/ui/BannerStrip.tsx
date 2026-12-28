@@ -57,9 +57,12 @@ export function BannerStrip() {
             : statusDetails?.lastUpdated
               ? { label: "All saved", tone: "bg-success", surface: "bg-success-container text-on-success-container", action: false }
               : { label: "Online · Waiting for confirmation", tone: "bg-on-surface-muted", surface: neutral, action: false };
+  const hasPersistentStatus = Boolean(
+    failedCount > 0 || !isOnline || safety?.required || (syncPhase === "idle" && statusDetails?.failed)
+  );
   return (
     <div className="flex w-full flex-col">
-      {showRecoveryNotice && (
+      {showRecoveryNotice && !hasPersistentStatus && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] z-[var(--z-toast)] flex justify-center px-4 sm:justify-end sm:px-6" role="status" aria-live="polite">
           <div className="pointer-events-auto inline-flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2.5 rounded-full bg-surface-container-high px-3.5 py-2 text-xs font-medium text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25">
             <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning animate-pulse motion-reduce:animate-none" />
@@ -74,7 +77,7 @@ export function BannerStrip() {
         </div>
       )}
 
-      {(failedCount > 0 || !isOnline || safety?.required || (syncPhase === "idle" && statusDetails?.failed)) && (
+      {hasPersistentStatus && (
         <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 px-gutter py-0.5 text-[length:var(--font-size-caption)] sm:px-gutter-lg ${status.surface}`}>
           <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span aria-hidden data-testid="connection-status-dot" className={`h-2 w-2 shrink-0 rounded-full ${status.tone}`} />

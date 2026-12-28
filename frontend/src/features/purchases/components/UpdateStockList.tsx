@@ -1,5 +1,5 @@
-import { Search } from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { ShortDateInput } from "@/components/ui/ShortDateInput";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -38,21 +38,12 @@ export function UpdateStockList({
     <div className="flex flex-col gap-4 pb-24">
       <ScreenHeader title="Adjust stock" backHref={backHref} onBack={onBack} />
 
-      <div className="relative w-full">
-        <Search
-          size={18}
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted"
-          aria-hidden
-        />
-        <input
-          type="search"
-          aria-label="Search products"
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search products..."
-          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-surface-container-low pl-[2.625rem] pr-10 text-left text-[length:var(--font-size-body)] text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20 transition-all"
-        />
-      </div>
+      <SearchBar
+        value={query}
+        onChange={onQueryChange}
+        placeholder="Search for products"
+        ariaLabel="Search products"
+      />
 
       {filtered.length === 0 ? (
         <NoResultsState

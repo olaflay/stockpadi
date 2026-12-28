@@ -158,14 +158,14 @@ export default function StaffDetailPage({ params }: PageProps) {
       <div className="flex flex-col gap-2 rounded-[var(--radius-card)] bg-surface-container p-4">
         <p className="text-[length:var(--font-size-body)] text-on-surface">A password is created by {getBrandingConfig().businessName} and shown once. Share it directly with the worker (WhatsApp or in person). It is never sent by email.</p>
         {newPassword && (
-          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-surface-container p-3">
+          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-surface-container-low p-3">
             <code className="select-all font-mono text-[length:var(--font-size-body-lg)] text-on-surface">{newPassword}</code>
-            <RippleButton type="button" onClick={() => navigator.clipboard?.writeText(newPassword)} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-brand-accent px-4 font-semibold text-brand-accent">
+            <RippleButton type="button" onClick={() => navigator.clipboard?.writeText(newPassword)} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-4 font-semibold text-on-secondary-container">
               Copy
             </RippleButton>
           </div>
         )}
-        <RippleButton type="button" onClick={resetWorkerPassword} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-brand-accent px-4 font-semibold text-brand-accent disabled:opacity-50">
+        <RippleButton type="button" onClick={resetWorkerPassword} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-secondary-container px-4 font-semibold text-on-secondary-container disabled:opacity-50">
           {busy ? "Generating…" : "Generate new password"}
         </RippleButton>
       </div>
@@ -179,11 +179,11 @@ export default function StaffDetailPage({ params }: PageProps) {
           <option value="">Choose manager branch</option>
           {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
         </SelectInput>
-        <RippleButton type="button" onClick={saveManagerAssignment} disabled={busy || !branchId} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-brand-accent px-3 text-brand-accent">Assign</RippleButton>
+        <RippleButton type="button" onClick={saveManagerAssignment} disabled={busy || !branchId} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-4 font-semibold text-on-secondary-container disabled:opacity-50">Assign</RippleButton>
       </div>
     </section>}
-    {memberAccountType === "WORKER" && member.isActive && <RippleButton type="button" onClick={deactivate} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-danger px-4 font-semibold text-danger hover:bg-danger-container/20 disabled:opacity-50 transition-colors">Deactivate worker</RippleButton>}
-    {memberAccountType === "WORKER" && !member.isActive && <RippleButton type="button" onClick={reactivate} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-brand-accent px-4 font-semibold text-brand-accent hover:bg-brand-accent/10 disabled:opacity-50 transition-colors">Reactivate worker</RippleButton>}
+    {memberAccountType === "WORKER" && member.isActive && <RippleButton type="button" onClick={deactivate} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-danger-container px-4 font-semibold text-on-danger-container hover:brightness-95 disabled:opacity-50 transition-all">Deactivate worker</RippleButton>}
+    {memberAccountType === "WORKER" && !member.isActive && <RippleButton type="button" onClick={reactivate} disabled={busy || !canModify} className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-secondary-container px-4 font-semibold text-on-secondary-container hover:brightness-95 disabled:opacity-50 transition-all">Reactivate worker</RippleButton>}
 
     <ConfirmDialog
       isOpen={showDeactivateConfirm}

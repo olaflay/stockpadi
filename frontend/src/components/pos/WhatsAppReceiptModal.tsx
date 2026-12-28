@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Copy, Check, MessageCircle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
+import { TextInput } from "@/components/ui/TextInput";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { formatCurrency } from "@/lib/format";
 import type { Sale } from "@/types/sale";
@@ -97,28 +98,27 @@ export function WhatsAppReceiptModal({
     <Modal
       isOpen={true}
       onClose={onClose}
-      title="Share Receipt"
+      title="Share receipt"
       variant="sheet"
       maxWidth="max-w-md"
     >
       <div className="flex flex-col gap-3.5">
         {/* Phone number input */}
-        <label className="flex flex-col gap-1">
-          <span className="text-[length:var(--font-size-label)] text-on-surface-muted font-medium">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[length:var(--font-size-label)] font-medium text-on-surface-muted">
             Customer WhatsApp number
           </span>
-          <input
+          <TextInput
             type="tel"
             inputMode="numeric"
             placeholder="08012345678"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 text-sm text-on-surface shadow-[var(--shadow-recessed)] focus-visible:outline-none focus-visible:border-brand-accent focus-visible:ring-1 focus-visible:ring-brand-accent"
           />
         </label>
 
         {/* Receipt preview */}
-        <div className="max-h-52 overflow-y-auto rounded-[var(--radius-card)] bg-surface-container p-3.5 shadow-[var(--shadow-recessed)] border border-border/30">
+        <div className="max-h-52 overflow-y-auto rounded-[var(--radius-card)] bg-surface-container p-3.5">
           <pre className="whitespace-pre-wrap text-xs leading-relaxed text-on-surface font-sans">
             {previewText}
           </pre>
@@ -129,19 +129,19 @@ export function WhatsAppReceiptModal({
           <button
             type="button"
             onClick={handleCopy}
-            className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-xs sm:text-sm font-semibold text-on-surface hover:bg-surface-container active:scale-98 transition-all"
+            className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-xs sm:text-sm font-semibold text-on-surface hover:bg-surface-container-highest active:scale-98 transition-all"
           >
-            {copied ? <Check size={16} className="text-success" /> : <Copy size={16} />}
+            {copied ? <Check size={16} className="shrink-0 text-success" /> : <Copy size={16} className="shrink-0" />}
             <span>{copied ? "Copied!" : "Copy text"}</span>
           </button>
 
           <RippleButton
             type="button"
             onClick={handleSend}
-            className="flex min-h-[var(--touch-target-min)] flex-[2] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#25D366] px-4 text-xs sm:text-sm font-semibold text-white shadow-[var(--shadow-elevation-1)] hover:opacity-95 transition-opacity"
+            className="flex min-h-[var(--touch-target-min)] flex-[2] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-success px-4 text-xs sm:text-sm font-semibold text-on-success shadow-[var(--shadow-elevation-1)] hover:opacity-95 transition-opacity"
           >
-            <MessageCircle size={16} aria-hidden />
-            Send on WhatsApp
+            <MessageCircle size={16} className="shrink-0" aria-hidden />
+            <span>Send on WhatsApp</span>
           </RippleButton>
         </div>
       </div>

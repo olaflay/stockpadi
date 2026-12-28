@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
 import { useToast } from "@/components/ui/Toast";
@@ -673,16 +674,14 @@ export function PaymentStep(props: {
                   </button>
                 </div>
 
-                <input
-                  type="search"
-                  aria-label="Search customer by name or phone"
+                <SearchBar
                   value={customerSearch}
-                  onChange={(event) => setCustomerSearch(event.target.value)}
+                  onChange={setCustomerSearch}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") (e.target as HTMLElement).blur();
                   }}
                   placeholder="Search customer"
-                  className="min-h-11 w-full rounded-xl bg-surface-container-high px-3.5 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent"
+                  ariaLabel="Search customer by name or phone"
                 />
 
                 {visibleCustomers.length > 0 ? (

@@ -259,27 +259,27 @@ export function BarcodeScanner({
           </div>
         ) : (
           <div
-            className={`relative overflow-hidden rounded-2xl bg-surface-container-high flex items-center justify-center ${
+            className={`relative overflow-hidden rounded-[var(--radius-focus-block)] bg-surface-container-high flex items-center justify-center shadow-elevation-2 ${
               isSplitView ? "w-full max-w-xs h-full" : "w-full max-w-sm aspect-square"
             }`}
           >
             <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" playsInline />
 
-            <div className="absolute inset-0 z-10 box-border border-[24px] border-black/40">
+            <div className="absolute inset-0 z-10 box-border border-[clamp(1rem,5vw,2rem)] border-black/45">
               <div className="relative h-full w-full border-2 border-brand-accent/60 box-border">
                 <div className="absolute -left-[2px] -top-[2px] h-3.5 w-3.5 border-l-4 border-t-4 border-brand-accent" />
                 <div className="absolute -right-[2px] -top-[2px] h-3.5 w-3.5 border-r-4 border-t-4 border-brand-accent" />
                 <div className="absolute -bottom-[2px] -left-[2px] h-3.5 w-3.5 border-b-4 border-l-4 border-brand-accent" />
                 <div className="absolute -bottom-[2px] -right-[2px] h-3.5 w-3.5 border-b-4 border-r-4 border-brand-accent" />
 
-                <div className="absolute left-0 top-0 h-0.5 w-full bg-brand-accent animate-scan shadow-sm" />
+                <div className="absolute left-0 top-0 h-0.5 w-full bg-brand-accent animate-scan shadow-[0_0_12px_var(--color-brand-accent)]" />
               </div>
             </div>
           </div>
         )}
         {!isSplitView && (
           <p className="mt-6 text-center text-sm text-white/80">
-            Point camera at a barcode to scan
+            Point your camera at a barcode or QR code
           </p>
         )}
       </div>

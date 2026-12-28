@@ -163,10 +163,10 @@ export default function StaffPage() {
 
       <RippleLink
         href="/staff/audit"
-        className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-4 text-[length:var(--font-size-body)] font-medium text-on-surface"
+        className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-4 text-[length:var(--font-size-body)] font-medium text-on-surface transition-colors hover:bg-surface-container-highest"
       >
         <ScrollText size={18} aria-hidden />
-        View audit log
+        <span>View audit log</span>
       </RippleLink>
     </div>
   );

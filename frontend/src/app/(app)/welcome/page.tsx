@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
+import { TextInput } from "@/components/ui/TextInput";
 import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user";
 import { BUSINESS_MANAGEMENT_ACCOUNT_TYPES } from "@/features/auth/authorization";
 import { useOnlineStatus } from "@/lib/use-online-status";
@@ -18,9 +19,6 @@ import { seedSampleProducts } from "@/features/profile/seed-sample-products";
 import { writeNewProductOffline } from "@/features/inventory/product-offline-write";
 
 const CAN_EDIT_PRODUCTS = BUSINESS_MANAGEMENT_ACCOUNT_TYPES;
-
-const inputClass =
-  "min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface";
 
 /**
  * Onboarding steps 2 and 3 (docs/RESEARCH-AND-PLAN.md Section 4.6): first
@@ -137,20 +135,19 @@ export default function WelcomePage() {
       </div>
 
       <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1.5">
           <span className="text-[length:var(--font-size-label)] text-on-surface-muted">Product name</span>
-          <input
+          <TextInput
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Indomie Instant Noodles"
-            className={inputClass}
           />
         </label>
 
         <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <span className="text-[length:var(--font-size-label)] text-on-surface-muted">What you paid</span>
-            <input
+            <TextInput
               type="number"
               min="0"
               step="0.01"
@@ -158,12 +155,11 @@ export default function WelcomePage() {
               value={costPrice}
               onChange={(e) => setCostPrice(e.target.value)}
               placeholder="0.00"
-              className={inputClass}
             />
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <span className="text-[length:var(--font-size-label)] text-on-surface-muted">What you sell it for</span>
-            <input
+            <TextInput
               type="number"
               min="0"
               step="0.01"
@@ -171,7 +167,6 @@ export default function WelcomePage() {
               value={sellPrice}
               onChange={(e) => setSellPrice(e.target.value)}
               placeholder="0.00"
-              className={inputClass}
             />
           </label>
         </div>
@@ -191,7 +186,7 @@ export default function WelcomePage() {
           type="button"
           onClick={handleLoadSampleData}
           disabled={isSubmitting}
-          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent hover:bg-surface-container disabled:opacity-50 transition-colors"
+          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-5 text-[length:var(--font-size-body)] font-semibold text-on-secondary-container hover:brightness-95 disabled:opacity-50 transition-all"
         >
           Or load sample data for my business type
         </button>

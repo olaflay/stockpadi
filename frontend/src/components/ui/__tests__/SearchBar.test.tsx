@@ -18,7 +18,7 @@ describe("SearchBar component", () => {
     const root = container.firstElementChild as HTMLElement;
     expect(root.className).toContain("h-[var(--search-height)]");
     expect(root.className).toContain("min-h-[var(--search-height)]");
-    expect(root.className).toContain("rounded-[var(--radius-control)]");
+    expect(root.className).toContain("rounded-full");
 
     const input = screen.getByPlaceholderText("Search products...");
     expect(input).toBeDefined();

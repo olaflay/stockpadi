@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TextInput } from "@/components/ui/TextInput";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { writeBranchOffline, setPrimaryBranchOffline } from "@/features/branches/write-branch-offline";
 
@@ -123,34 +124,36 @@ export default function BranchesSettingsPage() {
           >
             <div className="flex items-center justify-between gap-3">
               <div><p>{branch.name}</p>{branch.isPrimary && <span className="text-xs text-brand-accent">Primary branch</span>}</div>
-              <div className="flex items-center gap-1">
-                {!branch.isPrimary && <RippleButton type="button" onClick={() => setPrimary(branch)} aria-label={`Set ${branch.name} as primary`} className="rounded-full p-2 text-brand-accent"><Check size={16} aria-hidden /></RippleButton>}
-                <RippleButton type="button" onClick={() => startRename(branch)} aria-label={`Rename ${branch.name}`} className="rounded-full p-2 text-on-surface-muted"><Pencil size={16} aria-hidden /></RippleButton>
-                {!branch.isPrimary && <RippleButton type="button" onClick={() => toggleArchive(branch)} aria-label={`Archive ${branch.name}`} className="rounded-full p-2 text-danger"><Archive size={16} aria-hidden /></RippleButton>}
+              <div className="flex items-center gap-0.5">
+                {!branch.isPrimary && <RippleButton type="button" onClick={() => setPrimary(branch)} aria-label={`Set ${branch.name} as primary`} className="flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] items-center justify-center rounded-full text-brand-accent hover:bg-surface-container-high"><Check size={16} aria-hidden /></RippleButton>}
+                <RippleButton type="button" onClick={() => startRename(branch)} aria-label={`Rename ${branch.name}`} className="flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] items-center justify-center rounded-full text-on-surface-muted hover:bg-surface-container-high"><Pencil size={16} aria-hidden /></RippleButton>
+                {!branch.isPrimary && <RippleButton type="button" onClick={() => toggleArchive(branch)} aria-label={`Archive ${branch.name}`} className="flex h-[var(--touch-target-min)] w-[var(--touch-target-min)] items-center justify-center rounded-full text-danger hover:bg-danger-container/30"><Archive size={16} aria-hidden /></RippleButton>}
               </div>
             </div>
           </li>
         ))}
       </ul>
       {branches.some((branch) => !branch.isActive) && (
-        <section className="rounded-2xl bg-surface-container p-3">
+        <section className="rounded-2xl bg-surface-container p-3.5">
           <h2 className="mb-2 text-sm font-semibold text-on-surface">Archived branches</h2>
-          {branches.filter((branch) => !branch.isActive).map((branch) => <div key={branch.id} className="flex items-center justify-between gap-2 border-b border-border py-2 text-sm text-on-surface-muted"><span>{branch.name}</span><RippleButton type="button" onClick={() => toggleArchive(branch)} className="flex items-center gap-1 rounded-full px-2 py-1 text-brand-accent"><RotateCcw size={14} aria-hidden /> Reactivate</RippleButton></div>)}
+          <div className="divide-y divide-outline-variant/30">
+            {branches.filter((branch) => !branch.isActive).map((branch) => <div key={branch.id} className="flex items-center justify-between gap-2 py-2.5 text-sm text-on-surface-muted"><span>{branch.name}</span><RippleButton type="button" onClick={() => toggleArchive(branch)} className="flex min-h-[var(--filter-control-height)] items-center gap-1 rounded-full bg-secondary-container px-3 text-xs font-semibold text-on-secondary-container"><RotateCcw size={14} aria-hidden /> Reactivate</RippleButton></div>)}
+          </div>
         </section>
       )}
 
       {branches.length < 6 && (
         <div className="flex gap-2">
-          <input
+          <TextInput
             value={newBranchName}
             onChange={(event) => setNewBranchName(event.target.value)}
             placeholder="New branch name"
-            className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface"
+            className="flex-1"
           />
           <RippleButton
             type="button"
             onClick={addBranch}
-            className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-brand-accent-contrast hover:opacity-95 transition-opacity"
+            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-brand-accent-contrast hover:opacity-95 transition-opacity"
             aria-label="Add branch"
           >
             <Plus size={20} aria-hidden />
@@ -172,15 +175,14 @@ export default function BranchesSettingsPage() {
             className="flex flex-col gap-4"
           >
             <div>
-              <label htmlFor="rename-branch-input" className="block text-xs font-semibold text-on-surface-muted mb-1">
+              <label htmlFor="rename-branch-input" className="block text-xs font-semibold text-on-surface-muted mb-1.5">
                 Branch name
               </label>
-              <input
+              <TextInput
                 id="rename-branch-input"
                 type="text"
                 value={renameInput}
                 onChange={(e) => setRenameInput(e.target.value)}
-                className="w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-sm text-on-surface focus:border-brand-accent focus:outline-none"
               />
             </div>
             <div className="flex gap-2">

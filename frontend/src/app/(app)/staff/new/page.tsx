@@ -106,9 +106,9 @@ export default function NewStaffPage() {
           <p className="text-[length:var(--font-size-body)] text-on-surface">
             Share this password with them yourself (WhatsApp or in person). It won&apos;t be shown again and is never sent by email.
           </p>
-          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border bg-surface-container p-3">
+          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-surface-container-low p-3">
             <code className="select-all font-mono text-[length:var(--font-size-body-lg)] text-on-surface">{createdPassword}</code>
-            <RippleButton type="button" onClick={() => navigator.clipboard?.writeText(createdPassword)} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-brand-accent px-4 font-semibold text-brand-accent">
+            <RippleButton type="button" onClick={() => navigator.clipboard?.writeText(createdPassword)} className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-4 font-semibold text-on-secondary-container">
               Copy
             </RippleButton>
           </div>
@@ -223,7 +223,7 @@ export default function NewStaffPage() {
               <span className="text-[length:var(--font-size-label)] font-semibold text-on-surface-muted">
                 Branch
               </span>
-              <div className="rounded-[var(--radius-control)] border border-border bg-surface-container px-4 py-3 text-[length:var(--font-size-body)] text-on-surface">
+              <div className="rounded-[var(--radius-control)] bg-surface-container-low px-4 py-3 text-[length:var(--font-size-body)] text-on-surface">
                 {branches[0]!.name}
               </div>
               <span className="text-[length:var(--font-size-caption)] text-on-surface-muted">New staff are assigned to your only branch.</span>

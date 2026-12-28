@@ -14,13 +14,13 @@ import {
   Megaphone,
   Radio,
   RefreshCw,
-  Search,
   Send,
   User as UserIcon,
   Users,
   X,
 } from "lucide-react";
 import { callBackend } from "@/features/auth/backend-client";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { useToast } from "@/components/ui/Toast";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Modal } from "@/components/ui/Modal";
@@ -466,16 +466,12 @@ export default function AdminBroadcastsPage() {
                 </div>
               </div>
 
-              <div className="relative">
-                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-muted" aria-hidden />
-                <input
-                  type="search"
-                  value={recipientQuery}
-                  onChange={(e) => setRecipientQuery(e.target.value)}
-                  placeholder={audience === "businesses" ? "Search store or owner…" : "Search name, email, or store…"}
-                  className="w-full rounded-xl bg-surface py-2 pl-9 pr-3 text-xs text-on-surface placeholder:text-on-surface-muted/70 focus:outline-none focus:ring-2 focus:ring-brand-accent/40"
-                />
-              </div>
+              <SearchBar
+                value={recipientQuery}
+                onChange={setRecipientQuery}
+                placeholder={audience === "businesses" ? "Search store or owner" : "Search name, email, or store"}
+                ariaLabel={audience === "businesses" ? "Search store or owner" : "Search name, email, or store"}
+              />
 
               <div className="max-h-48 overflow-y-auto flex flex-col gap-1 pr-0.5">
                 {audience === "businesses" ? (

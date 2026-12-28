@@ -45,7 +45,14 @@ export default function StaffAuditPage() {
     );
   }
 
-  if (loadError) return <ErrorState message="Couldn’t load the audit log." onRetry={() => { setLoadError(false); setAttempt((value) => value + 1); }} />;
+  if (loadError) {
+    return (
+      <div>
+        <ScreenHeader title="Audit log" backHref="/staff" />
+        <ErrorState message="Couldn’t load the audit log." onRetry={() => { setLoadError(false); setAttempt((value) => value + 1); }} />
+      </div>
+    );
+  }
 
   if (logs === undefined) {
     return (
@@ -64,7 +71,7 @@ export default function StaffAuditPage() {
           scene="records"
           title="Nothing logged yet"
           description="Staff and role changes will show up here."
-          action={{ label: "Manage Staff", onClick: () => router.replace("/staff") }}
+          action={{ label: "Manage staff", onClick: () => router.replace("/staff") }}
         />
       </div>
     );
@@ -73,7 +80,7 @@ export default function StaffAuditPage() {
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader title="Audit log" backHref="/staff" />
-      <div className="flex flex-col divide-y divide-border rounded-[var(--radius-card)] border border-border">
+      <div className="flex flex-col divide-y divide-outline-variant/30 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-low">
         {logs.map((log) => (
           <div key={log.id} className="flex flex-col gap-0.5 px-4 py-3">
             <p className="text-[length:var(--font-size-body)] text-on-surface">{ACTION_LABELS[log.action] ?? log.action}</p>

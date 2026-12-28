@@ -25,7 +25,7 @@ export const SelectInput = forwardRef<HTMLSelectElement, SelectInputProps>(
           {...props}
           aria-invalid={invalid}
           data-validation-state={validationState === "warning" ? "warning" : undefined}
-          className={`form-field min-h-[var(--touch-target-min)] w-full appearance-none rounded-[var(--radius-control)] border border-border bg-surface pl-3.5 pr-9 text-[length:var(--font-size-body-lg)] text-on-surface outline-none transition-all duration-[var(--motion-duration-short)] shadow-[var(--shadow-recessed)] ${className}`}
+          className={`form-field min-h-[var(--touch-target-min)] w-full appearance-none rounded-[var(--radius-control)] border border-outline-variant/45 bg-surface-container-low pl-3.5 pr-9 text-[length:var(--font-size-body-lg)] text-on-surface outline-none transition-all duration-[var(--motion-duration-short)] ${className}`}
         />
         <ChevronDown
           size={18}

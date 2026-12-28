@@ -106,14 +106,14 @@ export default function EditProductPage({ params }: PageProps) {
     const { movements, branches } = stockData;
 
     return (
-      <section className="mt-8 border-t border-border pt-6 pb-20">
+      <section className="mt-8 border-t border-outline-variant/30 pt-6 pb-20">
         <h2 className="mb-4 text-[length:var(--font-size-label)] font-medium text-on-surface-muted">
-          Recent Stock History (Last 30)
+          Recent stock history (last 30)
         </h2>
         {movements.length === 0 ? (
           <p className="text-[length:var(--font-size-body)] text-on-surface-muted">No stock movements recorded yet.</p>
         ) : (
-          <div className="flex flex-col divide-y divide-border rounded-[var(--radius-card)] border border-border">
+          <div className="flex flex-col divide-y divide-outline-variant/30 overflow-hidden rounded-[var(--radius-card)] bg-surface-container-low">
             {movements.map((m) => {
               const branch = branches.find((b) => b.id === m.branchId);
               const isPositive = m.quantityDelta > 0;

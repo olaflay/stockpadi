@@ -31,14 +31,14 @@ export function SearchBar({
   autoFocus,
   id,
   className = "",
-  shape = "default",
+  shape = "standalone",
   inputRef,
 }: SearchBarProps) {
   const internalRef = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? internalRef;
 
 const SHAPE_CLASSES: Record<string, string> = {
-  default: "rounded-[var(--radius-control)] sm:rounded-[var(--radius-card)]",
+  default: "rounded-full",
   standalone: "rounded-full",
   // Kept for API compatibility. Connected search controls now use spacing and
   // tonal containers rather than outlines or visually fused segments.
@@ -58,7 +58,7 @@ const SHAPE_CLASSES: Record<string, string> = {
     >
       <Search
         size={18}
-        className="pointer-events-none absolute left-4 text-on-surface-muted"
+        className="search-bar-icon pointer-events-none absolute left-4 text-on-surface-muted"
         aria-hidden
       />
 

@@ -72,7 +72,7 @@ export function ShortDateInput({ value, onChange, className = "", autoFocus = fa
       onChange={handleChange}
       onFocus={handleFocus}
       maxLength={8}
-      className={`min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface ${className}`}
+      className={`form-field min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] border border-outline-variant/45 bg-surface-container-low px-3.5 text-[length:var(--font-size-body-lg)] text-on-surface outline-none transition-all duration-[var(--motion-duration-short)] ${className}`}
     />
   );
 }

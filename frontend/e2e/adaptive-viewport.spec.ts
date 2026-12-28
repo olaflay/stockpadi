@@ -64,6 +64,8 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     const laptopNavBox = (await page.locator("nav[data-bottom-nav]").boundingBox())!;
     expect(laptopNavBox.x).toBe(0);
     expect(laptopNavBox.width).toBeGreaterThanOrEqual(220);
+    await expect(page.locator("nav[data-bottom-nav]").getByRole("link", { name: "Debtors" })).toBeVisible();
+    await expect(page.locator("nav[data-bottom-nav]").getByRole("link", { name: /Contacts/i })).toHaveCount(0);
     const sidePane = page.getByRole("complementary", { name: "Quick actions and alerts" });
     await expect(sidePane).toBeVisible();
     const heroBox = (await page.getByRole("region", { name: "Today's sales" }).boundingBox())!;
@@ -208,6 +210,7 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     await page.goto("/contacts");
     const contactDetailPane = page.getByRole("complementary", { name: "Selected contact details" });
     await expect(contactDetailPane).toBeVisible({ timeout: 20000 });
+    await expect(page.locator("nav[data-bottom-nav]")).not.toContainText("Contacts");
     await expect(contactDetailPane.getByText("Credit sale")).toBeVisible();
     await expect(contactDetailPane.getByRole("link", { name: /Full ledger/i })).toHaveAttribute("href", "/customers/fixture-debtor");
     const contactsSplit = await page.evaluate(() => ({

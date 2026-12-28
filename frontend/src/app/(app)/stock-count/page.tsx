@@ -5,12 +5,13 @@ import { useState, useEffect, useRef } from "react";
 import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Search, ChevronDown, ChevronUp, Check, AlertTriangle, Plus, Minus } from "lucide-react";
+import { ChevronDown, ChevronUp, Check, AlertTriangle, Plus, Minus } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentStock } from "@/features/inventory/stock";
 import { writeStockAdjustment } from "@/features/inventory/write-stock-adjustment";
 import { ADJUSTMENT_REASON_CODES, ADJUSTMENT_REASON_LABELS, type AdjustmentReasonCode } from "@/types/stock-movement";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SearchBar } from "@/components/ui/SearchBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoResultsState } from "@/components/ui/NoResultsState";
@@ -217,32 +218,26 @@ export default function StockCountPage() {
       {hasAccountType(user, ["BUSINESS_OWNER", "ADMIN"]) && (
         <Link
           href="/purchases/update-stock"
-          className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] border border-border px-3 text-center text-[length:var(--font-size-caption)] font-medium text-on-surface hover:bg-surface-container transition-colors"
+          className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-secondary-container px-4 text-center text-xs font-semibold text-on-secondary-container hover:brightness-95 transition-all"
         >
           Adjust multiple products
         </Link>
       )}
 
-      {/* Search Input */}
-      <div className="relative w-full">
-        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-muted" aria-hidden />
-        <input
-          type="search"
-          aria-label="Search by name, SKU, or barcode"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setVisibleLimit(50);
-            setSearchActive(Boolean(e.target.value.trim()));
-          }}
-          onFocus={() => setSearchActive(true)}
-          onBlur={() => {
-            if (!query.trim()) setSearchActive(false);
-          }}
-          placeholder="Search product to count…"
-          className="min-h-[var(--touch-target-min)] w-full rounded-2xl bg-surface-container-low pl-[2.625rem] pr-4 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand-accent/20"
-        />
-      </div>
+      <SearchBar
+        value={query}
+        onChange={(value) => {
+          setQuery(value);
+          setVisibleLimit(50);
+          setSearchActive(Boolean(value.trim()));
+        }}
+        onFocus={() => setSearchActive(true)}
+        onBlur={() => {
+          if (!query.trim()) setSearchActive(false);
+        }}
+        placeholder="Search product to count..."
+        ariaLabel="Search by name, SKU, or barcode"
+      />
 
       {filtered.length === 0 ? (
         <NoResultsState
@@ -297,7 +292,7 @@ export default function StockCountPage() {
 
                 {/* Inline Expandable Count Form */}
                 {isExpanded && (
-                  <div className="border-t border-border/20 bg-surface-container-low p-4 flex flex-col gap-4 animate-step-in">
+                  <div className="border-t border-outline-variant/30 bg-surface-container-low p-4 flex flex-col gap-4 animate-step-in">
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-container p-3">
                       <div>
                         <p className="text-xs text-on-surface-muted font-medium">Expected on shelf</p>

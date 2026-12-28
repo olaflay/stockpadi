@@ -153,6 +153,36 @@ export function ReportsBody({
   ];
   const paymentMixSum = paymentMix.reduce((sum, entry) => sum + entry.amount, 0);
 
+  const attentionItems = [
+    profitMetrics.unavailableCostLines > 0
+      ? {
+          label: "Profit needs cost history",
+          detail: `${profitMetrics.unavailableCostLines} sale line${profitMetrics.unavailableCostLines === 1 ? "" : "s"} have no recorded cost. Changing product costs cannot repair historical profit.`,
+          href: "/sales",
+          action: "View sales history",
+          tone: "warning" as const,
+        }
+      : null,
+    lowStockProducts.length > 0
+      ? {
+          label: `${lowStockProducts.length} item${lowStockProducts.length === 1 ? "" : "s"} running low`,
+          detail: "Restock before these items interrupt sales.",
+          href: "/purchases",
+          action: "Restock items",
+          tone: "danger" as const,
+        }
+      : null,
+    totalCreditSales > 0
+      ? {
+          label: `${formatCurrency(totalCreditSales)} sold on credit`,
+          detail: "Some may already be repaid. Check customer balances for amounts still owed.",
+          href: "/contacts?tab=debtors",
+          action: "Review debtors",
+          tone: "credit" as const,
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
+
   const maxDayRevenue = Math.max(1, ...dayOfWeekStats.map((d) => d.total));
   const peakDay = dayOfWeekStats.find((d) => d.total > 0 && d.total === maxDayRevenue);
 
@@ -286,6 +316,38 @@ export function ReportsBody({
 
   return (
     <div className="flex flex-col gap-5">
+      <section className="rounded-[var(--radius-focus-block)] bg-surface-container-low p-4 sm:p-5" aria-labelledby="report-purpose-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-accent">Business snapshot</p>
+            <h2 id="report-purpose-title" className="mt-1 text-xl font-bold tracking-tight text-on-surface sm:text-2xl">Know what happened, then decide what to do next.</h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-on-surface-muted">Start with the summary. Use Sales to check the money made, and Stock to protect the money tied up in products.</p>
+          </div>
+          <div className="rounded-full bg-surface-container px-3 py-1.5 text-xs font-semibold text-on-surface-muted">{PERIOD_LABELS[period]}</div>
+        </div>
+        {attentionItems.length > 0 ? (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {attentionItems.map((item) => (
+              <RippleLink key={item.label} href={item.href} className="group rounded-[var(--radius-card)] bg-surface p-3 transition-colors hover:bg-surface-container-high">
+                <div className="flex items-start gap-2">
+                  <span className={`mt-1 size-2 shrink-0 rounded-full ${item.tone === "danger" ? "bg-danger" : item.tone === "credit" ? "bg-credit" : "bg-warning"}`} aria-hidden />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-on-surface">{item.label}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-on-surface-muted">{item.detail}</p>
+                    <span className="mt-2 inline-flex text-xs font-semibold text-brand-accent group-hover:underline">{item.action} <ArrowRight size={13} className="ml-1" aria-hidden /></span>
+                  </div>
+                </div>
+              </RippleLink>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-4 flex items-center gap-2 rounded-[var(--radius-card)] bg-success-container px-3 py-2.5 text-sm text-on-success-container">
+            <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden />
+            <span>No low-stock or missing-cost flags in this summary.</span>
+          </div>
+        )}
+      </section>
+
       {/* Compact sticky report-type and period controls stay pinned under the page header while scrolling. */}
       <div
         data-sticky-filter-bar=""
@@ -295,7 +357,7 @@ export function ReportsBody({
           <div className="min-w-0 flex-1">
             <SegmentedControl
               options={[
-                { value: "overview", label: "Overview" },
+                { value: "overview", label: "Summary" },
                 { value: "sales", label: "Sales" },
                 { value: "inventory", label: "Stock" },
               ]}
@@ -352,7 +414,7 @@ export function ReportsBody({
         )}
       </div>
 
-      {/* ==================== TAB 1: OVERVIEW ==================== */}
+      {/* ==================== TAB 1: SUMMARY ==================== */}
       {activeTab === "overview" && (
         <div className="flex flex-col gap-4 animate-step-in">
           {/* Compact uniform KPI grid: stacked on mobile, 2-col tablet, 3-col desktop */}
@@ -386,9 +448,13 @@ export function ReportsBody({
                   </div>
                   <p className="mt-0.5 text-xs text-on-surface-muted">After cost & expenses</p>
                   <p className={`mt-2 wrap-anywhere font-number text-2xl font-bold tabular-nums ${periodNetProfit === null ? "text-on-surface-muted" : periodNetProfit < 0 ? "text-danger" : "text-on-surface"}`}>
-                    {periodNetProfit === null ? "Unavailable" : formatCurrency(periodNetProfit)}
+                    {periodNetProfit === null ? "Needs cost history" : formatCurrency(periodNetProfit)}
                   </p>
-                  {periodNetProfit === null && <p className="mt-1 text-xs text-on-surface-muted">Product cost unavailable</p>}
+                  {periodNetProfit === null && (
+                    <p className="mt-1 text-xs text-on-surface-muted">
+                      Historical cost is unknown for some sales. Sales totals remain available; changing current costs will not repair these records.
+                    </p>
+                  )}
                 </div>
                 <ReportIllustration kind="profit" />
               </div>
@@ -412,7 +478,7 @@ export function ReportsBody({
                   <div className="flex justify-between">
                     <span className="text-on-surface-muted">Product Cost</span>
                     <span className="font-number tabular-nums text-danger font-semibold">
-                      {totalCogs === null ? "Unavailable" : `-${formatCurrency(totalCogs)}`}
+                      {totalCogs === null ? "Needs cost history" : `-${formatCurrency(totalCogs)}`}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -421,8 +487,8 @@ export function ReportsBody({
                   </div>
                   <div className="flex justify-between pt-2 border-t border-border/20 font-bold">
                     <span className="text-on-surface">Net profit</span>
-                    <span className={`font-number tabular-nums ${periodNetProfit !== null && periodNetProfit >= 0 ? "text-success" : "text-danger"}`}>
-                      {periodNetProfit === null ? "Unavailable" : formatCurrency(periodNetProfit)}
+                    <span className={`font-number tabular-nums ${periodNetProfit !== null && periodNetProfit >= 0 ? "text-success" : "text-on-surface-muted"}`}>
+                      {periodNetProfit === null ? "Needs cost history" : formatCurrency(periodNetProfit)}
                     </span>
                   </div>
                   <RippleLink href="/expenses" className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-brand-accent hover:underline">
@@ -659,13 +725,13 @@ export function ReportsBody({
           {/* Quick Cash vs Debt Snapshot — flat inline section */}
           <div className="grid grid-cols-2 gap-3 rounded-xl bg-surface-container-low p-3">
             <div>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Cash in Hand</p>
+              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Received from sales</p>
               <p className="font-number text-base font-bold text-success tabular-nums">
                 {formatCurrency(cashReceivedFromSales)}
               </p>
             </div>
             <div>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Money Outside (Credit)</p>
+              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted">Sold on credit</p>
               <p className="font-number text-base font-bold text-warning tabular-nums">
                 {formatCurrency(totalCreditSales)}
               </p>

@@ -216,7 +216,8 @@ export function BottomNav() {
                 isActive = canonicalPath === itemCanonical || canonicalPath.startsWith(`${itemCanonical}/`);
               }
             }
-            const Icon = isMore ? (isMoreOpen ? X : secondary?.icon ?? item.icon) : item.icon;
+            const activeSecondary = isSecondary ? secondary : null;
+            const Icon = isMore ? (isMoreOpen ? X : activeSecondary?.icon ?? item.icon) : item.icon;
 
             if (isMore) {
               return (
@@ -226,7 +227,7 @@ export function BottomNav() {
                   type="button"
                   id={`tour-nav-${item.label.toLowerCase()}`}
                   onClick={() => setIsMoreOpen((prev) => !prev)}
-                  title={secondary?.label ?? item.label}
+                  title={activeSecondary?.label ?? item.label}
                   className={`app-nav-item app-nav-more-btn flex min-h-[var(--touch-target-min)] flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 py-1 text-[length:var(--font-size-caption)] leading-tight transition-colors duration-[var(--motion-duration-short)] ${
                     isActive ? "font-semibold text-on-surface" : "text-on-surface-muted"
                   }`}
@@ -242,7 +243,7 @@ export function BottomNav() {
                   >
                     <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
                   </span>
-                  <span className="app-nav-label truncate">{secondary?.label ?? item.label}</span>
+                  <span className="app-nav-label truncate">{activeSecondary?.label ?? item.label}</span>
                 </button>
               );
             }

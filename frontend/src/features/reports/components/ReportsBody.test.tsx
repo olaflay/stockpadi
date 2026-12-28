@@ -23,7 +23,7 @@ it("shows an honest zero-sales state, distinguishes unknown cost from loss, and 
   />);
   expect(screen.getByRole("heading", { name: "Net sales" })).toBeInTheDocument();
   expect(screen.getByText("No sales recorded")).toBeInTheDocument();
-  expect(screen.getByText("Unavailable")).toHaveClass("text-on-surface-muted");
+  expect(screen.getByText("Needs cost history")).toHaveClass("text-on-surface-muted");
   expect(screen.queryByText("Deficit")).not.toBeInTheDocument();
 
   const profit = screen.getByRole("button", { name: "View profit breakdown" });

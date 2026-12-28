@@ -118,6 +118,11 @@ describe("ServiceWorkerRegister", () => {
     state.phase = "syncing";
     fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
     await waitFor(() => expect(worker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" }));
+    expect(screen.getByRole("button", { name: "Updating…" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Updating…" }));
+    workerStateChange?.();
+    expect(worker.postMessage).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
     expect(sessionStorage.getItem("stockpadi-cart")).toContain("product-1");
     expect(await db.outbox.get("pwa-update-pending-sale")).toMatchObject({ status: "pending", idempotencyKey: "pwa-update-pending-sale" });
     expect(screen.queryByText(/Finish the current sale/)).not.toBeInTheDocument();

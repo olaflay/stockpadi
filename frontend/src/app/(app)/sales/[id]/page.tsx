@@ -19,6 +19,7 @@ import { voidSale, VoidSaleError } from "@/features/pos/void-sale";
 import { refundSale, RefundSaleError } from "@/features/pos/refund-sale";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { TextInput } from "@/components/ui/TextInput";
 import { DocumentMotif } from "@/components/illustrations/DocumentMotif";
 import type { PaymentMethod, Sale } from "@/types/sale";
 import { tenantGet } from "@/lib/local-tenant";
@@ -287,7 +288,7 @@ export default function SaleDetailPage({ params }: PageProps) {
             type="button"
             onClick={() => setShowMoreActions(true)}
             aria-label="More sale actions"
-            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface px-3 text-on-surface hover:bg-surface-container transition-colors"
+            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high px-3 text-on-surface hover:bg-surface-container-highest transition-colors"
           >
             <MoreVertical size={20} aria-hidden />
           </RippleButton>
@@ -296,7 +297,7 @@ export default function SaleDetailPage({ params }: PageProps) {
 
       {showMoreActions && (
         <Modal isOpen={showMoreActions} onClose={() => setShowMoreActions(false)} title="Sale actions" variant="sheet" maxWidth="max-w-md">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             {!sale.voidedAt && hasAccountType(user, CAN_VOID_SALE) && (
               <>
             <OnlineOnlyButton
@@ -304,7 +305,7 @@ export default function SaleDetailPage({ params }: PageProps) {
               onClick={() => { setShowMoreActions(false); setShowRefundModal(true); }}
               disabled={refunding || voiding}
               title={!isOnline ? "Refunding a sale requires an internet connection" : undefined}
-              className="flex min-h-[var(--touch-target-min)] w-full items-center gap-3 rounded-[var(--radius-control)] border border-warning/30 bg-surface px-4 text-left text-[length:var(--font-size-body)] font-medium text-warning hover:bg-warning/5 disabled:opacity-50 transition-colors"
+              className="flex min-h-[var(--touch-target-min)] w-full items-center gap-3 rounded-[var(--radius-control)] bg-warning-container px-4 text-left text-[length:var(--font-size-body)] font-semibold text-on-warning-container hover:brightness-95 disabled:opacity-50 transition-all"
             >
               <RotateCcw size={18} aria-hidden />
               {isOnline ? "Refund sale" : "Refund (needs internet)"}
@@ -314,7 +315,7 @@ export default function SaleDetailPage({ params }: PageProps) {
               onClick={() => { setShowMoreActions(false); handleVoid(); }}
               disabled={voiding || refunding}
               title={!isOnline ? "Voiding a sale requires an internet connection" : undefined}
-              className="flex min-h-[var(--touch-target-min)] w-full items-center gap-3 rounded-[var(--radius-control)] border border-danger/30 bg-surface px-4 text-left text-[length:var(--font-size-body)] font-medium text-danger hover:bg-danger/5 disabled:opacity-50 transition-colors"
+              className="flex min-h-[var(--touch-target-min)] w-full items-center gap-3 rounded-[var(--radius-control)] bg-danger-container px-4 text-left text-[length:var(--font-size-body)] font-semibold text-on-danger-container hover:brightness-95 disabled:opacity-50 transition-all"
             >
               <Ban size={18} aria-hidden />
               {voiding ? "Voiding…" : isOnline ? "Void sale" : "Void (needs internet)"}
@@ -329,7 +330,7 @@ export default function SaleDetailPage({ params }: PageProps) {
         <Modal
           isOpen={showRefundModal}
           onClose={() => setShowRefundModal(false)}
-          title="Refund Sale"
+          title="Refund sale"
         >
           <div className="flex flex-col gap-4">
             <p className="text-[length:var(--font-size-body)] text-on-surface-muted">
@@ -344,21 +345,20 @@ export default function SaleDetailPage({ params }: PageProps) {
               >
                 Reason for refund <span className="text-danger">*</span>
               </label>
-              <input
+              <TextInput
                 id="refund-reason"
                 type="text"
                 placeholder="e.g. Defective item, customer return"
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
-                className="min-h-[44px] rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] text-on-surface focus:outline-none focus:ring-2 focus:ring-brand-accent"
               />
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-2.5 pt-2">
               <RippleButton
                 type="button"
                 onClick={() => setShowRefundModal(false)}
-                className="min-h-[44px] flex-1 rounded-[var(--radius-control)] border border-border bg-surface text-on-surface font-medium hover:bg-surface-container"
+                className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-surface-container-high text-on-surface font-semibold hover:bg-surface-container-highest"
               >
                 Cancel
               </RippleButton>
@@ -366,9 +366,9 @@ export default function SaleDetailPage({ params }: PageProps) {
                 type="button"
                 onClick={handleRefund}
                 disabled={refunding || !refundReason.trim()}
-                className="min-h-[44px] flex-1 rounded-[var(--radius-control)] bg-brand-accent text-brand-accent-contrast font-medium hover:opacity-95 disabled:opacity-50"
+                className="min-h-[var(--touch-target-min)] flex-1 rounded-[var(--radius-control)] bg-brand-accent text-brand-accent-contrast font-semibold hover:opacity-95 disabled:opacity-50"
               >
-                {refunding ? "Processing…" : "Confirm Refund"}
+                {refunding ? "Processing…" : "Confirm refund"}
               </OnlineOnlyButton>
             </div>
           </div>

@@ -364,7 +364,7 @@ export default function SyncHealthPage() {
               </p>
             )}
 
-            <div className="mt-4 flex items-center gap-1.5 border-t border-border/50 pt-3 text-xs text-on-surface-muted">
+            <div className="mt-4 flex items-center gap-1.5 border-t border-outline-variant/30 pt-3 text-xs text-on-surface-muted">
               <Clock size={14} className="shrink-0" aria-hidden />
               <span>{statusView.timestamp}</span>
             </div>
@@ -413,7 +413,7 @@ export default function SyncHealthPage() {
               return (
                 <article
                   key={item.clientId}
-                  className="rounded-[var(--radius-control)] border border-border bg-surface p-4"
+                  className="rounded-[var(--radius-card)] bg-surface-container-low p-4"
                 >
                   <p className="font-semibold text-on-surface">{itemName}</p>
                   <p className="mt-1 text-xs text-on-surface-muted">
@@ -509,11 +509,11 @@ export default function SyncHealthPage() {
       )}
 
       {/* Support Diagnostic Quarantine - Clean Discrete Action */}
-      <div className="mt-6 flex flex-col items-center justify-center gap-2 border-t border-border/40 pt-6">
+      <div className="mt-6 flex flex-col items-center justify-center gap-2 border-t border-outline-variant/30 pt-6">
         <button
           type="button"
           onClick={handleCopySupportInfo}
-          className="inline-flex min-h-[var(--touch-target-min)] items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface"
+          className="inline-flex min-h-[var(--touch-target-min)] items-center gap-2 rounded-full bg-surface-container-high px-4 py-2 text-xs font-semibold text-on-surface-muted transition-colors hover:bg-surface-container-highest hover:text-on-surface"
         >
           {copiedSupportInfo ? (
             <>
