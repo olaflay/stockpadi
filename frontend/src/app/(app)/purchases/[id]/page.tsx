@@ -1,7 +1,9 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -23,7 +25,15 @@ interface PageProps {
 
 export default function PurchaseDetailPage({ params }: PageProps) {
   const { id } = use(params);
+  const router = useRouter();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const user = useCurrentUser();
+
+  useEffect(() => {
+    if (isSplitView) {
+      router.replace(`/purchases?selected=${encodeURIComponent(id)}`);
+    }
+  }, [id, isSplitView, router]);
 
   const data = useLiveQuery(async () => {
     const purchase = await tenantGet<Purchase>(db.purchases, id);

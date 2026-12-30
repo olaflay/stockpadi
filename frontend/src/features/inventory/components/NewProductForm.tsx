@@ -51,6 +51,7 @@ export function NewProductForm({
   onDismissLastAddedProduct,
   productImageFile,
   onProductImageSelect,
+  inlineActions = false,
 }: {
   onSubmit: (event?: BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
@@ -84,9 +85,10 @@ export function NewProductForm({
   onSkuChange?: (value: string) => void;
   productImageFile: File | null;
   onProductImageSelect: (file: File | null) => void;
+  inlineActions?: boolean;
 }) {
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 pb-72 md:pb-36 scroll-pb-64">
+    <form onSubmit={onSubmit} noValidate className={`flex flex-col gap-3 ${inlineActions ? "pb-2" : "pb-72 md:pb-36 scroll-pb-64"}`}>
       {lastAddedProduct && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-success-container/25 p-3.5 border border-success/30 text-xs animate-step-in">
           <div className="flex items-center gap-3">
@@ -188,7 +190,13 @@ export function NewProductForm({
 
       <ProductExpiryFields register={register} errors={errors} control={control} expiryTracking={expiryTracking} />
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none">
+      <div
+        className={
+          inlineActions
+            ? "sticky -bottom-5 z-10 -mx-5 -mb-5 mt-2 border-t border-outline-variant/30 bg-surface-container-low px-5 py-3"
+            : "fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none"
+        }
+      >
         <div className="flex items-center gap-2 max-w-xl md:max-w-2xl mx-auto w-full">
           {onCancel && (
             <button

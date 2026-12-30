@@ -72,7 +72,7 @@ test("offline Add product stays in-app with a reconnect dialog", async ({ page }
   await expect(page.getByText("Test item", { exact: true }).first()).toBeVisible();
   await page.evaluate(() => { Object.defineProperty(navigator, "onLine", { configurable: true, value: false }); window.dispatchEvent(new Event("offline")); });
   await page.getByRole("button", { name: "Product actions", exact: true }).click();
-  await page.getByRole("link", { name: "Add product", exact: true }).click();
+  await page.getByRole("link", { name: "Add product", exact: true }).or(page.getByRole("button", { name: "Add product", exact: true })).click();
   await expect(page.getByRole("dialog", { name: "Connect to continue" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/products");
 });

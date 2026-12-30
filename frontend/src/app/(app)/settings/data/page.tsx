@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { usePendingSyncCount, useFailedSyncCount } from "@/lib/use-pending-sync-count";
@@ -22,6 +23,7 @@ import {
 } from "@/features/data/restore-backup";
 import { buildProductsCsv, buildSalesCsv } from "@/features/reports/csv-export";
 import { exportAccountingWorkbook } from "@/features/reports/accounting-export";
+import { downloadBlob } from "@/lib/download-blob";
 import { localDateKey } from "@/lib/date";
 import { getBrandingConfig } from "@/config/branding";
 
@@ -174,14 +176,10 @@ export default function DataSettingsPage() {
       const blob = format === "xlsx"
         ? await exportAccountingWorkbook(dataset === "sales" ? { dataset, sales, products } : { dataset, products })
         : new Blob(["\uFEFF", dataset === "sales" ? buildSalesCsv(sales, products) : buildProductsCsv(products)], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = dataset === "sales" ? `sales-${localDateKey(now).slice(0, 7)}.${format}` : `products-${localDateKey(now)}.${format}`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      downloadBlob(
+        blob,
+        dataset === "sales" ? `sales-${localDateKey(now).slice(0, 7)}.${format}` : `products-${localDateKey(now)}.${format}`,
+      );
       showToast("Spreadsheet ready.", "success");
     } catch (error) {
       console.error("Spreadsheet export failed:", error);
@@ -267,21 +265,23 @@ export default function DataSettingsPage() {
       </section>
 
       <section className="rounded-2xl bg-surface-container p-4 sm:p-5">
-        <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm font-semibold text-on-surface">Export for accounting</h2>
             <p className="mt-0.5 text-xs text-on-surface-muted">Download products or monthly sales.</p>
           </div>
-          <select
-            aria-label="Export format"
-            value={format}
-            disabled={Boolean(exporting)}
-            onChange={(event) => setFormat(event.target.value === "csv" ? "csv" : "xlsx")}
-            className="min-h-10 w-full rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface outline-none focus:ring-2 focus:ring-brand-accent sm:w-auto"
-          >
-            <option value="xlsx">Excel (.xlsx)</option>
-            <option value="csv">CSV (.csv)</option>
-          </select>
+          <div className="w-full sm:w-52">
+            <SegmentedControl
+              options={[
+                { value: "xlsx", label: "Excel (.xlsx)" },
+                { value: "csv", label: "CSV" },
+              ]}
+              selected={format}
+              onChange={(value) => setFormat(value === "csv" ? "csv" : "xlsx")}
+              size="compact"
+              ariaLabel="Export format"
+            />
+          </div>
         </div>
         <div className="grid gap-2.5 sm:grid-cols-2" aria-busy={Boolean(exporting)}>
           {(["products", "sales"] as const).map((dataset) => (

@@ -1,6 +1,6 @@
 import type { AccountingExport } from "./accounting-workbook";
 
-const WORKER_TIMEOUT_MS = 15_000;
+const WORKER_TIMEOUT_MS = 3_000;
 
 async function runInWorker(input: AccountingExport): Promise<Blob> {
   const worker = new Worker(new URL("./accounting-export.worker.ts", import.meta.url));

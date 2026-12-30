@@ -1,54 +1,26 @@
-import { ILLUSTRATION_VIEWBOX, STROKE_PROPS } from "./shared";
-
-/** Onboarding step 1 — Welcome & trust moment with verified storefront. */
+/** Brand mark emblem used on sign-in, account creation, and welcome headers. */
 export function WelcomeIllustration({ className }: { className?: string }) {
   return (
-    <svg viewBox={ILLUSTRATION_VIEWBOX} className={className} fill="none" aria-hidden>
-      {/* Soft ambient background disc */}
-      <circle cx="48" cy="48" r="44" fill="currentColor" opacity="0.08" />
-
-      {/* Main shop building structure — uses surface-container-high so it never turns black in dark mode */}
-      <rect
-        x="24"
-        y="42"
-        width="48"
-        height="32"
-        rx="4"
-        fill="var(--color-surface-container-high)"
-        stroke="none"
-      />
-
-      {/* Modern shop awning */}
+    <svg viewBox="0 0 48 48" className={className} fill="none" aria-hidden>
+      {/* Primary market loop echoing app/icon.svg with crisp optical weight at 20-40px */}
       <path
-        d="M20 42 C20 42 22 26 48 26 C74 26 76 42 76 42 Z"
-        fill="currentColor"
-        opacity="0.85"
-      />
-      <path {...STROKE_PROPS} stroke="currentColor" d="M18 42 L24 28 H72 L78 42 Z" />
-
-      {/* Scalloped awning bottom */}
-      <path
-        {...STROKE_PROPS}
+        d="M24 11C16.82 11 11 16.82 11 24C11 31.18 16.82 37 24 37C31.18 37 37 31.18 37 24C37 20.1 35.28 16.6 32.56 14.2"
         stroke="currentColor"
-        d="M18 42 C21 46 27 46 30 42 C33 46 39 46 42 42 C45 46 51 46 54 42 C57 46 63 46 66 42 C69 46 75 46 78 42"
+        strokeWidth="4.6"
+        strokeLinecap="round"
       />
-
-      {/* Store entrance door with subtle container fill */}
-      <rect x="42" y="52" width="12" height="22" rx="2" fill="currentColor" opacity="0.18" />
-      <circle cx="51" cy="63" r="1.5" fill="currentColor" />
-
-      {/* Floating Trust Verification Shield */}
-      <g transform="translate(62, 54)">
-        <circle cx="10" cy="10" r="12" fill="var(--color-surface-container-high)" stroke="currentColor" strokeWidth="2" />
-        <circle cx="10" cy="10" r="10" fill="var(--color-success)" />
-        <path
-          d="M6.5 10 L8.8 12.5 L13.5 7.5"
-          stroke="var(--color-on-success)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
+      {/* Inner echo arc */}
+      <path
+        d="M18.2 24C18.2 20.8 20.8 18.2 24 18.2C27.2 18.2 29.8 20.8 29.8 24C29.8 27.2 27.2 29.8 24 29.8"
+        stroke="currentColor"
+        strokeOpacity="0.42"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      {/* Center shop anchor dot */}
+      <circle cx="24" cy="24" r="2.75" fill="currentColor" />
+      {/* Top-right spark accent */}
+      <circle cx="35.2" cy="12.8" r="2.8" fill="currentColor" opacity="0.9" />
     </svg>
   );
 }

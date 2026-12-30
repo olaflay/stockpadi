@@ -1,6 +1,8 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -20,6 +22,14 @@ interface PageProps {
 
 export default function EditProductPage({ params }: PageProps) {
   const { id } = use(params);
+  const router = useRouter();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
+
+  useEffect(() => {
+    if (isSplitView) {
+      router.replace(`/products?selected=${encodeURIComponent(id)}&panel=edit`);
+    }
+  }, [id, isSplitView, router]);
   const {
     user,
     categories,

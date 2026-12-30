@@ -6,7 +6,7 @@ import { seedLocalOwner } from "./local-owner";
 test("downloads real Excel workbooks with intact identifiers and recorded sales amounts", async ({ page }, testInfo) => {
   await seedLocalOwner(page);
   await page.goto("/settings/data");
-  await expect(page.getByLabel("Export format")).toHaveValue("xlsx");
+  await expect(page.getByRole("tablist", { name: "Export format" }).getByRole("tab", { name: /Excel/i })).toHaveAttribute("aria-selected", "true");
   const productsDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Products", exact: true }).click();
   const productsFile = await productsDownload;

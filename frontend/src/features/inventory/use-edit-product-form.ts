@@ -25,7 +25,12 @@ import { uploadProductImage } from "@/features/inventory/product-image-upload";
  * arrives, and the save/delete mutations. The route stays a thin composer
  * over this plus <ProductFormFields>.
  */
-export function useEditProductForm(id: string) {
+export function useEditProductForm(
+  id: string,
+  options?: { onSaved?: () => void; onDeleted?: () => void }
+) {
+  const onSaved = options?.onSaved;
+  const onDeleted = options?.onDeleted;
   const user = useCurrentUser();
   const router = useRouter();
   const { showToast } = useToast();
@@ -173,7 +178,8 @@ export function useEditProductForm(id: string) {
 
     if (resolvedCategoryId) markCategoryUsed(resolvedCategoryId);
     showToast(`${values.name} updated`, "success");
-    router.push("/products");
+    if (onSaved) onSaved();
+    else router.push("/products");
   });
 
   async function handleDelete(prod: Product) {
@@ -183,7 +189,8 @@ export function useEditProductForm(id: string) {
     }
     await writeProductEditOffline(id, { archived: true }, null, user);
     showToast(`${prod.name} archived`, "success");
-    router.push("/products");
+    if (onDeleted) onDeleted();
+    else router.push("/products");
   }
 
   return {

@@ -1,9 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Upload, Check } from "lucide-react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -17,8 +18,18 @@ import { NewProductForm } from "@/features/inventory/components/NewProductForm";
 function NewProductContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const prefillName = searchParams.get("name") || undefined;
   const prefillBarcode = searchParams.get("barcode") || undefined;
+
+  useEffect(() => {
+    if (!isSplitView) return;
+    const next = new URLSearchParams();
+    next.set("panel", "new");
+    if (prefillName) next.set("name", prefillName);
+    if (prefillBarcode) next.set("barcode", prefillBarcode);
+    router.replace(`/products?${next.toString()}`);
+  }, [isSplitView, prefillBarcode, prefillName, router]);
   const {
     user,
     categories,

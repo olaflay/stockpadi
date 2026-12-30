@@ -40,6 +40,7 @@ import { PRODUCT_CAP } from "@/config/limits";
 import { searchProductsFuzzy } from "@/lib/fuzzy-search";
 import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
 import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
+import { ProductSidePanel, type ProductPanelMode } from "@/features/inventory/components/ProductSidePanel";
 
 type ProductFilter = "all" | "low-stock" | "best-sellers" | "expiring" | "archived";
 
@@ -64,12 +65,40 @@ export default function ProductsPage() {
   }, [query, setSearchActive]);
 
   const filterParam = searchParams.get("filter");
+  const panelParam = searchParams.get("panel");
   const [filter, setFilter] = useState<ProductFilter>(
     filterParam !== null && filterParam in FILTER_LABELS ? (filterParam as ProductFilter) : "all"
   );
   const [categoryId, setCategoryId] = useState("all");
   const [selectedProductId, setSelectedProductId] = useState<string | null>(() => searchParams.get("selected"));
+  const [sideMode, setSideMode] = useState<ProductPanelMode>(() =>
+    panelParam === "new" ? "new" : panelParam === "edit" ? "edit" : "view"
+  );
+  const [sidePrefill, setSidePrefill] = useState<{ name?: string; barcode?: string }>(() => ({
+    name: searchParams.get("name") || undefined,
+    barcode: searchParams.get("barcode") || undefined,
+  }));
   const isSplitView = useMediaQuery("(min-width: 840px)");
+
+  const updateWorkspaceQuery = useCallback((selected: string | null, mode: ProductPanelMode) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (selected) url.searchParams.set("selected", selected);
+    else url.searchParams.delete("selected");
+    if (mode === "view") url.searchParams.delete("panel");
+    else url.searchParams.set("panel", mode);
+    window.history.replaceState(null, "", url.toString());
+  }, []);
+
+  const openInlineNew = useCallback((prefill?: { name?: string; barcode?: string }) => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      window.dispatchEvent(new CustomEvent("online-action-required"));
+      return;
+    }
+    setSidePrefill(prefill ?? {});
+    setSideMode("new");
+    updateWorkspaceQuery(selectedProductId, "new");
+  }, [selectedProductId, updateWorkspaceQuery]);
   const user = useCurrentUser();
   const canViewProducts = hasCapability(user, "VIEW_PRODUCTS");
   const canEditProducts = hasCapability(user, "MANAGE_PRODUCTS");
@@ -372,16 +401,17 @@ export default function ProductsPage() {
   }
 
   if (result.products.length === 0) {
-    return (
+    const emptyBlock = (
       <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
-        <ScreenHeader title="Products" hideBack={true} />
         <EmptyState
           scene="shelf"
           title="Your shelf is empty"
           description="Add your first product to start selling and tracking stock."
           action={
             canEditProducts
-              ? { label: "Add a product", href: "/products/new", id: "empty-add-product" }
+              ? isSplitView
+                ? { label: "Add a product", onClick: () => openInlineNew(), id: "empty-add-product" }
+                : { label: "Add a product", href: "/products/new", id: "empty-add-product" }
               : undefined
           }
         />
@@ -395,6 +425,46 @@ export default function ProductsPage() {
               Import products instead
             </Link>
           </div>
+        )}
+      </div>
+    );
+
+    return (
+      <div className="flex flex-col flex-1 h-full min-h-0">
+        <ScreenHeader title="Products" hideBack={true} />
+        {isSplitView && sideMode === "new" ? (
+          <div className="split-list-detail" data-split-workspace="">
+            <div className="split-list-pane min-w-0">{emptyBlock}</div>
+            <aside aria-label="Selected product details" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+              <ProductSidePanel
+                mode="new"
+                activeProduct={null}
+                stockText=""
+                stockToneClass=""
+                user={user}
+                canEditProducts={canEditProducts}
+                isOwner={isOwner}
+                prefillName={sidePrefill.name}
+                prefillBarcode={sidePrefill.barcode}
+                onModeChange={(nextMode) => {
+                  setSideMode(nextMode);
+                  updateWorkspaceQuery(null, nextMode);
+                }}
+                onCreated={(newId) => {
+                  setSelectedProductId(newId);
+                  setSideMode("view");
+                  updateWorkspaceQuery(newId, "view");
+                }}
+                onDeleted={() => {
+                  setSelectedProductId(null);
+                  setSideMode("view");
+                  updateWorkspaceQuery(null, "view");
+                }}
+              />
+            </aside>
+          </div>
+        ) : (
+          emptyBlock
         )}
       </div>
     );
@@ -435,7 +505,18 @@ export default function ProductsPage() {
           }}
         />
       )}
-      {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
+      {receiptCaptureOpen && (
+        <ReceiptCaptureDialog
+          mode={receiptCaptureMode}
+          onClose={() => setReceiptCaptureOpen(false)}
+          onSwitchToScanner={() => setScanning(true)}
+          onDecodedCode={(code) => {
+            setQuery(code);
+            setScannedBarcode(code);
+            window.dispatchEvent(new CustomEvent("products-search-display", { detail: code }));
+          }}
+        />
+      )}
 
       <div data-sticky-filter-bar="" className="sticky top-0 z-20 -mx-gutter mb-2 flex items-center gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg">
       <FilterDropdownBar
@@ -466,6 +547,16 @@ export default function ProductsPage() {
           },
         ]}
       />
+          {canEditProducts && isSplitView && result.products.length < PRODUCT_CAP && (
+            <button
+              type="button"
+              onClick={() => openInlineNew()}
+              className="inline-flex h-[var(--control-compact-height)] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-brand-accent px-3.5 text-xs font-semibold text-brand-accent-contrast transition-all hover:brightness-105 active:scale-[0.98]"
+            >
+              <Plus size={15} aria-hidden />
+              <span>New product</span>
+            </button>
+          )}
           {canEditProducts && (
             <div ref={menuRef} className="relative h-[var(--control-compact-height)] w-[var(--control-compact-height)] shrink-0">
               <button
@@ -508,69 +599,84 @@ export default function ProductsPage() {
         )}
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="flex flex-1 flex-col justify-center py-6 min-h-[360px]">
-          {debouncedQuery ? (
-            <NoResultsState
-              query={debouncedQuery}
-              entityLabel="products"
-              action={
-                canEditProducts
-                  ? scannedBarcode
-                    ? {
-                        label: "Create product with barcode",
-                        href: `/products/new?barcode=${encodeURIComponent(scannedBarcode)}`,
-                      }
-                    : {
-                        label: "Create product",
-                        href: `/products/new?name=${encodeURIComponent(debouncedQuery)}`,
-                      }
-                  : undefined
-              }
-              onClear={() => {
-                setQuery("");
-                setScannedBarcode(null);
-                setSearchActive(false);
-                window.dispatchEvent(new CustomEvent("products-search-display", { detail: "" }));
-              }}
-            />
-          ) : (
-            <EmptyState
-              scene="shelf"
-              title={
-                filter === "low-stock"
-                  ? "Nothing is low on stock"
-                  : filter === "expiring"
-                    ? "Nothing expiring soon"
-                    : filter === "archived"
-                      ? "No archived products"
-                    : "Add your first product"
-              }
-              description={
-                filter === "low-stock"
-                  ? "Every product is above the low-stock threshold right now."
-                  : filter === "expiring"
-                    ? "Nothing is expired or due to expire in the next 7 days."
-                    : filter === "archived"
-                      ? "Archived products remain in history and can be restored here."
-                    : "Your branch is set up and ready. Add products to start tracking inventory and ringing up sales."
-              }
-              action={
-                filter !== "all"
-                  ? { label: "Show all products", onClick: () => setFilter("all") }
-                  : canEditProducts
-                  ? {
-                    label: "Add product",
-                    href: "/products/new",
+      <div className="split-list-detail" data-split-workspace="">
+        <div className="split-list-pane min-w-0">
+          {filtered.length === 0 ? (
+            <div className="flex flex-1 flex-col justify-center py-6 min-h-[360px]">
+              {debouncedQuery ? (
+                <NoResultsState
+                  query={debouncedQuery}
+                  entityLabel="products"
+                  action={
+                    canEditProducts
+                      ? scannedBarcode
+                        ? isSplitView
+                          ? {
+                              label: "Create product with barcode",
+                              onClick: () => openInlineNew({ barcode: scannedBarcode }),
+                            }
+                          : {
+                              label: "Create product with barcode",
+                              href: `/products/new?barcode=${encodeURIComponent(scannedBarcode)}`,
+                            }
+                        : isSplitView
+                          ? {
+                              label: "Create product",
+                              onClick: () => openInlineNew({ name: debouncedQuery }),
+                            }
+                          : {
+                              label: "Create product",
+                              href: `/products/new?name=${encodeURIComponent(debouncedQuery)}`,
+                            }
+                      : undefined
                   }
-                  : undefined
-              }
-            />
-          )}
-        </div>
-      ) : (
-        <div className="split-list-detail" data-split-workspace="">
-          <div className="split-list-pane min-w-0">
+                  onClear={() => {
+                    setQuery("");
+                    setScannedBarcode(null);
+                    setSearchActive(false);
+                    window.dispatchEvent(new CustomEvent("products-search-display", { detail: "" }));
+                  }}
+                />
+              ) : (
+                <EmptyState
+                  scene="shelf"
+                  title={
+                    filter === "low-stock"
+                      ? "Nothing is low on stock"
+                      : filter === "expiring"
+                        ? "Nothing expiring soon"
+                        : filter === "archived"
+                          ? "No archived products"
+                        : "Add your first product"
+                  }
+                  description={
+                    filter === "low-stock"
+                      ? "Every product is above the low-stock threshold right now."
+                      : filter === "expiring"
+                        ? "Nothing is expired or due to expire in the next 7 days."
+                        : filter === "archived"
+                          ? "Archived products remain in history and can be restored here."
+                        : "Your branch is set up and ready. Add products to start tracking inventory and ringing up sales."
+                  }
+                  action={
+                    filter !== "all"
+                      ? { label: "Show all products", onClick: () => setFilter("all") }
+                      : canEditProducts
+                      ? isSplitView
+                        ? {
+                          label: "Add product",
+                          onClick: () => openInlineNew(),
+                        }
+                        : {
+                          label: "Add product",
+                          href: "/products/new",
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+          ) : (
             <ul className="divide-y divide-outline-variant/30 rounded-[var(--radius-card)] bg-surface-container-low overflow-hidden">
               {filtered.slice(0, visibleLimit).map((product) => (
                 <li
@@ -633,9 +739,8 @@ export default function ProductsPage() {
                         if (typeof window !== "undefined" && window.innerWidth >= 840 && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
                           event.preventDefault();
                           setSelectedProductId(product.id);
-                          const url = new URL(window.location.href);
-                          url.searchParams.set("selected", product.id);
-                          window.history.replaceState(null, "", url.toString());
+                          setSideMode("view");
+                          updateWorkspaceQuery(product.id, "view");
                         }
                       }}
                       className="min-w-0 flex-1 flex flex-col gap-0.5 text-left"
@@ -656,6 +761,7 @@ export default function ProductsPage() {
               </li>
             ))}
           </ul>
+            )}
           {filtered.length > visibleLimit && (
             <div ref={loadMoreRef} className="py-4 text-center text-sm text-on-surface-muted">
               Loading more...
@@ -663,83 +769,47 @@ export default function ProductsPage() {
           )}
           </div>
 
-          {/* Tablet/desktop persistent product detail pane */}
+          {/* Tablet/desktop persistent product detail / inline editor / inline creator */}
           {isSplitView && (() => {
-            const activeProduct = filtered.find((p) => p.id === selectedProductId) ?? filtered[0];
-            if (!activeProduct) return null;
+            const activeProduct = filtered.find((p) => p.id === selectedProductId)
+              ?? result.products.find((p) => p.id === selectedProductId)
+              ?? filtered[0]
+              ?? null;
             return (
               <aside aria-label="Selected product details" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
-                <div className="flex items-start gap-3.5 border-b border-outline-variant/40 pb-4">
-                  <ProductImagePlaceholder name={activeProduct.name} productId={activeProduct.id} imageUrl={activeProduct.imageUrl} imagePending={activeProduct.imagePending} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-lg font-bold text-on-surface">{activeProduct.name}</h2>
-                    <p className="text-xs text-on-surface-muted">
-                      SKU: {activeProduct.sku || "None"}{activeProduct.barcode ? ` · Barcode: ${activeProduct.barcode}` : ""}
-                    </p>
-                    <p className={`mt-1 text-xs font-semibold ${stockToneFor(activeProduct)}`}>
-                      {stockTextFor(activeProduct)}
-                    </p>
-                  </div>
-                </div>
-
-                <dl className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-xl bg-surface-container p-3">
-                    <dt className="text-xs text-on-surface-muted">Selling price</dt>
-                    <dd className="mt-0.5 font-number text-lg font-bold tabular-nums text-on-surface">
-                      {formatCurrency(activeProduct.sellPrice)}
-                    </dd>
-                  </div>
-                  {isOwner && (
-                    <div className="rounded-xl bg-surface-container p-3">
-                      <dt className="text-xs text-on-surface-muted">Cost price</dt>
-                      <dd className="mt-0.5 font-number text-lg font-bold tabular-nums text-on-surface">
-                        {formatCurrency(activeProduct.costPrice)}
-                      </dd>
-                    </div>
-                  )}
-                  <div className="rounded-xl bg-surface-container p-3">
-                    <dt className="text-xs text-on-surface-muted">Unit</dt>
-                    <dd className="mt-0.5 font-medium text-on-surface">{activeProduct.unitLabel || "unit"}</dd>
-                  </div>
-                  {activeProduct.expiryDate && (
-                    <div className="rounded-xl bg-surface-container p-3">
-                      <dt className="text-xs text-on-surface-muted">Expiry date</dt>
-                      <dd className="mt-0.5 font-medium text-on-surface">{activeProduct.expiryDate}</dd>
-                    </div>
-                  )}
-                </dl>
-
-                <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  <Link
-                    href={`/products/${activeProduct.id}`}
-                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
-                  >
-                    {canEditProducts ? "Edit product" : "View details"}
-                  </Link>
-                  {hasCapability(user, "RECEIVE_STOCK") && (
-                    <Link
-                      href={`/purchases/new?product=${encodeURIComponent(activeProduct.id)}`}
-                      className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high"
-                    >
-                      Restock
-                    </Link>
-                  )}
-                  {hasCapability(user, "POS_SELL") && (
-                    <Link
-                      href={`/pos?add=${encodeURIComponent(activeProduct.id)}`}
-                      className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-secondary-container px-4 text-sm font-semibold text-on-secondary-container hover:brightness-95"
-                    >
-                      Sell now
-                    </Link>
-                  )}
-                </div>
+                <ProductSidePanel
+                  mode={sideMode}
+                  activeProduct={activeProduct}
+                  stockText={activeProduct ? stockTextFor(activeProduct) : ""}
+                  stockToneClass={activeProduct ? stockToneFor(activeProduct) : ""}
+                  categoryName={activeProduct?.categoryId ? categoryMap.get(activeProduct.categoryId) : undefined}
+                  user={user}
+                  canEditProducts={canEditProducts}
+                  isOwner={isOwner}
+                  prefillName={sidePrefill.name}
+                  prefillBarcode={sidePrefill.barcode}
+                  onModeChange={(nextMode) => {
+                    setSideMode(nextMode);
+                    updateWorkspaceQuery(activeProduct?.id ?? selectedProductId, nextMode);
+                  }}
+                  onCreated={(newId) => {
+                    setSelectedProductId(newId);
+                    setSideMode("view");
+                    updateWorkspaceQuery(newId, "view");
+                  }}
+                  onDeleted={() => {
+                    setSelectedProductId(null);
+                    setSideMode("view");
+                    updateWorkspaceQuery(null, "view");
+                  }}
+                />
               </aside>
             );
           })()}
         </div>
-      )}
 
       {canViewProducts &&
+        !(isSplitView && sideMode !== "view") &&
         !deleteMode &&
         !scanning &&
         !menuOpen &&
@@ -754,7 +824,13 @@ export default function ProductsPage() {
             label="Product actions"
             autoHideOnScroll
             actions={[
-              ...(canEditProducts && result.products.length < PRODUCT_CAP ? [{ label: "Add product", icon: Plus, href: "/products/new" }] : []),
+              ...(canEditProducts && result.products.length < PRODUCT_CAP
+                ? [
+                    isSplitView
+                      ? { label: "Add product", icon: Plus, onSelect: () => openInlineNew() }
+                      : { label: "Add product", icon: Plus, href: "/products/new" },
+                  ]
+                : []),
               ...(canViewProducts ? [{ label: "Scan", icon: Camera, onSelect: () => {
                 if (hasCapability(user, "RECEIVE_STOCK")) setScanModeOpen(true);
                 else setScanning(true);
@@ -806,7 +882,23 @@ export default function ProductsPage() {
 
       <Modal isOpen={Boolean(actionProduct)} onClose={() => setActionProduct(null)} title={actionProduct?.name ?? "Product actions"}>
         {actionProduct && <div className="flex flex-col gap-1">
-          <RippleLink href={`/products/${actionProduct.id}`} className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"><Pencil size={19} aria-hidden className="text-on-surface-muted" />{canEditProducts ? "View or edit product" : "View product"}</RippleLink>
+          {isSplitView ? (
+            <RippleButton
+              type="button"
+              onClick={() => {
+                setSelectedProductId(actionProduct.id);
+                setSideMode(canEditProducts ? "edit" : "view");
+                updateWorkspaceQuery(actionProduct.id, canEditProducts ? "edit" : "view");
+                setActionProduct(null);
+              }}
+              className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"
+            >
+              <Pencil size={19} aria-hidden className="text-on-surface-muted" />
+              {canEditProducts ? "View or edit product" : "View product"}
+            </RippleButton>
+          ) : (
+            <RippleLink href={`/products/${actionProduct.id}`} className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"><Pencil size={19} aria-hidden className="text-on-surface-muted" />{canEditProducts ? "View or edit product" : "View product"}</RippleLink>
+          )}
           {hasCapability(user, "RECEIVE_STOCK") && <RippleLink href="/purchases/new" className="flex min-h-14 items-center gap-3 rounded-[var(--radius-control)] px-3 text-sm font-medium hover:bg-surface-container"><Truck size={19} aria-hidden className="text-on-surface-muted" />Receive stock</RippleLink>}
           {canEditProducts && <RippleButton onClick={() => { setSelectedIds(new Set([actionProduct.id])); setDeleteMode(true); setActionProduct(null); }} className="flex min-h-12 items-center rounded-[var(--radius-control)] px-3 gap-3 text-sm font-medium text-danger hover:bg-danger-container"><Archive size={19} aria-hidden />Select for {actionProduct.archived ? "restore" : "archive"}</RippleButton>}
         </div>}

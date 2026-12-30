@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, ChevronRight, ScrollText } from "lucide-react";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { db, type LocalUser } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -10,6 +11,7 @@ import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleLink } from "@/components/ui/Ripple";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { fetchStaff } from "@/features/auth/manage-staff-client";
+import { StaffDetailPanel } from "@/features/auth/components/StaffDetailPanel";
 import { tenantArray } from "@/lib/local-tenant";
 
 /** "Up to 3 staff on top of the owner." docs/RESEARCH-AND-PLAN.md Section 4.2. */
@@ -27,6 +29,10 @@ interface DisplayStaffMember {
 
 export default function StaffPage() {
   const user = useCurrentUser();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
+  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(() =>
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("selected") : null
+  );
   const [remoteUsers, setRemoteUsers] = useState<DisplayStaffMember[] | null>(null);
 
   // 1. Instant local-first query (<5ms)
@@ -113,61 +119,88 @@ export default function StaffPage() {
   }
 
   const nonOwnerActiveCount = staffList.filter((u) => u.accountType === "WORKER" && u.isActive).length;
+  const activeMember = staffList.find((member) => member.id === selectedStaffId) ?? staffList[0] ?? null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-1 min-h-0 flex-col gap-4">
       <ScreenHeader title="Staff" backHref="/settings" />
 
-      <p className="text-[length:var(--font-size-label)] text-on-surface-muted">
-        {nonOwnerActiveCount} of {STAFF_CAP} staff used
-      </p>
-
-      <div className="divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
-        {staffList.map((staffMember) => (
-          <RippleLink
-            key={staffMember.id}
-            href={`/staff/${staffMember.id}`}
-            className="flex min-h-[var(--touch-target-min)] items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-surface-container-high/40 transition-colors"
-          >
-            <div className="min-w-0">
-              <p className="truncate text-[length:var(--font-size-body-lg)] font-medium text-on-surface">
-                {staffMember.fullName}
-                {!staffMember.isActive && (
-                  <span className="ml-2 text-[length:var(--font-size-caption)] text-on-surface-muted">
-                    (deactivated)
-                  </span>
-                )}
-              </p>
-              <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">
-                {staffMember.accountType === "BUSINESS_OWNER" ? "Business Owner" : "Worker"}
-              </p>
-            </div>
-            <ChevronRight size={18} className="shrink-0 text-on-surface-muted" aria-hidden />
-          </RippleLink>
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[length:var(--font-size-label)] text-on-surface-muted">
+          {nonOwnerActiveCount} of {STAFF_CAP} staff used
+        </p>
+        <RippleLink
+          href="/staff/audit"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+        >
+          <ScrollText size={14} aria-hidden />
+          <span>Audit log</span>
+        </RippleLink>
       </div>
 
-      {nonOwnerActiveCount < STAFF_CAP ? (
-        <RippleLink
-          href="/staff/new"
-          className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-medium text-on-brand"
-        >
-          <Plus size={18} aria-hidden />
-          Add staff
-        </RippleLink>
-      ) : (
-        <p className="rounded-[var(--radius-card)] bg-surface-container px-4 py-3 text-center text-[length:var(--font-size-body)] text-on-surface-muted">
-          You&apos;ve reached the {STAFF_CAP}-staff limit. Deactivate someone to add another.
-        </p>
-      )}
+      <div className="split-list-detail" data-split-workspace="">
+        <div className="split-list-pane flex min-w-0 flex-col gap-4">
+          <div className="divide-y divide-outline-variant/30 rounded-3xl bg-surface-container overflow-hidden shadow-xs">
+            {staffList.map((staffMember) => {
+              const isSelected = activeMember?.id === staffMember.id;
+              return (
+                <div
+                  key={staffMember.id}
+                  onClickCapture={(event) => {
+                    if (typeof window === "undefined" || window.innerWidth < 840) return;
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    setSelectedStaffId(staffMember.id);
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("selected", staffMember.id);
+                    window.history.replaceState(null, "", url.toString());
+                  }}
+                >
+                  <RippleLink
+                    href={`/staff/${staffMember.id}`}
+                    className={`flex min-h-[var(--touch-target-min)] items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-surface-container-high/40 transition-colors ${isSelected ? "md:bg-surface-container-high" : ""}`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[length:var(--font-size-body-lg)] font-medium text-on-surface">
+                        {staffMember.fullName}
+                        {!staffMember.isActive && (
+                          <span className="ml-2 text-[length:var(--font-size-caption)] text-on-surface-muted">
+                            (deactivated)
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[length:var(--font-size-caption)] text-on-surface-muted mt-0.5">
+                        {staffMember.accountType === "BUSINESS_OWNER" ? "Business Owner" : "Worker"}
+                      </p>
+                    </div>
+                    <ChevronRight size={18} className="shrink-0 text-on-surface-muted md:hidden" aria-hidden />
+                  </RippleLink>
+                </div>
+              );
+            })}
+          </div>
 
-      <RippleLink
-        href="/staff/audit"
-        className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-4 text-[length:var(--font-size-body)] font-medium text-on-surface transition-colors hover:bg-surface-container-highest"
-      >
-        <ScrollText size={18} aria-hidden />
-        <span>View audit log</span>
-      </RippleLink>
+          {nonOwnerActiveCount < STAFF_CAP ? (
+            <RippleLink
+              href="/staff/new"
+              className="flex min-h-[var(--touch-target-min)] items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-4 text-[length:var(--font-size-body)] font-medium text-on-brand"
+            >
+              <Plus size={18} aria-hidden />
+              Add staff
+            </RippleLink>
+          ) : (
+            <p className="rounded-[var(--radius-card)] bg-surface-container px-4 py-3 text-center text-[length:var(--font-size-body)] text-on-surface-muted">
+              You&apos;ve reached the {STAFF_CAP}-staff limit. Deactivate someone to add another.
+            </p>
+          )}
+        </div>
+
+        {isSplitView && (
+          <aside aria-label="Selected staff member" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+            {activeMember && <StaffDetailPanel key={activeMember.id} staffId={activeMember.id} />}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
 import { ensureBackendBuildCompatibility } from "@/features/sync/build-compatibility";
@@ -16,12 +16,60 @@ const UPDATE_PENDING_KEY = "pwa-update-pending-v1";
 const MAX_SAFE_WAIT_MS = 7_500;
 const RELOAD_LOOP_KEY = "stockpadi-pwa-auto-reload-attempt-v1";
 
+/** Tactile 3D clay-style parcel and refresh emblem for the update prompt. */
+function UpdateClayArt({ updating }: { updating: boolean }) {
+  const uid = useId().replace(/:/g, "");
+  return (
+    <div
+      className={`relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-container/60 ${updating ? "motion-safe:animate-[clay-bob_2s_ease-in-out_infinite]" : ""}`}
+      aria-hidden
+    >
+      <svg viewBox="0 0 64 64" className="h-12 w-12" fill="none">
+        <defs>
+          <linearGradient id={`${uid}-lid`} x1="12" y1="14" x2="52" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#6ee7b7" />
+            <stop offset="100%" stopColor="#10b981" />
+          </linearGradient>
+          <linearGradient id={`${uid}-box`} x1="14" y1="24" x2="50" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#fef3c7" />
+            <stop offset="100%" stopColor="#e5d5b5" />
+          </linearGradient>
+          <linearGradient id={`${uid}-front`} x1="14" y1="28" x2="34" y2="54" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0a6e4d" />
+            <stop offset="100%" stopColor="#065f46" />
+          </linearGradient>
+        </defs>
+        {/* Soft matte ground contact shadow */}
+        <ellipse cx="32" cy="54" rx="18" ry="4" fill="var(--color-on-brand-container)" opacity="0.14" />
+        {/* Warm clay parcel base */}
+        <rect x="14" y="25" width="36" height="26" rx="7" fill={`url(#${uid}-box)`} />
+        {/* Emerald clay ribbon/wrap band */}
+        <rect x="27" y="25" width="10" height="26" rx="2" fill={`url(#${uid}-front)`} />
+        {/* Popped clay parcel lid */}
+        <rect x="11" y="19" width="42" height="10" rx="5" fill={`url(#${uid}-lid)`} />
+        {/* Smooth glossy clay highlight pill on lid */}
+        <rect x="17" y="21.5" width="16" height="2.6" rx="1.3" fill="#ffffff" opacity="0.45" />
+        {/* Rising crisp refresh arrow bubble */}
+        <circle cx="46" cy="15" r="9" fill="var(--color-brand-accent)" />
+        <path
+          d="M46 19V11.5M46 11.5L42.8 14.7M46 11.5L49.2 14.7"
+          stroke="var(--color-brand-accent-contrast)"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
 /** Registers the versioned worker, updates in the background, and preserves UI drafts across reloads. */
 export function ServiceWorkerRegister() {
 
+  const titleId = useId();
   const syncPhase = useSyncRuntimePhase();
   const [fallbackVisible, setFallbackVisible] = useState(false);
-  const [updateMessage, setUpdateMessage] = useState("An app update is ready.");
+  const [updateMessage, setUpdateMessage] = useState("Tap Update now for the latest version. Your sales stay safe.");
   const [updateBusy, setUpdateBusy] = useState(false);
   const [databaseBlocked, setDatabaseBlocked] = useState(false);
   const databaseBlockedRef = useRef(false);
@@ -146,7 +194,7 @@ export function ServiceWorkerRegister() {
       const onStateChange = () => {
         if (disposed.current || worker.state !== "installed" || !navigator.serviceWorker.controller) return;
         activationRequested.current = false;
-        showFallback("An app update is ready.");
+        showFallback();
       };
       worker.addEventListener("statechange", onStateChange);
       onStateChange();
@@ -161,7 +209,7 @@ export function ServiceWorkerRegister() {
       hadController.current = Boolean(navigator.serviceWorker.controller);
       registration.addEventListener("updatefound", onUpdateFound);
       if (registration.installing) watchInstallingWorker(registration.installing);
-      if (registration.waiting && hadController.current) showFallback("An app update is ready.");
+      if (registration.waiting && hadController.current) showFallback();
       const warmCoreWhenIdle = () => {
         coreWarmTimer.current = null;
         if (disposed.current || coreWarmSent.current) return;
@@ -205,7 +253,7 @@ export function ServiceWorkerRegister() {
           const registration = await ensureRegistration();
           await registration.update();
           observeUpdateSuccess();
-          if (registration.waiting && hadController.current) showFallback("An app update is ready.");
+          if (registration.waiting && hadController.current) showFallback();
         } catch (error) {
           reportUpdateFailure(error);
         }
@@ -213,15 +261,33 @@ export function ServiceWorkerRegister() {
       updateCheckPromise.current = check.finally(() => { updateCheckPromise.current = null; });
       return updateCheckPromise.current;
     };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
+    const scheduleIdleBackgroundCheck = () => {
+      if (idleCheckTimer !== null || disposed.current) return;
+      const run = () => {
+        idleCheckTimer = null;
+        if (disposed.current) return;
         refreshCurrentData();
         void updateRegistration();
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        idleCheckHandle = window.requestIdleCallback(() => {
+          idleCheckHandle = null;
+          run();
+        }, { timeout: 1_200 });
+      } else {
+        idleCheckTimer = window.setTimeout(run, 300);
       }
     };
-    const onFocus = () => { refreshCurrentData(); void updateRegistration(); };
-    const onPageShow = () => { refreshCurrentData(); void updateRegistration(); };
-    const onOnline = () => { refreshCurrentData(); void updateRegistration(); };
+    let idleCheckTimer: number | null = null;
+    let idleCheckHandle: number | null = null;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        scheduleIdleBackgroundCheck();
+      }
+    };
+    const onFocus = () => scheduleIdleBackgroundCheck();
+    const onPageShow = () => scheduleIdleBackgroundCheck();
+    const onOnline = () => scheduleIdleBackgroundCheck();
     const onControllerChange = () => {
       if (!navigator.serviceWorker.controller) return;
       if (!hadController.current) {
@@ -296,6 +362,10 @@ export function ServiceWorkerRegister() {
     return () => {
       disposed.current = true;
       window.clearInterval(periodicUpdateCheck);
+      if (idleCheckTimer !== null) window.clearTimeout(idleCheckTimer);
+      if (idleCheckHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleCheckHandle);
+      }
       if (reloadTimer.current !== null) window.clearTimeout(reloadTimer.current);
       if (coreWarmTimer.current !== null) window.clearTimeout(coreWarmTimer.current);
       if (reminderTimer.current !== null) window.clearTimeout(reminderTimer.current);
@@ -348,30 +418,70 @@ export function ServiceWorkerRegister() {
     scheduleSafeReload();
   };
 
+  useEffect(() => {
+    if (!fallbackVisible || updateBusy || databaseBlocked) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        postponeUpdate();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [databaseBlocked, fallbackVisible, postponeUpdate, updateBusy]);
+
   if (!fallbackVisible && !databaseBlocked) return null;
+  const canDismiss = fallbackVisible && !updateBusy && !databaseBlocked;
   const message = databaseBlocked
     ? "Close this app in other tabs or windows to finish updating safely."
     : updateMessage;
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="fixed inset-0 z-[9998] flex items-center justify-center bg-on-surface/20 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(event) => {
+        if (canDismiss && event.target === event.currentTarget) {
+          postponeUpdate();
+        }
+      }}
+      className="fixed inset-0 z-[9998] flex items-center justify-center bg-scrim p-4 animate-modal-scrim-in"
     >
-      <div className="w-full max-w-sm overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-5 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/30 animate-step-in">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.15rem] bg-brand-container text-on-brand-container shadow-elevation-1">
-            <div className="h-6 w-7 rounded-[0.8rem] bg-brand-accent/80 shadow-[inset_0_-3px_0_rgba(0,0,0,0.12)] motion-safe:animate-pulse" aria-hidden />
-            <span className="absolute -bottom-1 h-2 w-8 rounded-full bg-on-brand-container/15 blur-[2px]" aria-hidden />
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold">{updateBusy ? "Updating your app" : databaseBlocked ? "Finish updating safely" : "App update ready"}</p>
-            <p className="mt-0.5 text-xs text-on-surface-muted">{message}</p>
-          </div>
+      <div className="w-full max-w-[21.5rem] overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-6 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25 animate-dialog-pop">
+        <div className="flex flex-col items-center text-center">
+          <UpdateClayArt updating={updateBusy} />
+          <h2 id={titleId} className="mt-4 text-lg font-bold tracking-tight text-on-surface">
+            {updateBusy ? "Updating your app" : databaseBlocked ? "Finish updating safely" : "App update ready"}
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-on-surface-muted">{message}</p>
         </div>
-        {updateBusy && <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-label="Updating app"><div className="h-full w-2/5 rounded-full bg-brand-accent motion-safe:animate-[update-progress_1.25s_ease-in-out_infinite]" /></div>}
-        {fallbackVisible && !databaseBlocked && <div className="flex gap-2"><button type="button" onClick={() => void updateNow()} disabled={updateBusy} className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80">{updateBusy ? "Updating…" : "Update now"}</button>{!updateBusy && <button type="button" onClick={postponeUpdate} className="min-h-11 rounded-[var(--radius-control)] bg-surface-container-highest px-4 py-2 text-sm font-semibold text-on-surface">Cancel</button>}</div>}
+        {updateBusy && (
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-surface-container-highest" role="progressbar" aria-label="Updating app">
+            <div className="h-full w-2/5 rounded-full bg-brand-accent motion-safe:animate-[update-progress_1.25s_ease-in-out_infinite]" />
+          </div>
+        )}
+        {fallbackVisible && !databaseBlocked && (
+          <div className="mt-5 flex items-center gap-2.5">
+            {!updateBusy && (
+              <button
+                type="button"
+                onClick={postponeUpdate}
+                className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-surface-container px-4 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest active:scale-[0.98]"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void updateNow()}
+              disabled={updateBusy}
+              className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
+            >
+              {updateBusy ? "Updating…" : "Update now"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

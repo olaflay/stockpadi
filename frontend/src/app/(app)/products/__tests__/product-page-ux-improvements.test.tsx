@@ -118,4 +118,34 @@ describe("Products Page UX & Role-Safety Improvements", () => {
     expect(screen.getByText("₦650")).toBeInTheDocument();
     expect(await screen.findByText(/Cost ₦400/i)).toBeInTheDocument();
   });
+
+  it("opens Edit and New product inline inside the side detail pane on split-view screens", async () => {
+    const originalMatchMedia = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("min-width: 840px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      renderPage(OWNER_USER);
+      const panel = await screen.findByRole("complementary", { name: "Selected product details" });
+      expect(panel).toHaveTextContent("Crispy Crackers");
+
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(await screen.findByRole("heading", { name: "Edit Crispy Crackers" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(await screen.findByRole("heading", { name: "Crispy Crackers" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "New product" }));
+      expect(await screen.findByRole("heading", { name: "Add product" })).toBeInTheDocument();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });

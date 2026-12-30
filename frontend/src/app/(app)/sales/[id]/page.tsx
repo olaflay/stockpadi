@@ -1,7 +1,9 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { Share2, Ban, RotateCcw, MoreVertical } from "lucide-react";
 import { db } from "@/lib/db";
 import type { LocalCustomer, LocalUser } from "@/lib/db";
@@ -51,9 +53,17 @@ interface PageProps {
  */
 export default function SaleDetailPage({ params }: PageProps) {
   const { id } = use(params);
+  const router = useRouter();
+  const isSplitView = useMediaQuery("(min-width: 840px)");
   const user = useCurrentUser();
   const { showToast } = useToast();
   const isOnline = useOnlineStatus();
+
+  useEffect(() => {
+    if (isSplitView) {
+      router.replace(`/sales?selected=${encodeURIComponent(id)}`);
+    }
+  }, [id, isSplitView, router]);
 
   const [voiding, setVoiding] = useState(false);
   const [showVoidConfirm, setShowVoidConfirm] = useState(false);

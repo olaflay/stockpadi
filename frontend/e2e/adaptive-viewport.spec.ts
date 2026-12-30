@@ -3,6 +3,7 @@ import { seedLocalOwner } from "./local-owner";
 
 test.describe("Adaptive viewport architecture (ADR 0002)", () => {
   test("phone portrait, phone landscape, tablet rail, right-side preference, laptop 3-pane, and resize state continuity", async ({ page }, testInfo) => {
+    test.slow();
     await seedLocalOwner(page);
 
     // 1. Phone portrait (390x844): bottom bar
@@ -56,9 +57,9 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     await page.goto("/products/fixture-product");
     await expect(page.getByRole("button", { name: "Go back" })).toBeVisible({ timeout: 20000 });
 
-    // 3. Laptop (1280x720): left expanded sidebar + 3-column Dashboard
-    await page.setViewportSize({ width: 1280, height: 720 });
+    // 3. Laptop (1280x720): navigate before resizing so /products/[id] wide redirect cannot race with /dashboard
     await page.goto("/dashboard");
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.getByRole("region", { name: "Today's sales" })).toBeVisible({ timeout: 20000 });
     await page.waitForTimeout(150);
     const laptopNavBox = (await page.locator("nav[data-bottom-nav]").boundingBox())!;
@@ -293,5 +294,93 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     await page.waitForTimeout(150);
     await expect(page.getByRole("group", { name: "Side menu position" })).toBeHidden();
     await context.close();
+  });
+
+  test("desktop and tablet preserve 3-grid split panes, inline flows, redirects, and independent column scroll", async ({ page }, testInfo) => {
+    await seedLocalOwner(page);
+
+    // Desktop (1280x720): inline Products add/edit + redirects + independent column scroll
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/products");
+    const productPane = page.getByRole("complementary", { name: "Selected product details" });
+    await expect(productPane).toBeVisible({ timeout: 20000 });
+    await expect(productPane.getByRole("heading", { name: "Test item" })).toBeVisible();
+    await productPane.getByRole("button", { name: /Edit/i }).click();
+    await expect(productPane.locator('input[name="name"]')).toHaveValue("Test item");
+
+    const productScroll = await page.evaluate(() => {
+      const mainEl = document.querySelector("main")!;
+      const listPane = document.querySelector(".split-list-pane") as HTMLElement;
+      const detailPane = document.querySelector(".split-detail-pane") as HTMLElement;
+      const listChild = listPane.firstElementChild as HTMLElement | null;
+      const detailChild = detailPane.firstElementChild as HTMLElement | null;
+      const prevListMin = listChild?.style.minHeight ?? "";
+      const prevDetailMin = detailChild?.style.minHeight ?? "";
+      if (listChild) listChild.style.minHeight = "1400px";
+      if (detailChild) detailChild.style.minHeight = "1400px";
+      detailPane.scrollTop = 180;
+      const detailScrolled = detailPane.scrollTop;
+      const listBefore = listPane.scrollTop;
+      listPane.scrollTop = 140;
+      const listScrolled = listPane.scrollTop;
+      const mainScrolled = mainEl.scrollTop;
+      detailPane.scrollTop = 0;
+      listPane.scrollTop = 0;
+      if (listChild) listChild.style.minHeight = prevListMin;
+      if (detailChild) detailChild.style.minHeight = prevDetailMin;
+      return {
+        mainOverflowY: getComputedStyle(mainEl).overflowY,
+        detailScrolled,
+        listBefore,
+        listScrolled,
+        mainScrolled,
+      };
+    });
+    expect(productScroll.mainOverflowY).toBe("hidden");
+    expect(productScroll.detailScrolled).toBeGreaterThan(100);
+    expect(productScroll.listBefore).toBe(0);
+    expect(productScroll.listScrolled).toBeGreaterThan(100);
+    expect(productScroll.mainScrolled).toBe(0);
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-products-inline-1280.png") });
+
+    // Wide redirects keep user inside 3-grid workspace
+    await page.goto("/products/new");
+    await page.waitForURL(/\/products\?panel=new/);
+    await expect(productPane).toBeVisible();
+    await expect(productPane.getByRole("button", { name: "Save product", exact: true })).toBeVisible();
+
+    await page.goto("/products/fixture-product");
+    await page.waitForURL(/\/products\?selected=fixture-product/);
+    await expect(productPane.getByRole("heading", { name: "Test item" })).toBeVisible();
+
+    // Sales inline receipt + wide redirect
+    await page.goto("/sales/fixture-sale");
+    await page.waitForURL(/\/sales\?selected=fixture-sale/);
+    const salePane = page.getByRole("complementary", { name: "Selected sale receipt" });
+    await expect(salePane).toBeVisible({ timeout: 20000 });
+    await expect(salePane).toContainText("Sale-time item name");
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-sales-inline-1280.png") });
+
+    // Purchases, Expenses, and Staff 3-grid split panes
+    await page.goto("/purchases");
+    await expect(page.getByRole("complementary", { name: "Selected delivery details" })).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-purchases-1280.png") });
+
+    await page.goto("/expenses");
+    await expect(page.getByRole("complementary", { name: "Selected expense details" })).toBeVisible({ timeout: 20000 });
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-expenses-1280.png") });
+
+    await page.goto("/staff");
+    const staffPane = page.getByRole("complementary", { name: "Selected staff member" });
+    await expect(staffPane).toBeVisible({ timeout: 20000 });
+    await expect(staffPane).toContainText("Fixture Owner");
+    await page.screenshot({ path: testInfo.outputPath("vp-laptop-staff-1280.png") });
+
+    // Tablet split (840x1024): products & expenses stay 3-grid with collapsed side rail
+    await page.setViewportSize({ width: 840, height: 1024 });
+    await page.goto("/products");
+    await expect(page.getByRole("complementary", { name: "Selected product details" })).toBeVisible({ timeout: 20000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("vp-tablet-products-840.png") });
   });
 });

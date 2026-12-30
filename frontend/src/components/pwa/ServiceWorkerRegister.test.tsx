@@ -156,4 +156,18 @@ describe("ServiceWorkerRegister", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
   });
+
+  it("centers the update dialog and dismisses on Escape", async () => {
+    localStorage.removeItem("pwa-update-remind-at-v1");
+    render(<ServiceWorkerRegister />);
+    await waitFor(() => expect(serviceWorker.register).toHaveBeenCalled());
+    controllerChange?.();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveClass("items-center", "justify-center");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

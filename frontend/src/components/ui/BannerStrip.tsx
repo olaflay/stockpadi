@@ -33,7 +33,7 @@ export function BannerStrip() {
       const timer = window.setTimeout(() => setShowRecoveryNotice(false), 0);
       return () => window.clearTimeout(timer);
     }
-    const timer = window.setTimeout(() => setShowRecoveryNotice(true), 1800);
+    const timer = window.setTimeout(() => setShowRecoveryNotice(true), 2_500);
     return () => window.clearTimeout(timer);
   }, [syncPhase]);
   const showUnverified = Boolean(
@@ -62,22 +62,13 @@ export function BannerStrip() {
   );
   return (
     <div className="flex w-full flex-col">
-      {showRecoveryNotice && !hasPersistentStatus && (
-        <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+4.25rem)] z-[var(--z-toast)] flex justify-center px-4 sm:justify-end sm:px-6" role="status" aria-live="polite">
-          <div className="pointer-events-auto inline-flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2.5 rounded-full bg-surface-container-high px-3.5 py-2 text-xs font-medium text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25">
-            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning animate-pulse motion-reduce:animate-none" />
-            <span className="truncate">Still saving in the background. You can keep working.</span>
-            <Link href="/settings/sync-health" className="shrink-0 font-semibold text-brand-accent underline-offset-2 hover:underline">Details</Link>
-          </div>
-        </div>
-      )}
       {showUnverified && (
         <div className="bg-warning-container border-b border-warning/20 px-4 py-1 text-center text-[length:var(--font-size-caption)] font-medium leading-tight text-on-warning-container">
           Store setup is waiting for approval
         </div>
       )}
 
-      {hasPersistentStatus && (
+      {hasPersistentStatus ? (
         <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 px-gutter py-0.5 text-[length:var(--font-size-caption)] sm:px-gutter-lg ${status.surface}`}>
           <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span aria-hidden data-testid="connection-status-dot" className={`h-2 w-2 shrink-0 rounded-full ${status.tone}`} />
@@ -87,7 +78,19 @@ export function BannerStrip() {
             <Link href="/settings/sync-health" className="ml-auto inline-flex min-h-8 items-center font-semibold underline underline-offset-2">Details</Link>
           )}
         </div>
-      )}
+      ) : showRecoveryNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 bg-warning-container/85 px-gutter py-0.5 text-[length:var(--font-size-caption)] text-on-warning-container animate-step-in sm:px-gutter-lg"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-warning motion-safe:animate-pulse" />
+            <span className="truncate font-semibold">Saving in background</span>
+          </div>
+          <Link href="/settings/sync-health" className="shrink-0 font-semibold underline underline-offset-2">Details</Link>
+        </div>
+      ) : null}
     </div>
   );
 }

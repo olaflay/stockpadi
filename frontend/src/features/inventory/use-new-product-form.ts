@@ -51,9 +51,14 @@ export interface AddedProductSummary {
  * automatic localStorage draft preservation across accidental reloads,
  * and the continuous "Add Another" modal flow.
  */
-export function useNewProductForm(options?: { prefillName?: string; prefillBarcode?: string }) {
+export function useNewProductForm(options?: {
+  prefillName?: string;
+  prefillBarcode?: string;
+  onCreated?: (productId: string) => void;
+}) {
   const prefillName = options?.prefillName;
   const prefillBarcode = options?.prefillBarcode;
+  const onCreated = options?.onCreated;
   const user = useCurrentUser();
   const draftKey = accountDraftKey(PRODUCT_FORM_DRAFT_KEY, user.id, user.businessId);
   const router = useRouter();
@@ -302,6 +307,9 @@ export function useNewProductForm(options?: { prefillName?: string; prefillBarco
         setTimeout(() => {
           document.getElementById("field-product-name")?.focus();
         }, 50);
+      } else if (onCreated) {
+        showToast(`${product.name} added!`, "success");
+        onCreated(product.id);
       } else {
         setSuccessModalProduct({
           name: product.name,

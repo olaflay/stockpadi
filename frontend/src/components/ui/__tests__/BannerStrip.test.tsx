@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { BannerStrip } from "../BannerStrip";
 
 const state = vi.hoisted(() => ({
@@ -65,5 +65,22 @@ describe("BannerStrip connection status", () => {
     rerender(<BannerStrip />);
     expect(screen.getByText("Offline · Changes need review")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/settings/sync-health");
+  });
+
+  it("shows a calm top inline strip for long background saves without covering page controls", () => {
+    vi.useFakeTimers();
+    state.phase = "uploading";
+    render(<BannerStrip />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(2_600);
+    });
+
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Saving in background");
+    expect(notice.className).not.toContain("fixed");
+    expect(notice.className).not.toContain("bottom-");
+    vi.useRealTimers();
   });
 });

@@ -1,10 +1,9 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 import {
   AlertCircle,
   ArrowLeftRight,
   Banknote,
   BookOpen,
-  BookUser,
   CreditCard,
   Plus,
   UserPlus,
@@ -15,6 +14,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
+import { PhoneContactPickerButton } from "@/components/ui/PhoneContactPickerButton";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
 import { addCreditCustomer } from "@/features/pos/add-credit-customer";
@@ -22,7 +22,6 @@ import { AMOUNT_EPSILON } from "@/features/pos/use-split-payment";
 import { PAYMENT_METHODS, type PaymentMethod, type SalePayment } from "@/types/sale";
 import { db, type LocalCustomer } from "@/lib/db";
 import { enqueueOutboxWrite } from "@/features/sync/enqueue-outbox-write";
-import { contactPickerErrorMessage, isContactPickerSupported, openNativeContactPicker } from "@/lib/contact-picker";
 import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
 
 const PAYMENT_META: Record<
@@ -112,12 +111,6 @@ export function PaymentStep(props: {
   const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
-  const [pickerHint, setPickerHint] = useState<string | null>(null);
-  const pickerSupported = useSyncExternalStore(
-    () => () => {},
-    () => isContactPickerSupported(),
-    () => false
-  );
   const [missingPhoneInput, setMissingPhoneInput] = useState("");
   const [isSavingCustomerPhone, setIsSavingCustomerPhone] = useState(false);
 
@@ -176,19 +169,6 @@ export function PaymentStep(props: {
     commitPosNote(index, meta);
   }
 
-  async function handlePickContact() {
-    setPickerHint(null);
-    // Call directly inside the tap gesture so Android Chrome can prompt for Contacts permission if needed.
-    const picked = await openNativeContactPicker();
-    if (picked.status === "selected") {
-      setNewCustomerName(picked.name);
-      setNewCustomerPhone(picked.phone);
-      if (!picked.name || !picked.phone) setPickerHint("Some details were missing. Fill in the blank field below.");
-    } else if (picked.status !== "cancelled") {
-      setPickerHint(contactPickerErrorMessage(picked));
-    }
-  }
-
   async function handleAddCreditCustomer() {
     const name = newCustomerName.trim();
     const phone = newCustomerPhone.trim();
@@ -204,7 +184,6 @@ export function PaymentStep(props: {
     onSelectCreditCustomer(customer.id);
     setNewCustomerName("");
     setNewCustomerPhone("");
-    setPickerHint(null);
     setShowNewCustomerForm(false);
     showToast(`${name} added for credit`, "success");
   }
@@ -763,32 +742,20 @@ export function PaymentStep(props: {
       <Modal
         isOpen={showNewCustomerForm && hasCreditLine && !creditCustomerId}
         onClose={() => {
-          setPickerHint(null);
           setShowNewCustomerForm(false);
         }}
         title="Add customer"
       >
         <div className="flex flex-col gap-3">
-          {pickerSupported && (
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => void handlePickContact()}
-                className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-full bg-surface-container-high px-3.5 text-xs font-semibold text-brand-accent transition-colors hover:bg-surface-container-highest"
-              >
-                <BookUser size={15} aria-hidden />
-                <span>Pick from phonebook</span>
-              </button>
-              {pickerHint && (
-                <p role="status" className="rounded-xl bg-warning-container/75 px-3 py-2 text-xs leading-relaxed text-on-warning-container">
-                  {pickerHint}
-                </p>
-              )}
-            </div>
-          )}
+          <PhoneContactPickerButton
+            compact
+            onPicked={({ name: pickedName, phone: pickedPhone }) => {
+              if (pickedName) setNewCustomerName(pickedName);
+              if (pickedPhone) setNewCustomerPhone(pickedPhone);
+            }}
+          />
           <input
             aria-label="Customer name"
-            autoFocus={!pickerSupported}
             value={newCustomerName}
             onChange={(event) => setNewCustomerName(event.target.value)}
             onKeyDown={(e) => {

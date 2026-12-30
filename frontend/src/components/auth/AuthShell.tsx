@@ -59,7 +59,7 @@ export function AuthShell({
       >
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-accent text-brand-accent-contrast shadow-elevation-1">
-            <WelcomeIllustration className="h-6 w-6" />
+            <WelcomeIllustration className="h-7 w-7" />
           </div>
           <span className="text-base font-bold tracking-tight text-on-surface">
             {branding.businessName}
@@ -113,10 +113,10 @@ export function AuthShell({
             <div className="mb-6 flex flex-col items-center gap-3 text-center">
               {badge ?? (
                 <div
-                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container lg:hidden"
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container shadow-elevation-1 ring-1 ring-on-brand-container/10 lg:hidden"
                   aria-hidden
                 >
-                  <WelcomeIllustration className="h-9 w-9" />
+                  <WelcomeIllustration className="h-8 w-8" />
                 </div>
               )}
               <div className="flex flex-col gap-1">

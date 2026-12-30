@@ -64,22 +64,61 @@ const TEMPLATE_HEADERS = [
 
 const REQUIRED_IMPORT_HEADERS: readonly ImportHeader[] = ["name", "costPrice", "sellPrice"];
 
-/** Conservative aliases preserve common older templates without accepting typos. */
+/** Aliases cover official templates, exported workbooks, and AI-generated retail sheets. */
 const HEADER_ALIASES: Record<ImportHeader, readonly string[]> = {
-  name: ["name", "productName", "product_name", "product name"],
+  name: ["name", "productName", "product_name", "product name", "item name", "item_name", "item", "goods"],
   sku: ["sku", "productSku", "product_sku", "product code", "item code"],
-  barcode: ["barcode", "bar_code", "bar code"],
-  costPrice: ["costPrice", "cost_price", "cost price"],
-  sellPrice: ["sellPrice", "sell_price", "sell price"],
-  unitLabel: ["unitLabel", "unit_label", "unit"],
-  lowStockThreshold: ["lowStockThreshold", "low_stock_threshold", "low stock threshold", "low stock alert", "low-stock alert"],
-  expiryTracking: ["expiryTracking", "expiry_tracking", "expiry tracking"],
-  expiryDate: ["expiryDate", "expiry_date", "expiry date"],
-  initialStock: ["initialStock", "initial_stock", "initial stock", "starting stock", "opening stock", "opening quantity"],
+  barcode: ["barcode", "bar_code", "bar code", "ean", "upc", "gtin"],
+  costPrice: ["costPrice", "cost_price", "cost price", "cost", "buying price", "buy price", "purchase price", "unit cost", "wholesale price"],
+  sellPrice: ["sellPrice", "sell_price", "sell price", "sale price", "retail price", "unit price", "price"],
+  unitLabel: ["unitLabel", "unit_label", "unit", "uom", "unit of measure"],
+  lowStockThreshold: ["lowStockThreshold", "low_stock_threshold", "low stock threshold", "low stock alert", "low-stock alert", "low stock", "reorder level", "min stock", "minimum stock"],
+  expiryTracking: ["expiryTracking", "expiry_tracking", "expiry tracking", "track expiry"],
+  expiryDate: ["expiryDate", "expiry_date", "expiry date", "exp date", "expiration date", "expiry", "best before"],
+  initialStock: ["initialStock", "initial_stock", "initial stock", "starting stock", "opening stock", "opening quantity", "qty", "quantity", "stock", "in stock", "stock quantity", "on hand", "available stock"],
 };
 
+/** Informational columns carried by exports or AI sheets that can be safely ignored during import. */
+const IGNORABLE_INFO_HEADERS = new Set([
+  "id",
+  "productid",
+  "categoryid",
+  "category",
+  "archived",
+  "sn",
+  "s/n",
+  "serialnumber",
+  "no",
+  "itemno",
+  "#",
+  "notes",
+  "note",
+  "remarks",
+  "remark",
+  "profit",
+  "margin",
+  "profitmargin",
+  "brand",
+  "supplier",
+  "vendor",
+  "total",
+  "totalvalue",
+  "value",
+  "createdat",
+  "updatedat",
+  "status",
+]);
+
+function stripHeaderDecorations(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\*+$/g, "")
+    .replace(/\s*[\(\[][^)\]]*[\)\]]\s*$/g, "")
+    .trim();
+}
+
 type RawCell = unknown;
-type RawRow = { rowNum: number; cells: Record<ImportHeader, RawCell | undefined> };
+type RawRow = { rowNum: number; cells: Record<ImportHeader, RawCell | undefined>; rawValues: RawCell[] };
 
 function emptyResult(errors: ImportError[], totalRows = 0): ImportResult {
   return {
@@ -139,7 +178,7 @@ function headerSuggestion(header: string): ImportHeader | undefined {
   return bestDistance <= Math.max(2, Math.floor(normalized.length / 3)) ? best : undefined;
 }
 
-function validateHeaders(headers: string[]): { columns: Map<ImportHeader, number>; errors: ImportError[] } {
+function validateHeaders(headers: string[], headerRowNum = 1): { columns: Map<ImportHeader, number>; errors: ImportError[] } {
   const columns = new Map<ImportHeader, number>();
   const errors: ImportError[] = [];
   const seenSourceHeaders = new Set<string>();
@@ -148,42 +187,62 @@ function validateHeaders(headers: string[]): { columns: Map<ImportHeader, number
     const header = rawHeader.trim();
     if (!header) return;
     const normalized = normalizeHeader(header);
+    const cleanedNormalized = normalizeHeader(stripHeaderDecorations(header));
+    if (IGNORABLE_INFO_HEADERS.has(normalized) || IGNORABLE_INFO_HEADERS.has(cleanedNormalized)) {
+      return;
+    }
+
     if (seenSourceHeaders.has(normalized)) {
-      errors.push({ rowNum: 1, field: header, message: `Duplicate column '${header}'. Keep only one copy.` });
+      errors.push({ rowNum: headerRowNum, field: header, message: `Duplicate column '${header}'. Keep only one copy.` });
       return;
     }
     seenSourceHeaders.add(normalized);
 
-    const canonical = NORMALIZED_HEADER_ALIASES.get(normalized);
+    const canonical =
+      NORMALIZED_HEADER_ALIASES.get(normalized) ??
+      NORMALIZED_HEADER_ALIASES.get(cleanedNormalized);
     if (!canonical) {
       const suggestion = headerSuggestion(header);
       errors.push({
-        rowNum: 1,
+        rowNum: headerRowNum,
         field: header,
         message: suggestion
           ? `Unknown column '${header}'. Did you mean '${suggestion}'?`
-          : `Unknown column '${header}'. Remove it or use one of the supported template columns.`,
+          : `Unknown column '${header}'. Remove it or rename to a supported column.`,
       });
       return;
     }
     if (columns.has(canonical)) {
-      errors.push({ rowNum: 1, field: header, message: `Column '${canonical}' was provided more than once.` });
+      errors.push({ rowNum: headerRowNum, field: header, message: `Column '${canonical}' was provided more than once.` });
       return;
     }
     columns.set(canonical, index);
   });
 
   for (const required of REQUIRED_IMPORT_HEADERS) {
-    if (!columns.has(required)) errors.push({ rowNum: 1, field: required, message: `Required column '${required}' is missing.` });
+    if (!columns.has(required)) errors.push({ rowNum: headerRowNum, field: required, message: `Required column '${required}' is missing.` });
   }
-  if (columns.size === 0) errors.push({ rowNum: 1, message: "No recognized product columns were found. Use the downloaded template headers." });
+  if (columns.size === 0) errors.push({ rowNum: headerRowNum, message: "No recognized product columns were found. Use the downloaded template headers." });
   return { columns, errors };
+}
+
+function countRecognizedHeaders(values: RawCell[]): { recognized: number; hasName: boolean } {
+  const seen = new Set<ImportHeader>();
+  for (const cell of values) {
+    const raw = cellToString(cell).trim();
+    if (!raw) continue;
+    const canonical =
+      NORMALIZED_HEADER_ALIASES.get(normalizeHeader(raw)) ??
+      NORMALIZED_HEADER_ALIASES.get(normalizeHeader(stripHeaderDecorations(raw)));
+    if (canonical) seen.add(canonical);
+  }
+  return { recognized: seen.size, hasName: seen.has("name") };
 }
 
 function rowFromValues(values: RawCell[], rowNum: number, columns: Map<ImportHeader, number>): RawRow {
   const cells = {} as Record<ImportHeader, RawCell | undefined>;
   for (const header of IMPORT_HEADERS) cells[header] = columns.has(header) ? values[columns.get(header)!] : undefined;
-  return { rowNum, cells };
+  return { rowNum, cells, rawValues: values };
 }
 
 function cellToString(value: RawCell): string {
@@ -215,7 +274,7 @@ function excelDateToIso(serial: number): string | null {
 }
 
 function parseExpiryDate(value: RawCell): { value: string | null; invalid: boolean } {
-  if (value === null || value === undefined || cellToString(value).trim() === "") return { value: null, invalid: false };
+  if (value === null || value === undefined) return { value: null, invalid: false };
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? { value: null, invalid: true } : { value: formatIsoDate(value), invalid: false };
   if (typeof value === "number") {
     const iso = excelDateToIso(value);
@@ -224,21 +283,77 @@ function parseExpiryDate(value: RawCell): { value: string | null; invalid: boole
   if (typeof value === "object" && value !== null && (value as { result?: unknown }).result !== undefined) {
     return parseExpiryDate((value as { result: unknown }).result);
   }
-  const text = cellToString(value).trim().replace(/^(\d{4})\/(\d{2})\/(\d{2})$/, "$1-$2-$3");
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (!match || !isValidDateParts(Number(match[1]), Number(match[2]), Number(match[3]))) return { value: null, invalid: true };
-  return { value: text, invalid: false };
+  const raw = cellToString(value).trim();
+  if (raw === "" || raw === "-" || /^n\/?a$/i.test(raw)) return { value: null, invalid: false };
+
+  // Strip ISO time components (e.g. "2027-04-05T00:00:00Z").
+  const isoTimestamp = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:T.*)?$/.exec(raw);
+  if (isoTimestamp) {
+    const y = Number(isoTimestamp[1]);
+    const m = Number(isoTimestamp[2]);
+    const d = Number(isoTimestamp[3]);
+    if (!isValidDateParts(y, m, d)) return { value: null, invalid: true };
+    return { value: `${isoTimestamp[1]}-${isoTimestamp[2]}-${isoTimestamp[3]}`, invalid: false };
+  }
+
+  // Support DD/MM/YYYY or DD-MM-YYYY (common in Nigeria/UK retail spreadsheets).
+  const dmy = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(raw);
+  if (dmy) {
+    const first = Number(dmy[1]);
+    const second = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    const [day, month] = first > 12 ? [first, second] : second > 12 ? [second, first] : [first, second];
+    if (!isValidDateParts(year, month, day)) return { value: null, invalid: true };
+    return {
+      value: `${year.toString().padStart(4, "0")}-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}`,
+      invalid: false,
+    };
+  }
+
+  // Support natural month names like "15 Apr 2027" or "Apr 15, 2027".
+  if (/[a-zA-Z]{3}/.test(raw)) {
+    const parsed = new Date(`${raw} UTC`);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getUTCFullYear() >= 1900 && parsed.getUTCFullYear() <= 2100) {
+      return { value: formatIsoDate(parsed), invalid: false };
+    }
+  }
+
+  return { value: null, invalid: true };
 }
 
 function parseFiniteNumber(value: string): number | undefined {
   const trimmed = value.trim();
   if (trimmed === "") return undefined;
-  // Accept spaces, thousand separators (e.g. 1,500.50), and optional currency prefixes/codes.
-  const withoutCurrency = trimmed.replace(/^(?:ngn|usd|gbp|eur|[₦$€£])\s*/i, "");
-  const normalized = withoutCurrency.replace(/[\s\u00A0]+/g, "").replace(/,(?=\d{3}(?:\.\d+)?$)/g, "");
+  // Accept spaces, thousand separators (e.g. 1,250,000.50), and currency prefixes/codes.
+  const withoutCurrency = trimmed.replace(/^(?:ngn|usd|gbp|eur|[₦$€£]|n(?=\s*[\d,.]))\s*/i, "");
+  let normalized = withoutCurrency.replace(/[\s\u00A0]+/g, "");
+  while (/,(?=\d{3}(?:[,.]|$))/.test(normalized)) {
+    normalized = normalized.replace(/,(?=\d{3}(?:[,.]|$))/g, "");
+  }
   if (!/^-?\d+(?:\.\d+)?$/.test(normalized)) return undefined;
   const number = Number(normalized);
   return Number.isFinite(number) ? number : undefined;
+}
+
+function normalizeExpiryTracking(raw: string, hasExpiryDate: boolean): string {
+  const clean = raw.trim().toLowerCase();
+  if (clean === "" || clean === "-" || clean === "none") {
+    return hasExpiryDate ? "optional" : "off";
+  }
+  if (clean === "no" || clean === "false" || clean === "off") return "off";
+  if (clean === "yes" || clean === "true" || clean === "on" || clean === "optional") return "optional";
+  if (clean === "mandatory" || clean === "required") return "mandatory";
+  return clean;
+}
+
+function isSummaryFooterRow(row: RawRow): boolean {
+  const hasCost = cellToString(row.cells.costPrice).trim() !== "";
+  const hasSell = cellToString(row.cells.sellPrice).trim() !== "";
+  if (hasCost && hasSell) return false;
+  const name = cellToString(row.cells.name).trim();
+  const summaryPattern = /^(?:grand\s+)?totals?$|^subtotals?$|^summary$/i;
+  if (summaryPattern.test(name)) return true;
+  return !name && row.rawValues.some((cell) => summaryPattern.test(cellToString(cell).trim()));
 }
 
 function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): Promise<ImportResult> {
@@ -250,8 +365,12 @@ function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): P
     const existingBarcodes = new Set(existingProducts.filter((product) => product.barcode).map((product) => product.barcode!.trim().toLowerCase()));
     const seenSkus = new Map<string, number>();
     const seenBarcodes = new Map<string, number>();
+    let parsedRowCount = 0;
 
-    for (const { rowNum, cells } of rawRows) {
+    for (const row of rawRows) {
+      if (isSummaryFooterRow(row)) continue;
+      parsedRowCount += 1;
+      const { rowNum, cells } = row;
       const name = cellToString(cells.name).trim();
       const costPriceRaw = cellToString(cells.costPrice).trim();
       const sellPriceRaw = cellToString(cells.sellPrice).trim();
@@ -265,18 +384,21 @@ function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): P
       }
 
       const initialStockRaw = cellToString(cells.initialStock).trim();
-      const initialStockQty = initialStockRaw === "" ? 0 : parseFiniteNumber(initialStockRaw);
+      const initialStockQty =
+        initialStockRaw === "" || initialStockRaw === "-" || /^n\/?a$/i.test(initialStockRaw)
+          ? 0
+          : parseFiniteNumber(initialStockRaw);
       if (initialStockQty === undefined || initialStockQty < 0 || !Number.isInteger(initialStockQty)) {
         errors.push({ rowNum, field: "initialStock", message: "Quantity in stock must be a non-negative whole number." });
         continue;
       }
 
       const expiry = parseExpiryDate(cells.expiryDate);
-      const expiryTracking = cellToString(cells.expiryTracking).trim().toLowerCase() || "off";
       if (expiry.invalid) {
-        errors.push({ rowNum, field: "expiryDate", message: "Expiry date must be a valid ISO date (YYYY-MM-DD) or Excel date." });
+        errors.push({ rowNum, field: "expiryDate", message: "Expiry date must be a valid date (YYYY-MM-DD or DD/MM/YYYY) or Excel date." });
         continue;
       }
+      const expiryTracking = normalizeExpiryTracking(cellToString(cells.expiryTracking), Boolean(expiry.value));
       if (expiryTracking === "mandatory" && !expiry.value) {
         errors.push({ rowNum, field: "expiryDate", message: "Expiry date is required when expiry tracking is mandatory." });
         continue;
@@ -286,6 +408,7 @@ function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): P
         continue;
       }
 
+      const lowStockRaw = cellToString(cells.lowStockThreshold).trim();
       const rawData = {
         name,
         sku: cellToString(cells.sku).trim(),
@@ -293,7 +416,7 @@ function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): P
         costPrice: parseFiniteNumber(costPriceRaw),
         sellPrice: parseFiniteNumber(sellPriceRaw),
         unitLabel: cellToString(cells.unitLabel).trim() || "piece",
-        lowStockThreshold: parseFiniteNumber(cellToString(cells.lowStockThreshold).trim()),
+        lowStockThreshold: lowStockRaw === "-" || /^n\/?a$/i.test(lowStockRaw) ? undefined : parseFiniteNumber(lowStockRaw),
         expiryTracking,
         expiryDate: expiry.value ?? "",
       };
@@ -328,7 +451,7 @@ function validateRawRows(rawRows: RawRow[], headerErrors: ImportError[] = []): P
       if (errors.some((error) => error.rowNum === rowNum)) continue;
       validRows.push({ rowNum, data: { ...data, sku }, hasInitialStock: initialStockQty > 0, initialStockQty });
     }
-    return resultFromRows(rawRows.length, validRows, errors);
+    return resultFromRows(parsedRowCount, validRows, errors);
   })();
 }
 
@@ -362,6 +485,58 @@ async function isLegacyXlsMagicBytes(file: File): Promise<boolean> {
   }
 }
 
+type WorksheetLike = {
+  name: string;
+  columnCount: number;
+  eachRow: (
+    opt: { includeEmpty: boolean },
+    cb: (row: { cellCount: number; getCell: (col: number) => { value: RawCell } }, rowNumber: number) => void,
+  ) => void;
+};
+
+function extractSheetRows(sheet: WorksheetLike): Array<{ rowNumber: number; values: RawCell[] }> {
+  const rows: Array<{ rowNumber: number; values: RawCell[] }> = [];
+  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    const colLimit = Math.min(Math.max(row.cellCount, 1), PRODUCT_IMPORT_MAX_COLUMNS + 4);
+    const values: RawCell[] = [];
+    for (let column = 1; column <= colLimit; column += 1) {
+      values.push(row.getCell(column).value);
+    }
+    if (!valuesAreEmpty(values)) {
+      rows.push({ rowNumber, values });
+    }
+  });
+  return rows;
+}
+
+function selectHeaderIndex(rows: Array<{ rowNumber: number; values: RawCell[] }>): number {
+  const limit = Math.min(rows.length, 15);
+  for (let i = 0; i < limit; i += 1) {
+    const score = countRecognizedHeaders(rows[i].values);
+    if (score.recognized >= 2) return i;
+  }
+  return 0;
+}
+
+function pickBestWorksheet(sheets: WorksheetLike[]): {
+  sheet: WorksheetLike;
+  rows: Array<{ rowNumber: number; values: RawCell[] }>;
+} | null {
+  if (sheets.length === 0) return null;
+  let best: { sheet: WorksheetLike; rows: Array<{ rowNumber: number; values: RawCell[] }>; score: number; nameBonus: number } | null = null;
+  for (const sheet of sheets) {
+    const rows = extractSheetRows(sheet);
+    const headerIdx = selectHeaderIndex(rows);
+    const stats = rows[headerIdx] ? countRecognizedHeaders(rows[headerIdx].values) : { recognized: 0, hasName: false };
+    const nameBonus = /^(products|inventory|stock|catalog)$/i.test(sheet.name.trim()) ? 1 : 0;
+    const score = stats.recognized * 10 + (stats.hasName ? 5 : 0);
+    if (!best || score > best.score || (score === best.score && nameBonus > best.nameBonus)) {
+      best = { sheet, rows, score, nameBonus };
+    }
+  }
+  return best ? { sheet: best.sheet, rows: best.rows } : null;
+}
+
 async function parseExcelFile(file: File): Promise<ImportResult> {
   const Workbook = await loadExcelWorkbookConstructor();
   const buffer = await file.arrayBuffer();
@@ -370,32 +545,29 @@ async function parseExcelFile(file: File): Promise<ImportResult> {
   // Avoid expanding thousands of empty template validation cells during import.
   await workbook.xlsx.load(buffer, { ignoreNodes: ["dataValidations"] });
   if (workbook.worksheets.length > PRODUCT_IMPORT_MAX_WORKSHEETS) return emptyResult([{ rowNum: 1, message: `This workbook has ${workbook.worksheets.length} worksheets. Use at most ${PRODUCT_IMPORT_MAX_WORKSHEETS}.` }]);
-  const sheet = workbook.worksheets[0];
-  if (!sheet) return emptyResult([{ rowNum: 1, message: "The Excel file has no worksheet to read from." }]);
-  if (sheet.columnCount > PRODUCT_IMPORT_MAX_COLUMNS) return emptyResult([{ rowNum: 1, message: `This worksheet has too many columns. Use at most ${PRODUCT_IMPORT_MAX_COLUMNS}.` }]);
+  const picked = pickBestWorksheet(workbook.worksheets);
+  if (!picked) return emptyResult([{ rowNum: 1, message: "The Excel file has no worksheet to read from." }]);
 
-  const firstRow = sheet.getRow(1);
-  const headerValues: RawCell[] = [];
-  for (let column = 1; column <= Math.max(firstRow.cellCount, 1); column += 1) headerValues.push(firstRow.getCell(column).value);
-  const { columns, errors: headerErrors } = validateHeaders(headerValues.map(cellToString));
+  const populatedCols = picked.rows.reduce((max, r) => {
+    let lastNonEmpty = 0;
+    r.values.forEach((v, idx) => {
+      if (cellToString(v).trim() !== "") lastNonEmpty = idx + 1;
+    });
+    return Math.max(max, lastNonEmpty);
+  }, 0);
+  if (populatedCols > PRODUCT_IMPORT_MAX_COLUMNS) {
+    return emptyResult([{ rowNum: 1, message: `This worksheet has too many columns. Use at most ${PRODUCT_IMPORT_MAX_COLUMNS}.` }]);
+  }
 
-  const rawRows: RawRow[] = [];
-  let exceededRows = false;
-  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    if (rowNumber === 1 || exceededRows) return;
-    const values: RawCell[] = [];
-    for (let column = 1; column <= Math.max(row.cellCount, sheet.columnCount); column += 1) {
-      values.push(row.getCell(column).value);
-    }
-    if (!valuesAreEmpty(values)) {
-      if (rawRows.length >= PRODUCT_IMPORT_MAX_ROWS) {
-        exceededRows = true;
-        return;
-      }
-      rawRows.push(rowFromValues(values, rowNumber, columns));
-    }
-  });
-  if (exceededRows) return tooManyRowsResult();
+  if (picked.rows.length === 0) return emptyResult([{ rowNum: 1, message: "No recognized product columns were found. Use the downloaded template headers." }]);
+
+  const headerIdx = selectHeaderIndex(picked.rows);
+  const headerEntry = picked.rows[headerIdx];
+  const { columns, errors: headerErrors } = validateHeaders(headerEntry.values.map(cellToString), headerEntry.rowNumber);
+
+  const dataEntries = picked.rows.slice(headerIdx + 1);
+  if (dataEntries.length > PRODUCT_IMPORT_MAX_ROWS) return tooManyRowsResult();
+  const rawRows: RawRow[] = dataEntries.map((entry) => rowFromValues(entry.values, entry.rowNumber, columns));
   if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) return emptyResult(headerErrors, rawRows.length);
   return validateRawRows(rawRows, headerErrors);
 }
@@ -411,7 +583,7 @@ async function parseTextFile(file: File): Promise<ImportResult> {
       skipEmptyLines: "greedy",
       step: (parsed, parser) => {
         rowNumber += 1;
-        if (rowNumber > PRODUCT_IMPORT_MAX_ROWS + 1) {
+        if (rowNumber > PRODUCT_IMPORT_MAX_ROWS + 15) {
           exceeded = true;
           parser.abort();
           return;
@@ -423,13 +595,25 @@ async function parseTextFile(file: File): Promise<ImportResult> {
           resolve(tooManyRowsResult());
           return;
         }
-        const headers = (rows.shift() ?? []).map((cell) => cellToString(cell).replace(/^\uFEFF/, ""));
-        const { columns, errors: headerErrors } = validateHeaders(headers);
-        if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) {
-          resolve(emptyResult(headerErrors, Math.max(rows.length - 1, 0)));
+        const nonEmptyRows = rows.map((values, idx) => ({ rowNumber: idx + 1, values })).filter((r) => !valuesAreEmpty(r.values));
+        if (nonEmptyRows.length === 0) {
+          resolve(emptyResult([{ rowNum: 1, message: "No recognized product columns were found. Use the downloaded template headers." }]));
           return;
         }
-        const rawRows = rows.filter((values) => !valuesAreEmpty(values)).map((values, index) => rowFromValues(values, index + 2, columns));
+        const headerIdx = selectHeaderIndex(nonEmptyRows);
+        const headerEntry = nonEmptyRows[headerIdx];
+        const headers = headerEntry.values.map((cell) => cellToString(cell).replace(/^\uFEFF/, ""));
+        const { columns, errors: headerErrors } = validateHeaders(headers, headerEntry.rowNumber);
+        const dataEntries = nonEmptyRows.slice(headerIdx + 1);
+        if (dataEntries.length > PRODUCT_IMPORT_MAX_ROWS) {
+          resolve(tooManyRowsResult());
+          return;
+        }
+        if (headerErrors.length > 0 && columns.size < REQUIRED_IMPORT_HEADERS.length) {
+          resolve(emptyResult(headerErrors, dataEntries.length));
+          return;
+        }
+        const rawRows = dataEntries.map((entry) => rowFromValues(entry.values, entry.rowNumber, columns));
         validateRawRows(rawRows, headerErrors).then(resolve).catch(reject);
       },
       error: (error: Error) => reject(error),

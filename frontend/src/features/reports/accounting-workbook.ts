@@ -17,31 +17,40 @@ function sheet(workbook: ExcelWorkbook, name: string, columns: Array<Partial<Col
   return worksheet;
 }
 
-export async function buildAccountingWorkbook(input: AccountingExport): Promise<Blob> {
+async function resolveWorkbookConstructor(): Promise<typeof ExcelWorkbook> {
   const imported = await import("exceljs");
-  const resolved = imported.default ?? imported;
+  const resolved = (imported.default && typeof imported.default === "object"
+    ? imported.default
+    : imported) as { Workbook?: typeof ExcelWorkbook };
   const Workbook = resolved?.Workbook ?? (imported as { Workbook?: typeof ExcelWorkbook }).Workbook;
   if (!Workbook) throw new Error("Excel engine unavailable");
+  return Workbook;
+}
+
+export async function buildAccountingWorkbook(input: AccountingExport): Promise<Blob> {
+  const Workbook = await resolveWorkbookConstructor();
   const workbook = new Workbook();
 
   if (input.dataset === "products") {
     const products = sheet(workbook, "Products", [
-      { header: "Product ID", width: 38 }, { header: "Name", width: 32 },
+      { header: "Product ID", width: 38 }, { header: "Product name", width: 32 },
       { header: "SKU", width: 20 }, { header: "Barcode", width: 24 },
       { header: "Cost price", width: 15, style: { numFmt: money } },
       { header: "Sell price", width: 15, style: { numFmt: money } },
       { header: "Unit", width: 16 }, { header: "Category ID", width: 38 },
       { header: "Expiry tracking", width: 18 }, { header: "Expiry date", width: 16 },
-      { header: "Low stock threshold", width: 22 }, { header: "Archived", width: 12 },
+      { header: "Low-stock alert", width: 22 }, { header: "Archived", width: 12 },
     ]);
     for (const product of input.products) {
       products.addRow([
-        product.id, product.name, product.sku, product.barcode, product.costPrice, product.sellPrice,
-        product.unitLabel, product.categoryId, product.expiryTracking, product.expiryDate,
-        product.lowStockThreshold, product.archived ?? false,
+        product.id, product.name, product.sku, product.barcode ?? "", product.costPrice, product.sellPrice,
+        product.unitLabel, product.categoryId ?? "", product.expiryTracking, product.expiryDate ?? "",
+        product.lowStockThreshold ?? "", product.archived ?? false,
       ]);
     }
-    products.autoFilter = `A1:L${products.rowCount}`;
+    if (products.rowCount > 1) {
+      products.autoFilter = `A1:L${products.rowCount}`;
+    }
   } else {
     const sales = sheet(workbook, "Sales", [
       { header: "Sale ID", width: 38 },
@@ -66,26 +75,37 @@ export async function buildAccountingWorkbook(input: AccountingExport): Promise<
     const catalog = new Map(input.products.map((product) => [product.id, product]));
     for (const sale of input.sales) {
       if (sale.voidedAt) continue;
-      const amounts = { cash: 0, transfer: 0, pos_terminal: 0, credit: 0 };
-      for (const payment of sale.payments ?? []) amounts[payment.method] += toKobo(payment.amount);
-      const date = new Date(sale.createdAtLocal);
+      const amounts: Record<"cash" | "transfer" | "pos_terminal" | "credit", number> = {
+        cash: 0,
+        transfer: 0,
+        pos_terminal: 0,
+        credit: 0,
+      };
+      for (const payment of sale.payments ?? []) {
+        const key = payment.method in amounts ? payment.method : "cash";
+        if (Number.isFinite(payment.amount)) amounts[key] += toKobo(payment.amount);
+      }
+      const date = new Date(sale.createdAtLocal || sale.createdAt);
       sales.addRow([
-        sale.id, Number.isNaN(date.valueOf()) ? sale.createdAtLocal : date, sale.branchId, sale.customerId,
+        sale.id, Number.isNaN(date.valueOf()) ? (sale.createdAtLocal || "") : date, sale.branchId ?? "", sale.customerId ?? "",
         sale.subtotal, sale.discount, sale.total, ...Object.values(amounts).map(fromKobo),
       ]);
-      for (const item of sale.items) {
+      for (const item of sale.items ?? []) {
         const product = catalog.get(item.productId);
+        const unitPrice = Number.isFinite(item.unitPrice) ? item.unitPrice : 0;
+        const quantity = Number.isFinite(item.quantity) ? item.quantity : 0;
+        const lineDiscount = Number.isFinite(item.discount) ? item.discount : 0;
         items.addRow([
-          sale.id, item.productId, item.productNameSnapshot ?? product?.name ?? null,
+          sale.id, item.productId, item.productNameSnapshot ?? product?.name ?? "Unavailable",
           item.productNameSnapshot ? "At sale" : product ? "Current catalog" : "Unavailable",
-          product?.sku ?? null, item.quantity, item.unitLabel, item.unitPrice, item.discount,
-          fromKobo(Math.round(toKobo(item.unitPrice) * item.quantity) - toKobo(item.discount)),
+          product?.sku ?? "", quantity, item.unitLabel ?? "unit", unitPrice, lineDiscount,
+          fromKobo(Math.round(toKobo(unitPrice) * quantity) - toKobo(lineDiscount)),
         ]);
       }
     }
-    sales.autoFilter = `A1:K${sales.rowCount}`;
-    items.autoFilter = `A1:J${items.rowCount}`;
+    if (sales.rowCount > 1) sales.autoFilter = `A1:K${sales.rowCount}`;
+    if (items.rowCount > 1) items.autoFilter = `A1:J${items.rowCount}`;
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  return new Blob([buffer], { type: XLSX_MIME });
+  return new Blob([new Uint8Array(buffer as ArrayBuffer)], { type: XLSX_MIME });
 }

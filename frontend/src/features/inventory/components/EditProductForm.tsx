@@ -47,6 +47,8 @@ export function EditProductForm({
   onRemoveProductImage,
   productId,
   currentImageUrl,
+  inlineActions = false,
+  onCancel,
 }: {
   totalStock: number | undefined;
   stockValueClass: string;
@@ -78,6 +80,8 @@ export function EditProductForm({
   onRemoveProductImage: () => void;
   productId: string;
   currentImageUrl: string | null | undefined;
+  inlineActions?: boolean;
+  onCancel?: () => void;
 }) {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -93,7 +97,7 @@ export function EditProductForm({
   }
 
   return (
-    <div className="pb-72 md:pb-36 scroll-pb-64">
+    <div className={inlineActions ? "pb-2" : "pb-72 md:pb-36 scroll-pb-64"}>
       <div className="mb-3 rounded-[var(--radius-card)] bg-surface-container p-4">
         <div className="flex items-center justify-between gap-3 mb-2">
           <div>
@@ -195,8 +199,23 @@ export function EditProductForm({
         variant="danger"
       />
 
-      <div className="fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none">
-        <div className="max-w-xl md:max-w-2xl mx-auto w-full">
+      <div
+        className={
+          inlineActions
+            ? "sticky -bottom-5 z-10 -mx-5 -mb-5 mt-3 border-t border-outline-variant/30 bg-surface-container-low px-5 py-3"
+            : "fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none"
+        }
+      >
+        <div className={inlineActions ? "flex items-center gap-2.5 w-full" : "max-w-xl md:max-w-2xl mx-auto w-full"}>
+          {inlineActions && onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="min-h-[44px] shrink-0 rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+            >
+              Cancel
+            </button>
+          )}
           <RippleButton
             type="button"
             onClick={() => {
@@ -204,7 +223,7 @@ export function EditProductForm({
               if (form) form.requestSubmit();
             }}
             disabled={isSubmitting}
-            className="min-h-[44px] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+            className="min-h-[44px] flex-1 w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
           >
             {isSubmitting ? "Saving…" : "Save changes"}
           </RippleButton>

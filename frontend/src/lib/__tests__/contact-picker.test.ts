@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isContactPickerSupported, openNativeContactPicker } from "../contact-picker";
+import { isContactPickerSupported, openNativeContactPicker, parseVCard } from "../contact-picker";
 
-function device(select: ReturnType<typeof vi.fn>, secure = true) {
+function device(
+  select: ReturnType<typeof vi.fn>,
+  secure = true,
+  getProperties?: () => Promise<string[]>
+) {
   const frame = { isSecureContext: secure, top: {} };
   frame.top = frame;
   vi.stubGlobal("window", frame);
-  vi.stubGlobal("navigator", { contacts: { select } });
+  vi.stubGlobal("navigator", { contacts: { select, ...(getProperties ? { getProperties } : {}) } });
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -48,5 +52,36 @@ describe("contact picker", () => {
     await expect(openNativeContactPicker()).resolves.toEqual({ status: "empty" });
     await expect(openNativeContactPicker()).resolves.toEqual({ status: "cancelled" });
     await expect(openNativeContactPicker()).resolves.toEqual({ status: "unavailable", errorName: "NotAllowedError" });
+  });
+
+  it("retries using getProperties when a browser throws TypeError on requested fields", async () => {
+    const select = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Unsupported property"))
+      .mockResolvedValueOnce([{ tel: ["0803 123 4567"] }]);
+    const getProperties = vi.fn().mockResolvedValue(["tel"]);
+    device(select, true, getProperties);
+
+    await expect(openNativeContactPicker()).resolves.toEqual({
+      status: "selected",
+      name: "",
+      phone: "08031234567",
+    });
+    expect(select).toHaveBeenNthCalledWith(1, ["name", "tel"], { multiple: false });
+    expect(select).toHaveBeenNthCalledWith(2, ["tel"], { multiple: false });
+  });
+
+  it("parses standard iOS and Android .vcf vCard files cleanly", () => {
+    const vcf = [
+      "BEGIN:VCARD",
+      "VERSION:3.0",
+      "N:Balogun;Tunde;;;",
+      "FN:Tunde Balogun",
+      "TEL;TYPE=CELL:+234 803 555 0199",
+      "END:VCARD",
+    ].join("\r\n");
+    expect(parseVCard(vcf)).toEqual({ name: "Tunde Balogun", phone: "+2348035550199" });
+
+    const folded = "BEGIN:VCARD\nVERSION:2.1\nN:Okafor;Ngozi\nTEL;CELL:0809-111-2233\nEND:VCARD";
+    expect(parseVCard(folded)).toEqual({ name: "Ngozi Okafor", phone: "08091112233" });
   });
 });

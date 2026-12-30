@@ -17,7 +17,6 @@ import { NoResultsState } from "@/components/ui/NoResultsState";
 import { MonthGroupHeader } from "@/components/ui/MonthGroupHeader";
 import { TransactionItemRow, type TransactionStatus } from "@/components/ui/TransactionItemRow";
 import { FAB } from "@/components/ui/FAB";
-import { formatCurrency } from "@/lib/format";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { getPeriodStartIso, formatTransactionTimestamp, getMonthYearKey, formatMonthYear, localDayBounds } from "@/lib/date";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -27,6 +26,7 @@ import { tenantArray } from "@/lib/local-tenant";
 import { useNavigation } from "@/components/ui/NavigationContext";
 import { ScannerModePicker, type ScannerMode } from "@/components/ui/ScannerModePicker";
 import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
+import { SaleDetailPanel } from "@/features/pos/components/SaleDetailPanel";
 
 const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").then((module) => module.BarcodeScanner), { ssr: false });
 
@@ -319,38 +319,55 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
           }}
         />
       )}
-      {receiptCaptureOpen && <ReceiptCaptureDialog mode={receiptCaptureMode} onClose={() => setReceiptCaptureOpen(false)} />}
-
-      {visibleSales.length === 0 ? (
-        <div className="py-12">
-          {query.trim() ? (
-            <NoResultsState query={query.trim()} entityLabel="sales" onClear={() => {
-              setQuery("");
-              setSearchActive(false);
-              window.dispatchEvent(new CustomEvent("sales-search-display", { detail: "" }));
-            }} />
-          ) : (
-            <EmptyState
-              scene="records"
-              title={period === "all_time" && paymentFilter === "all" ? "No sales yet" : "No sales match these filters"}
-              description={period === "all_time" && paymentFilter === "all"
-                ? "Receipts for this view will appear here when a sale is recorded."
-                : "Try a wider date range or show every payment method."}
-              action={
-                period !== "all_time" || paymentFilter !== "all"
-                  ? { label: "Show all dates and payments", onClick: () => {
-                      setPeriod("all_time");
-                      setPaymentFilter("all");
-                    } }
-                  : hasCapability(user, "POS_SELL") ? { label: "Make a sale", href: "/pos" } : undefined
+      {receiptCaptureOpen && (
+        <ReceiptCaptureDialog
+          mode={receiptCaptureMode}
+          onClose={() => setReceiptCaptureOpen(false)}
+          onSwitchToScanner={() => setScanning(true)}
+          onDecodedCode={(barcode) => {
+            void tenantArray(db.products).then((products) => {
+              const product = products.find((item) => item.barcode?.trim() === barcode.trim());
+              if (product) {
+                router.push(`/pos?add=${encodeURIComponent(product.id)}`);
+              } else {
+                setQuery(barcode);
+                window.dispatchEvent(new CustomEvent("sales-search-display", { detail: barcode }));
               }
-            />
-          )}
-        </div>
-      ) : (
-        <div className="split-list-detail" data-split-workspace="">
-          <div className="split-list-pane flex min-w-0 flex-col gap-6">
-            {groupedSales.map((group) => (
+            });
+          }}
+        />
+      )}
+
+      <div className="split-list-detail" data-split-workspace="">
+        <div className="split-list-pane flex min-w-0 flex-col gap-6">
+          {visibleSales.length === 0 ? (
+            <div className="py-12">
+              {query.trim() ? (
+                <NoResultsState query={query.trim()} entityLabel="sales" onClear={() => {
+                  setQuery("");
+                  setSearchActive(false);
+                  window.dispatchEvent(new CustomEvent("sales-search-display", { detail: "" }));
+                }} />
+              ) : (
+                <EmptyState
+                  scene="records"
+                  title={period === "all_time" && paymentFilter === "all" ? "No sales yet" : "No sales match these filters"}
+                  description={period === "all_time" && paymentFilter === "all"
+                    ? "Receipts for this view will appear here when a sale is recorded."
+                    : "Try a wider date range or show every payment method."}
+                  action={
+                    period !== "all_time" || paymentFilter !== "all"
+                      ? { label: "Show all dates and payments", onClick: () => {
+                          setPeriod("all_time");
+                          setPaymentFilter("all");
+                        } }
+                      : hasCapability(user, "POS_SELL") ? { label: "Make a sale", href: "/pos" } : undefined
+                  }
+                />
+              )}
+            </div>
+          ) : (
+            groupedSales.map((group) => (
               <section key={group.monthKey} className="flex flex-col gap-2">
                 {/* Month Group Header with In/Out and Analysis Action */}
                 <MonthGroupHeader
@@ -426,94 +443,40 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
                   })}
                 </ul>
               </section>
-            ))}
+            ))
+          )}
 
-            {visibleSales.length > visibleLimit && (
-              <div ref={loadMoreRef} className="py-4 text-center text-xs text-on-surface-muted">
-                Loading more sales...
-              </div>
-            )}
-          </div>
-
-          {/* Tablet/desktop persistent receipt detail pane */}
-          {isSplitView && (() => {
-            const activeSale = visibleSales.find((sale) => sale.id === selectedSaleId) ?? visibleSales[0];
-            if (!activeSale) return null;
-            return (
-              <aside aria-label="Selected sale receipt" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
-                <div className="flex items-start justify-between gap-3 border-b border-outline-variant/40 pb-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-on-surface-muted">Receipt #{activeSale.id.slice(0, 8)}</p>
-                    <h2 className="mt-0.5 font-number text-2xl font-bold tabular-nums text-on-surface">
-                      {formatCurrency(activeSale.total)}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-on-surface-muted">{formatTransactionTimestamp(activeSale.createdAtLocal)}</p>
-                  </div>
-                  {activeSale.voidedAt && (
-                    <span className="shrink-0 rounded-full bg-danger-container px-2.5 py-1 text-xs font-semibold text-on-danger-container">
-                      Voided
-                    </span>
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-on-surface-muted">Items</h3>
-                  <ul className="divide-y divide-outline-variant/30">
-                    {activeSale.items.map((item, idx) => (
-                      <li key={`${item.productId}-${idx}`} className="flex items-center justify-between gap-2 py-2 text-sm">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-on-surface">{item.productNameSnapshot || "Item"}</p>
-                          <p className="text-xs text-on-surface-muted font-number tabular-nums">
-                            {item.quantity} × {formatCurrency(item.unitPrice)}
-                          </p>
-                        </div>
-                        <span className="shrink-0 font-number font-semibold tabular-nums text-on-surface">
-                          {formatCurrency(item.quantity * item.unitPrice)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="border-t border-outline-variant/40 pt-3 text-sm">
-                  <div className="flex justify-between text-on-surface-muted">
-                    <span>Subtotal</span>
-                    <span className="font-number tabular-nums">{formatCurrency(activeSale.subtotal)}</span>
-                  </div>
-                  {activeSale.discount > 0 && (
-                    <div className="mt-1 flex justify-between text-on-surface-muted">
-                      <span>Discount</span>
-                      <span className="font-number tabular-nums">−{formatCurrency(activeSale.discount)}</span>
-                    </div>
-                  )}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {activeSale.payments.map((payment, idx) => (
-                      <span key={`${payment.method}-${idx}`} className="rounded-full bg-surface-container px-2.5 py-1 text-xs font-medium text-on-surface">
-                        {PAYMENT_LABELS[payment.method] ?? payment.method}: {formatCurrency(payment.amount)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-auto flex flex-wrap gap-2 pt-2">
-                  <Link
-                    href={`/sales/${activeSale.id}`}
-                    className="flex min-h-[var(--touch-target-min)] flex-1 items-center justify-center rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast hover:opacity-95"
-                  >
-                    Open full receipt
-                  </Link>
-                  <Link
-                    href={`/sales/${activeSale.id}/share`}
-                    className="flex min-h-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high"
-                  >
-                    Share
-                  </Link>
-                </div>
-              </aside>
-            );
-          })()}
+          {visibleSales.length > visibleLimit && (
+            <div ref={loadMoreRef} className="py-4 text-center text-xs text-on-surface-muted">
+              Loading more sales...
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Tablet/desktop persistent receipt detail pane */}
+        {isSplitView && (() => {
+          const activeSale = visibleSales.find((sale) => sale.id === selectedSaleId) ?? visibleSales[0] ?? null;
+          return (
+            <aside aria-label="Selected sale receipt" className="split-detail-pane gap-4 rounded-[var(--radius-focus-block)] bg-surface-container-low p-5 shadow-elevation-1">
+              {activeSale ? (
+                <SaleDetailPanel sale={activeSale} />
+              ) : (
+                <div className="my-auto flex flex-col items-center justify-center py-12 text-center">
+                  <p className="text-sm font-medium text-on-surface-muted">Select a sale to view its receipt.</p>
+                  {hasCapability(user, "POS_SELL") && (
+                    <Link
+                      href="/pos"
+                      className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand-accent px-4 text-xs font-semibold text-brand-accent-contrast hover:brightness-105"
+                    >
+                      <span>Make a sale</span>
+                    </Link>
+                  )}
+                </div>
+              )}
+            </aside>
+          );
+        })()}
+      </div>
 
       {hasCapability(user, "POS_SELL") && (
         <FAB
