@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { useCurrentUser } from "@/features/auth/use-current-user";
+import { NavIcon } from "@/components/ui/NavIcon";
 import { isNavAllowedOnRoute, useNavigation } from "@/components/ui/NavigationContext";
 import { MoreSheetModal } from "@/components/ui/MoreSheetModal";
 import { useOnlineStatus } from "@/lib/use-online-status";
@@ -190,16 +191,13 @@ export function BottomNav() {
               ? isDesktopCollapsed ? "Expand sidebar" : "Collapse sidebar"
               : isRailExpanded ? "Collapse sidebar" : "Expand sidebar"
           }
-          className="app-nav-expand-btn hidden min-h-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+          className="app-nav-expand-btn hidden h-11 w-11 min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-full text-on-surface-muted transition-colors hover:bg-surface-container-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
         >
           {(isLaptopSidebar ? !isDesktopCollapsed : isRailExpanded) ? (
-            <PanelLeftClose size={20} strokeWidth={1.9} aria-hidden />
+            <PanelLeftClose size={20} strokeWidth={1.9} className="shrink-0" aria-hidden />
           ) : (
-            <PanelLeftOpen size={20} strokeWidth={1.9} aria-hidden />
+            <PanelLeftOpen size={20} strokeWidth={1.9} className="shrink-0" aria-hidden />
           )}
-          <span className="app-nav-label text-sm font-semibold">
-            {(isLaptopSidebar ? !isDesktopCollapsed : isRailExpanded) ? "Collapse" : "Expand"}
-          </span>
         </button>
 
         <div className="app-nav-primary flex flex-1 items-stretch">
@@ -217,9 +215,13 @@ export function BottomNav() {
               }
             }
             const activeSecondary = isSecondary ? secondary : null;
-            const Icon = isMore ? (isMoreOpen ? X : activeSecondary?.icon ?? item.icon) : item.icon;
 
             if (isMore) {
+              const moreIconKey = activeSecondary
+                ? activeSecondary.prefix === "/contacts" || activeSecondary.prefix === "/customers"
+                  ? "debtors"
+                  : activeSecondary.prefix.slice(1)
+                : item.key;
               return (
                 <button
                   ref={moreBtnRef}
@@ -229,7 +231,7 @@ export function BottomNav() {
                   onClick={() => setIsMoreOpen((prev) => !prev)}
                   title={activeSecondary?.label ?? item.label}
                   className={`app-nav-item app-nav-more-btn flex min-h-[var(--touch-target-min)] flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 py-1 text-[length:var(--font-size-caption)] leading-tight transition-colors duration-[var(--motion-duration-short)] ${
-                    isActive ? "font-semibold text-on-surface" : "text-on-surface-muted"
+                    isActive || isMoreOpen ? "font-semibold text-on-surface" : "text-on-surface-muted"
                   }`}
                   aria-expanded={isMoreOpen}
                   aria-haspopup={useSideMoreFlyout ? "menu" : "dialog"}
@@ -237,16 +239,24 @@ export function BottomNav() {
                   aria-label={isMoreOpen ? "Close more options menu" : "Open more options menu"}
                 >
                   <span
-                    className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-duration-short)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
-                      isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
+                    className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
+                      isActive || isMoreOpen ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
                     }`}
                   >
-                    <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+                    <NavIcon
+                      itemKey={moreIconKey}
+                      active={isActive}
+                      isOpen={isMoreOpen}
+                      fallbackIcon={activeSecondary?.icon ?? item.icon}
+                      size={20}
+                    />
                   </span>
                   <span className="app-nav-label truncate">{activeSecondary?.label ?? item.label}</span>
                 </button>
               );
             }
+
+            const isSell = item.key === "sell";
 
             return (
               <Link
@@ -257,16 +267,34 @@ export function BottomNav() {
                 title={item.label}
                 onClick={closeOverlayOnNavigate}
                 className={`app-nav-item flex min-h-[var(--touch-target-min)] flex-1 touch-manipulation flex-col items-center justify-center gap-0.5 py-1 text-[length:var(--font-size-caption)] leading-tight transition-colors duration-[var(--motion-duration-short)] ${
-                  isActive ? "font-semibold text-on-surface" : "text-on-surface-muted"
+                  isActive
+                    ? "font-semibold text-on-surface"
+                    : isSell
+                      ? "font-semibold text-brand-accent"
+                      : "text-on-surface-muted"
                 }`}
                 aria-current={isActive ? "page" : undefined}
               >
                 <span
-                  className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform] duration-[var(--motion-duration-short)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
-                    isActive ? "bg-brand-container text-on-brand-container" : "text-on-surface-muted"
+                  data-nav-pill={item.key}
+                  className={`app-nav-pill relative flex h-7 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
+                    isSell ? "w-14" : "w-12 sm:w-14"
+                  } ${
+                    isSell
+                      ? isActive
+                        ? "bg-brand-accent text-brand-accent-contrast shadow-xs"
+                        : "bg-brand-accent/14 text-brand-accent ring-1 ring-brand-accent/25"
+                      : isActive
+                        ? "bg-brand-container text-on-brand-container"
+                        : "text-on-surface-muted"
                   }`}
                 >
-                  <Icon size={20} strokeWidth={isActive ? 2.3 : 1.8} aria-hidden />
+                  <NavIcon
+                    itemKey={item.key}
+                    active={isActive}
+                    fallbackIcon={item.icon}
+                    size={20}
+                  />
                 </span>
                 <span className="app-nav-label truncate">{item.label}</span>
               </Link>

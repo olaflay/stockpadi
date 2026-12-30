@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderBroadcastTemplate, sanitizeInternalActionHref } from "./broadcast-template";
 import { formatRelativeTime } from "@/lib/date";
 import AlertsPage from "@/app/(app)/alerts/page";
@@ -21,6 +21,15 @@ const mockAlerts = [
     priority: 0 as const,
     badgeLabel: "Direct",
     actionLabel: "Open link",
+  },
+  {
+    id: "broadcast-2",
+    type: "broadcast" as const,
+    title: "Holiday schedule",
+    description: "Support hours are extended this weekend.",
+    createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+    priority: 0 as const,
+    badgeLabel: "Notice",
   },
   {
     id: "low-stock-p1",
@@ -84,11 +93,31 @@ describe("broadcast template and alerts inbox", () => {
     expect(formatRelativeTime("2026-12-24T10:00:00Z", now)).toBe("Yesterday");
   });
 
-  it("keeps rows compact and opens the full message in a blurred modal on tap", () => {
+  it("switches cleanly between Alerts and Messages with scoped filters and opens full reader modal", () => {
     render(<AlertsPage />);
 
     // Preview row should NOT auto-mark unread alerts as read just by mounting.
     expect(markReadMock).not.toHaveBeenCalled();
+
+    // Since only Messages has unread items (broadcast-1), Messages tab starts active.
+    const alertsTab = screen.getByRole("tab", { name: /^Alerts/i });
+    const messagesTab = screen.getByRole("tab", { name: /^Messages/i });
+    expect(messagesTab).toHaveAttribute("aria-selected", "true");
+    expect(alertsTab).toHaveAttribute("aria-selected", "false");
+
+    // Messages tab exposes All, Unread, Direct, and Broadcasts filters.
+    expect(screen.getByRole("button", { name: /^Direct/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Broadcasts/i })).toBeInTheDocument();
+
+    // Filter to Broadcasts shows announcement only; Direct message hides.
+    fireEvent.click(screen.getByRole("button", { name: /^Broadcasts/i }));
+    expect(screen.getByText("Holiday schedule")).toBeInTheDocument();
+    expect(screen.queryByText("Welcome Ada")).not.toBeInTheDocument();
+
+    // Filter to Unread shows unread broadcast-1 ("Welcome Ada") and hides read announcement if readIds includes broadcast-2, or shows both unread.
+    fireEvent.click(screen.getByRole("button", { name: /^Unread/i }));
+    expect(screen.getByText("Welcome Ada")).toBeInTheDocument();
+    expect(screen.queryByText("Low stock")).not.toBeInTheDocument();
 
     // Tapping opens the reader modal and marks the alert read.
     fireEvent.click(screen.getByRole("button", { name: /Welcome Ada/i }));
@@ -99,13 +128,18 @@ describe("broadcast template and alerts inbox", () => {
     expect(dialog.parentElement).toHaveClass("backdrop-blur-[4px]");
     expect(dialog).toHaveTextContent("Line two has all the extra details");
 
-    // Filter to Unread shows only unread items; Mark all read calls handler.
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("tab", { name: /Unread/i }));
-    expect(screen.getByText("Welcome Ada")).toBeInTheDocument();
-    expect(screen.queryByText("Low stock")).not.toBeInTheDocument();
 
+    // Mark all read targets unread items in the active Messages tab only.
     fireEvent.click(screen.getByRole("button", { name: /Mark all read/i }));
-    expect(markAllReadMock).toHaveBeenCalledOnce();
+    expect(markReadMock).toHaveBeenCalledWith(["broadcast-1", "broadcast-2"]);
+
+    // Switching to Alerts tab shows operational alerts & resets message-only sub-filter.
+    fireEvent.click(alertsTab);
+    expect(alertsTab).toHaveAttribute("aria-selected", "true");
+    const alertsFilterGroup = screen.getByRole("group", { name: "Filter alerts" });
+    expect(within(alertsFilterGroup).getByRole("button", { name: /^Stock/i })).toBeInTheDocument();
+    expect(screen.getByText("Milk is running low.")).toBeInTheDocument();
+    expect(screen.queryByText("Welcome Ada")).not.toBeInTheDocument();
   });
 });

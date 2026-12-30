@@ -5,6 +5,7 @@ import { M3SegmentedButton } from "@/components/ui/M3SegmentedButton";
 interface SegmentedControlOption {
   value: string;
   label: string;
+  badgeCount?: number;
 }
 
 interface SegmentedControlProps {

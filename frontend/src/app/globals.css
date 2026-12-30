@@ -1035,7 +1035,12 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
     padding-inline: var(--space-3);
   }
 
-  .app-nav[data-expanded="true"] .app-nav-expand-btn,
+  .app-nav[data-expanded="true"] .app-nav-expand-btn {
+    align-self: flex-start;
+    justify-content: center;
+    margin-inline-start: var(--space-3);
+  }
+
   .app-nav[data-expanded="true"] .app-nav-item {
     width: 100%;
     align-self: stretch;
@@ -1137,7 +1142,13 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
     display: inline !important;
   }
 
-  .app-nav-expand-btn,
+  .app-nav-expand-btn {
+    align-self: flex-start;
+    justify-content: center !important;
+    margin-inline-start: var(--space-3);
+    padding-inline: 0 !important;
+  }
+
   .app-nav-item {
     justify-content: flex-start !important;
     padding-inline: var(--space-3) !important;
@@ -1163,7 +1174,12 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
   .app-nav[data-collapsed="true"] .app-nav-secondary-list {
     display: none !important;
   }
-  .app-nav[data-collapsed="true"] .app-nav-expand-btn,
+  .app-nav[data-collapsed="true"] .app-nav-expand-btn {
+    align-self: center;
+    margin-inline-start: 0;
+    justify-content: center !important;
+    padding-inline: 0 !important;
+  }
   .app-nav[data-collapsed="true"] .app-nav-item {
     justify-content: center !important;
     padding-inline: var(--space-2) !important;

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { HttpError } from "../../shared/errors/http-error.js";
 import { queueSyncHints } from "../sync/sync-hints.js";
 import { sendEmail } from "../../shared/email/mailer.js";
-import { renderWelcomeEmail } from "../../shared/email/email-templates.js";
+import { getBrandConfig, renderWelcomeEmail } from "../../shared/email/email-templates.js";
 
 export async function listBusinesses(db: SupabaseClient, actorId?: string) {
   const businesses = await db.from("business_profile").select("id, name, business_type, currency, is_active, status, deleted_at, created_at").order("created_at", { ascending: false });
@@ -128,6 +128,56 @@ export async function sendBusinessApprovalEmail(db: SupabaseClient, businessId: 
     return true;
   } catch (error) {
     console.error("Approval welcome email delivery failed", error instanceof Error ? error.message : "unknown error");
+    return false;
+  }
+}
+
+/**
+ * Send one idempotent personalized direct message addressed strictly to the
+ * approved business owner when their account is verified by an admin.
+ */
+export async function sendBusinessApprovalMessage(db: SupabaseClient, actorId: string, businessId: string): Promise<boolean> {
+  try {
+    const owner = await db
+      .from("users")
+      .select("id")
+      .eq("business_id", businessId)
+      .eq("account_type", "BUSINESS_OWNER")
+      .eq("is_active", true)
+      .maybeSingle();
+    if (owner.error || !owner.data?.id) return false;
+
+    const brandName = getBrandConfig().displayName.trim();
+    const title = brandName ? `Welcome to ${brandName}, {{firstName}}` : "Welcome aboard, {{firstName}}";
+    const content = [
+      "Congratulations, {{firstName}}. Your store {{businessName}} has been verified and is ready to use.",
+      "Start by adding your products or recording your first sale. Everything saves offline on your device and syncs automatically once you connect.",
+    ].join("\n\n");
+
+    const { error } = await db.from("broadcasts").upsert(
+      {
+        scope: "direct",
+        business_id: businessId,
+        recipient_user_id: owner.data.id,
+        sender_scope: "platform",
+        title,
+        content,
+        priority: 0,
+        status: "published",
+        action_href: "/products",
+        system_key: `owner_welcome:${businessId}:${owner.data.id}`,
+        created_by: actorId,
+      },
+      { onConflict: "system_key", ignoreDuplicates: true },
+    );
+    if (error) {
+      if (error.code === "23505") return true;
+      console.error("Approval welcome message insert failed", error.message);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Approval welcome message delivery failed", error instanceof Error ? error.message : "unknown error");
     return false;
   }
 }

@@ -5,6 +5,7 @@ import React from "react";
 export interface SegmentOption<T extends string = string> {
   value: T;
   label: string;
+  badgeCount?: number;
   disabled?: boolean;
 }
 
@@ -109,7 +110,20 @@ export function M3SegmentedButton<T extends string>(props: M3SegmentedButtonProp
                   : "text-on-surface-muted hover:text-on-surface hover:bg-surface-container-high/70"
               }`}
             >
-              <span className="truncate">{option.label}</span>
+              <span className="inline-flex min-w-0 items-center justify-center gap-1.5">
+                <span className="truncate">{option.label}</span>
+                {option.badgeCount !== undefined && option.badgeCount > 0 && (
+                  <span
+                    className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                      isSelected
+                        ? "bg-brand-container text-on-brand-container"
+                        : "bg-surface-container-highest text-on-surface-muted"
+                    }`}
+                  >
+                    {option.badgeCount > 99 ? "99+" : option.badgeCount}
+                  </span>
+                )}
+              </span>
             </button>
             {showDivider && (
               <span aria-hidden="true" className="h-4 w-px bg-border/40 shrink-0 self-center" />

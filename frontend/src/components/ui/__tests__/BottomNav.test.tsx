@@ -157,4 +157,28 @@ describe("BottomNav component", () => {
     expect(blanket.className).toContain("bg-surface-container");
     expect(blanket.className).toContain("top-full");
   });
+
+  it("renders filled active icon variant, outlined inactive variants, and distinct Sell button prominence", () => {
+    currentPath = "/dashboard";
+    const { container, rerender } = render(<BottomNav />);
+
+    const homeIcon = container.querySelector('[data-nav-icon="home"]');
+    const sellIcon = container.querySelector('[data-nav-icon="sell"]');
+    const sellPill = container.querySelector('[data-nav-pill="sell"]');
+
+    expect(homeIcon?.getAttribute("data-variant")).toBe("filled");
+    expect(sellIcon?.getAttribute("data-variant")).toBe("outlined");
+    expect(sellPill?.className).toContain("bg-brand-accent/14");
+
+    currentPath = "/pos";
+    rerender(<BottomNav />);
+
+    const activeHomeIcon = container.querySelector('[data-nav-icon="home"]');
+    const activeSellIcon = container.querySelector('[data-nav-icon="sell"]');
+    const activeSellPill = container.querySelector('[data-nav-pill="sell"]');
+
+    expect(activeHomeIcon?.getAttribute("data-variant")).toBe("outlined");
+    expect(activeSellIcon?.getAttribute("data-variant")).toBe("filled");
+    expect(activeSellPill?.className).toContain("bg-brand-accent text-brand-accent-contrast");
+  });
 });

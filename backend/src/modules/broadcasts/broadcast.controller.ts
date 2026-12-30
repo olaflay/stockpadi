@@ -8,23 +8,27 @@ async function loadViewerPersonalization(
   dbAdmin: ReturnType<typeof supabaseAdmin>,
   userId: string,
   businessId: string | null,
-): Promise<{ fullName: string | null; businessName: string | null }> {
+): Promise<{ fullName: string | null; businessName: string | null; createdAt: string | null }> {
   if (typeof (dbAdmin as { from?: unknown })?.from !== "function") {
-    return { fullName: null, businessName: null };
+    return { fullName: null, businessName: null, createdAt: null };
   }
   try {
     const [userResult, businessResult] = await Promise.all([
-      dbAdmin.from("users").select("full_name").eq("id", userId).maybeSingle(),
+      dbAdmin.from("users").select("full_name, created_at").eq("id", userId).maybeSingle(),
       businessId
         ? dbAdmin.from("business_profile").select("name").eq("id", businessId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
+    const userData = userResult.data as { full_name?: string | null; created_at?: string | null } | null;
     return {
-      fullName: (userResult.data as { full_name?: string | null } | null)?.full_name ?? null,
+      fullName: userData?.full_name ?? null,
       businessName: (businessResult.data as { name?: string | null } | null)?.name ?? null,
+      createdAt: typeof userData?.created_at === "string" && Number.isFinite(Date.parse(userData.created_at))
+        ? userData.created_at
+        : null,
     };
   } catch {
-    return { fullName: null, businessName: null };
+    return { fullName: null, businessName: null, createdAt: null };
   }
 }
 
@@ -33,14 +37,18 @@ export async function handleBroadcastList(request: Request) {
   const db = supabaseForAccessToken(auth.accessToken);
   const dbAdmin = supabaseAdmin();
   const context = await resolveAccountContext(dbAdmin, auth.user);
+  const recipient = await loadViewerPersonalization(dbAdmin, auth.user.id, context.businessId);
   const now = new Date().toISOString();
   const url = new URL(request.url);
   const before = url.searchParams.get("before");
   if (before && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(before) || !Number.isFinite(Date.parse(before)))) {
     throw new HttpError(400, "INVALID_CURSOR", "Invalid announcement cursor.");
   }
-  // Request-scoped credentials preserve RLS: active platform announcements,
-  // messages for this user's business, and direct messages addressed to this user only.
+  // Request-scoped credentials preserve RLS: active platform announcements
+  // since account creation, store messages, and direct messages addressed to this user only.
+  const platformClause = recipient.createdAt
+    ? `and(scope.eq.platform,or(created_at.gte.${recipient.createdAt},start_at.gte.${recipient.createdAt}))`
+    : "scope.eq.platform";
   let query = db.from("broadcasts")
     .select("id, scope, title, content, priority, sender_scope, action_href, created_at")
     .eq("status", "published")
@@ -48,8 +56,8 @@ export async function handleBroadcastList(request: Request) {
     .or("end_at.is.null,end_at.gt." + now)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(51);
   query = context.businessId
-    ? query.or(`scope.eq.platform,and(scope.eq.business,business_id.eq.${context.businessId}),and(scope.eq.direct,recipient_user_id.eq.${auth.user.id})`)
-    : query.or(`scope.eq.platform,and(scope.eq.direct,recipient_user_id.eq.${auth.user.id})`);
+    ? query.or(`${platformClause},and(scope.eq.business,business_id.eq.${context.businessId}),and(scope.eq.direct,recipient_user_id.eq.${auth.user.id})`)
+    : query.or(`${platformClause},and(scope.eq.direct,recipient_user_id.eq.${auth.user.id})`);
   // The authenticated RLS policy enforces start_at, end_at, business_id, and recipient_user_id visibility.
   // Cursor has both fields so messages with equal timestamps are not lost.
   const beforeId = url.searchParams.get("beforeId");
@@ -71,7 +79,6 @@ export async function handleBroadcastList(request: Request) {
     action_href?: string | null;
     created_at: string;
   }>;
-  const recipient = await loadViewerPersonalization(dbAdmin, auth.user.id, context.businessId);
   const broadcasts = rows.map((row) => ({
     id: row.id,
     scope: row.scope ?? "platform",

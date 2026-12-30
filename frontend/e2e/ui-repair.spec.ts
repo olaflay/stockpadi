@@ -1,5 +1,45 @@
-import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
 import { seedLocalOwner } from "./local-owner";
+
+function readSupabaseRef(): string | null {
+  let url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) {
+    try {
+      const env = fs.readFileSync(path.join(process.cwd(), ".env.local"), "utf8");
+      const match = env.match(/^NEXT_PUBLIC_SUPABASE_URL=(.+)$/m);
+      url = match?.[1]?.trim().replace(/^["']|["']$/g, "");
+    } catch {
+      return null;
+    }
+  }
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.split(".")[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+async function seedSupabaseSession(page: Page) {
+  const supabaseRef = readSupabaseRef();
+  if (!supabaseRef) return;
+  await page.evaluate((ref) => {
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    localStorage.setItem(
+      `sb-${ref}-auth-token`,
+      JSON.stringify({
+        access_token: "fixture-owner-token",
+        refresh_token: "fixture-owner-refresh",
+        token_type: "bearer",
+        expires_in: 3600,
+        expires_at: expiresAt,
+        user: { id: "dashboard-browser-test", aud: "authenticated", role: "authenticated", email: "owner@example.com" },
+      }),
+    );
+  }, supabaseRef);
+}
 
 for (const width of [320, 390, 768]) {
   test(`catalogue controls remain usable during API failure at ${width}px`, async ({ page }, testInfo) => {
@@ -618,4 +658,127 @@ test("Add and Edit product forms keep compact photo row above name and single-li
   expect(editMetrics.photoHeight).toBeLessThanOrEqual(52);
   expect(editMetrics.photoBottom).toBeLessThanOrEqual(editMetrics.nameTop);
   await page.screenshot({ path: testInfo.outputPath("edit-product-390.png") });
+});
+
+test("Alerts page pins switching tabs to page header with filters stacked directly beneath while scrolling", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await seedLocalOwner(page);
+  await seedSupabaseSession(page);
+  await page.route("**/api/broadcasts**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        viewerId: "dashboard-browser-test",
+        broadcasts: [
+          {
+            id: "msg-direct-1",
+            scope: "direct",
+            title: "Welcome Ada",
+            content: "Personalized message for your shop.",
+            priority: 0,
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: "msg-broadcast-1",
+            scope: "all",
+            title: "System update",
+            content: "Offline sync improvements are live.",
+            priority: 0,
+            created_at: new Date(Date.now() - 60_000).toISOString(),
+          },
+        ],
+        nextCursor: null,
+      }),
+    }),
+  );
+
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const r = indexedDB.open("stockpadi");
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const now = new Date().toISOString();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["products", "stockMovements"], "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      for (let i = 0; i < 16; i++) {
+        const pid = `alert-sticky-prod-${i}`;
+        tx.objectStore("products").put({
+          id: pid,
+          businessId: "dashboard-browser-business",
+          name: `Low item ${String(i + 1).padStart(2, "0")}`,
+          sku: `AL-${i}`,
+          categoryId: "cat-1",
+          unitLabel: "piece",
+          costPrice: 100,
+          sellPrice: 200,
+          version: 1,
+          updatedAt: now,
+          expiryTracking: "off",
+        });
+        tx.objectStore("stockMovements").put({
+          id: `mov-alert-${i}`,
+          clientId: `mov-alert-${i}`,
+          businessId: "dashboard-browser-business",
+          branchId: "fixture-branch",
+          productId: pid,
+          quantityDelta: 1,
+          source: "initial_stock",
+          sourceReferenceId: null,
+          reasonCode: null,
+          createdAt: now,
+          createdAtLocal: now,
+          createdByUserId: "dashboard-browser-test",
+        });
+      }
+    });
+    db.close();
+  });
+
+  await page.goto("/alerts");
+  const alertsTab = page.getByRole("tab", { name: /^Alerts/i });
+  const messagesTab = page.getByRole("tab", { name: /^Messages/i });
+  await expect(alertsTab).toBeVisible({ timeout: 20000 });
+  await expect(messagesTab).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("alerts-tabs-top-390.png") });
+
+  await page.locator("main").evaluate((el) => { el.scrollTop = 400; });
+  await page.waitForTimeout(100);
+  const stickyMetrics = await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const bar = document.querySelector("[data-sticky-filter-bar]")!;
+    const tabBar = document.querySelector("[data-alerts-tab-bar]")!.getBoundingClientRect();
+    const filterRow = document.querySelector("[data-alerts-filter-row]")!.getBoundingClientRect();
+    return {
+      scrollTop: main.scrollTop,
+      mainTop: main.getBoundingClientRect().top,
+      barTop: bar.getBoundingClientRect().top,
+      tabBottom: tabBar.bottom,
+      filterTop: filterRow.top,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  expect(stickyMetrics.overflowX).toBe(false);
+  expect(stickyMetrics.scrollTop).toBeGreaterThan(200);
+  expect(Math.abs(stickyMetrics.barTop - stickyMetrics.mainTop)).toBeLessThanOrEqual(1.5);
+  expect(stickyMetrics.filterTop).toBeGreaterThanOrEqual(stickyMetrics.tabBottom - 0.5);
+  expect(stickyMetrics.filterTop - stickyMetrics.tabBottom).toBeLessThanOrEqual(12);
+  await page.screenshot({ path: testInfo.outputPath("alerts-tabs-scrolled-390.png") });
+
+  await messagesTab.click();
+  await expect(messagesTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: /^Direct/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Broadcasts/i })).toBeVisible();
+  const messagesPanel = page.getByRole("tabpanel", { name: "Messages list" });
+  await expect(messagesPanel.getByText("Welcome Ada")).toBeVisible();
+  await expect(messagesPanel.getByText("System update")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("alerts-messages-390.png") });
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });

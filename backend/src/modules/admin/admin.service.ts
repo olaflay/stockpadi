@@ -7,6 +7,7 @@ import {
   listBroadcastRecipients,
   listBusinesses,
   sendBusinessApprovalEmail,
+  sendBusinessApprovalMessage,
   setBusinessStatus,
   softDeleteBusiness,
   restoreBusiness,
@@ -30,10 +31,13 @@ export async function executeAdminOperation(db: SupabaseClient, actor: User, req
     if (existing?.deleted_at) throw new HttpError(409, "BUSINESS_REMOVED", "Restore this business before changing its status.");
     const approvalTransition = request.status === "verified" && existing?.status !== "verified";
     await setBusinessStatus(db, actor.id, request.businessId, request.status);
-    const welcomeEmailSent = approvalTransition
-      ? await sendBusinessApprovalEmail(db, request.businessId)
-      : undefined;
-    return { status: "ok", welcomeEmailSent };
+    const [welcomeEmailSent, welcomeMessageSent] = approvalTransition
+      ? await Promise.all([
+          sendBusinessApprovalEmail(db, request.businessId),
+          sendBusinessApprovalMessage(db, actor.id, request.businessId),
+        ])
+      : [undefined, undefined];
+    return { status: "ok", welcomeEmailSent, welcomeMessageSent };
   }
   if (request.action === "resend_approval_email") {
     if (!request.businessId) throw new HttpError(400, "INVALID_BODY", "businessId is required");

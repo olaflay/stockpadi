@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAdminOperation } from "./admin.service.js";
 import { resolveAccountContext } from "../accounts/account-context.js";
-import { getBusiness, sendBusinessApprovalEmail, setBusinessStatus, softDeleteBusiness, restoreBusiness } from "./admin.repository.js";
+import {
+  getBusiness,
+  sendBusinessApprovalEmail,
+  sendBusinessApprovalMessage,
+  setBusinessStatus,
+  softDeleteBusiness,
+  restoreBusiness,
+} from "./admin.repository.js";
 
 vi.mock("../accounts/account-context.js", () => ({ resolveAccountContext: vi.fn() }));
 vi.mock("./admin.repository.js", () => ({
   listBusinesses: vi.fn(), listBroadcastRecipients: vi.fn(), getBusiness: vi.fn(), getSystemStats: vi.fn(), softDeleteBusiness: vi.fn(), restoreBusiness: vi.fn(),
-  sendBusinessApprovalEmail: vi.fn(), setBusinessStatus: vi.fn(), writePlatformAudit: vi.fn(),
+  sendBusinessApprovalEmail: vi.fn(), sendBusinessApprovalMessage: vi.fn(), setBusinessStatus: vi.fn(), writePlatformAudit: vi.fn(),
 }));
 
 describe("admin approval", () => {
@@ -15,30 +22,37 @@ describe("admin approval", () => {
     vi.mocked(resolveAccountContext).mockResolvedValue({ accountType: "ADMIN" } as never);
   });
 
-  it("sends the welcome only after approval commits", async () => {
+  it("sends the welcome email and owner-only welcome message only after approval commits", async () => {
     vi.mocked(sendBusinessApprovalEmail).mockResolvedValue(true);
+    vi.mocked(sendBusinessApprovalMessage).mockResolvedValue(true);
     await expect(executeAdminOperation({} as never, { id: "admin" } as never, {
       action: "set_business_status", businessId: "business", status: "verified",
-    })).resolves.toMatchObject({ status: "ok", welcomeEmailSent: true });
+    })).resolves.toMatchObject({ status: "ok", welcomeEmailSent: true, welcomeMessageSent: true });
     expect(setBusinessStatus).toHaveBeenCalledWith({}, "admin", "business", "verified");
+    expect(sendBusinessApprovalMessage).toHaveBeenCalledWith({}, "admin", "business");
     expect(vi.mocked(setBusinessStatus).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(sendBusinessApprovalEmail).mock.invocationCallOrder[0],
+    );
+    expect(vi.mocked(setBusinessStatus).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(sendBusinessApprovalMessage).mock.invocationCallOrder[0],
     );
   });
 
   it("reports delivery failure without pretending approval failed", async () => {
     vi.mocked(sendBusinessApprovalEmail).mockResolvedValue(false);
+    vi.mocked(sendBusinessApprovalMessage).mockResolvedValue(false);
     await expect(executeAdminOperation({} as never, { id: "admin" } as never, {
       action: "set_business_status", businessId: "business", status: "verified",
-    })).resolves.toMatchObject({ status: "ok", welcomeEmailSent: false });
+    })).resolves.toMatchObject({ status: "ok", welcomeEmailSent: false, welcomeMessageSent: false });
   });
 
-  it("does not send a duplicate welcome email when an already-approved business is saved", async () => {
+  it("does not send a duplicate welcome email or welcome message when an already-approved business is saved", async () => {
     vi.mocked(getBusiness).mockResolvedValue({ status: "verified", deleted_at: null } as never);
     await executeAdminOperation({} as never, { id: "admin" } as never, {
       action: "set_business_status", businessId: "business", status: "verified",
     });
     expect(sendBusinessApprovalEmail).not.toHaveBeenCalled();
+    expect(sendBusinessApprovalMessage).not.toHaveBeenCalled();
   });
 
   it("never sends a welcome after a failed approval", async () => {
@@ -48,6 +62,7 @@ describe("admin approval", () => {
       action: "set_business_status", businessId: "business", status: "verified",
     })).rejects.toThrow("write failed");
     expect(sendBusinessApprovalEmail).not.toHaveBeenCalled();
+    expect(sendBusinessApprovalMessage).not.toHaveBeenCalled();
   });
 
   it("allows an approval email retry without changing business status", async () => {

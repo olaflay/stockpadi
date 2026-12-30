@@ -67,6 +67,23 @@ test.describe("Adaptive viewport architecture (ADR 0002)", () => {
     expect(laptopNavBox.width).toBeGreaterThanOrEqual(220);
     await expect(page.locator("nav[data-bottom-nav]").getByRole("link", { name: "Debtors" })).toBeVisible();
     await expect(page.locator("nav[data-bottom-nav]").getByRole("link", { name: /Contacts/i })).toHaveCount(0);
+    const collapseBtn = page.locator("nav[data-bottom-nav]").getByRole("button", { name: "Collapse sidebar" });
+    await expect(collapseBtn).toBeVisible();
+    const collapseGeometry = await collapseBtn.evaluate((btn) => {
+      const btnRect = btn.getBoundingClientRect();
+      const svgRect = btn.querySelector("svg")!.getBoundingClientRect();
+      const homePill = btn.closest("nav")!.querySelector(".app-nav-pill")!.getBoundingClientRect();
+      return {
+        text: (btn as HTMLElement).innerText.trim(),
+        svgW: svgRect.width,
+        svgH: svgRect.height,
+        centerDelta: Math.abs((btnRect.left + btnRect.width / 2) - (homePill.left + homePill.width / 2)),
+      };
+    });
+    expect(collapseGeometry.text).toBe("");
+    expect(collapseGeometry.svgW).toBeGreaterThanOrEqual(18);
+    expect(collapseGeometry.svgH).toBeGreaterThanOrEqual(18);
+    expect(collapseGeometry.centerDelta).toBeLessThanOrEqual(2);
     const sidePane = page.getByRole("complementary", { name: "Quick actions and alerts" });
     await expect(sidePane).toBeVisible();
     const heroBox = (await page.getByRole("region", { name: "Today's sales" }).boundingBox())!;

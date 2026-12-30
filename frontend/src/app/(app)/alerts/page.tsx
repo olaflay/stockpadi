@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -26,7 +27,13 @@ import { hasCapability } from "@/features/auth/authorization";
 import { formatRelativeTime } from "@/lib/date";
 import { getBrandingConfig } from "@/config/branding";
 
-type AlertFilter = "all" | "unread" | "messages";
+type AlertSectionTab = "alerts" | "messages";
+type AlertSubFilter = "all" | "unread" | "low_stock" | "expiring" | "customer_credit";
+type MessageSubFilter = "all" | "unread" | "direct" | "broadcast";
+
+function isMessageAlert(alert: Alert): boolean {
+  return alert.type === "broadcast" || alert.type === "direct";
+}
 
 const ALERT_ICONS: Record<AlertType, React.ElementType> = {
   low_stock: PackageMinus,
@@ -96,11 +103,9 @@ export default function AlertsPage() {
   const user = useCurrentUser();
   const {
     alerts,
-    unreadCount,
     isLoading,
     error,
     markRead,
-    markAllRead,
     readIds,
     broadcastError,
     retryBroadcasts,
@@ -109,26 +114,111 @@ export default function AlertsPage() {
     loadingMore,
   } = useAlertCenter();
 
-  const [filter, setFilter] = useState<AlertFilter>("all");
+  const [tabChoice, setTabChoice] = useState<AlertSectionTab | null>(null);
+  const [alertFilter, setAlertFilter] = useState<AlertSubFilter>("all");
+  const [messageFilter, setMessageFilter] = useState<MessageSubFilter>("all");
   const [visibleCount, setVisibleCount] = useState(50);
   const [activeAlert, setActiveAlert] = useState<Alert | null>(null);
 
-  const messageCount = useMemo(
-    () => alerts.filter((alert) => alert.type === "broadcast" || alert.type === "direct").length,
+  const operationalAlerts = useMemo(
+    () => alerts.filter((alert) => !isMessageAlert(alert)),
+    [alerts],
+  );
+  const messageAlerts = useMemo(
+    () => alerts.filter((alert) => isMessageAlert(alert)),
     [alerts],
   );
 
+  const unreadAlertCount = useMemo(
+    () => operationalAlerts.filter((alert) => !readIds.has(alert.id)).length,
+    [operationalAlerts, readIds],
+  );
+  const unreadMessageCount = useMemo(
+    () => messageAlerts.filter((alert) => !readIds.has(alert.id)).length,
+    [messageAlerts, readIds],
+  );
+
+  const activeTab: AlertSectionTab = tabChoice ?? (
+    (unreadAlertCount === 0 && unreadMessageCount > 0) ||
+    (operationalAlerts.length === 0 && messageAlerts.length > 0)
+      ? "messages"
+      : "alerts"
+  );
+
+  const activeFilter = activeTab === "alerts" ? alertFilter : messageFilter;
+
+  const filterChips = useMemo(() => {
+    if (activeTab === "messages") {
+      const directCount = messageAlerts.filter((alert) => alert.type === "direct").length;
+      const broadcastCount = messageAlerts.filter((alert) => alert.type === "broadcast").length;
+      return [
+        { id: "all" as const, label: "All", count: messageAlerts.length },
+        { id: "unread" as const, label: "Unread", count: unreadMessageCount },
+        { id: "direct" as const, label: "Direct", count: directCount },
+        { id: "broadcast" as const, label: "Broadcasts", count: broadcastCount },
+      ];
+    }
+
+    const lowStockCount = operationalAlerts.filter((alert) => alert.type === "low_stock").length;
+    const expiringCount = operationalAlerts.filter((alert) => alert.type === "expiring").length;
+    const creditCount = operationalAlerts.filter((alert) => alert.type === "customer_credit").length;
+
+    const base: Array<{ id: AlertSubFilter; label: string; count: number }> = [
+      { id: "all", label: "All", count: operationalAlerts.length },
+      { id: "unread", label: "Unread", count: unreadAlertCount },
+    ];
+    if (lowStockCount > 0) base.push({ id: "low_stock", label: "Stock", count: lowStockCount });
+    if (expiringCount > 0) base.push({ id: "expiring", label: "Expiry", count: expiringCount });
+    if (creditCount > 0) base.push({ id: "customer_credit", label: "Owing", count: creditCount });
+    return base;
+  }, [activeTab, messageAlerts, operationalAlerts, unreadAlertCount, unreadMessageCount]);
+
+  const effectiveFilter = filterChips.some((chip) => chip.id === activeFilter) ? activeFilter : "all";
+
   const filteredAlerts = useMemo(() => {
-    if (filter === "unread") return alerts.filter((alert) => !readIds.has(alert.id));
-    if (filter === "messages") return alerts.filter((alert) => alert.type === "broadcast" || alert.type === "direct");
-    return alerts;
-  }, [alerts, filter, readIds]);
+    const source = activeTab === "messages" ? messageAlerts : operationalAlerts;
+    if (effectiveFilter === "unread") return source.filter((alert) => !readIds.has(alert.id));
+    if (effectiveFilter === "all") return source;
+    return source.filter((alert) => alert.type === effectiveFilter);
+  }, [activeTab, effectiveFilter, messageAlerts, operationalAlerts, readIds]);
+
+  const activeTabUnreadIds = useMemo(
+    () => (activeTab === "messages" ? messageAlerts : operationalAlerts)
+      .filter((alert) => !readIds.has(alert.id))
+      .map((alert) => alert.id),
+    [activeTab, messageAlerts, operationalAlerts, readIds],
+  );
 
   if (!hasCapability(user, "VIEW_ALERTS")) {
     return <PermissionDenied requiredCapabilities={["VIEW_ALERTS"]} />;
   }
 
+  function handleTabChange(nextTab: AlertSectionTab) {
+    setTabChoice(nextTab);
+    setVisibleCount(50);
+    // Preserve "unread" triage across tabs; reset type-specific sub-filters.
+    if (nextTab === "alerts" && alertFilter !== "unread") setAlertFilter("all");
+    if (nextTab === "messages" && messageFilter !== "unread") setMessageFilter("all");
+  }
+
+  function handleFilterChange(chipId: string) {
+    setTabChoice(activeTab);
+    setVisibleCount(50);
+    if (activeTab === "alerts") {
+      setAlertFilter(chipId as AlertSubFilter);
+    } else {
+      setMessageFilter(chipId as MessageSubFilter);
+    }
+  }
+
+  function handleMarkTabRead() {
+    if (activeTabUnreadIds.length === 0) return;
+    setTabChoice(activeTab);
+    markRead(activeTabUnreadIds);
+  }
+
   function openAlert(alert: Alert) {
+    setTabChoice(activeTab);
     setActiveAlert(alert);
     if (!readIds.has(alert.id)) {
       markRead([alert.id]);
@@ -138,67 +228,122 @@ export default function AlertsPage() {
   const ActiveIcon = activeAlert ? ALERT_ICONS[activeAlert.type] : null;
   const activeTone = activeAlert ? getAlertTone(activeAlert) : null;
 
+  const emptyTitle =
+    effectiveFilter === "unread"
+      ? "All caught up"
+      : activeTab === "messages"
+        ? effectiveFilter === "direct"
+          ? "No direct messages yet"
+          : effectiveFilter === "broadcast"
+            ? "No broadcasts yet"
+            : "No messages yet"
+        : "All clear";
+
+  const emptyDescription =
+    effectiveFilter === "unread"
+      ? activeTab === "messages"
+        ? "You have read every message and broadcast."
+        : "You have read every operational alert."
+      : activeTab === "messages"
+        ? "Direct messages and announcements from your team or support will appear here."
+        : user.accountType === "WORKER"
+          ? "No low-stock warnings for your assigned branches right now."
+          : "No low stock, expiry, or credit warnings right now.";
+
+  const emptyAction =
+    effectiveFilter !== "all"
+      ? {
+          label: activeTab === "messages" ? "View all messages" : "View all alerts",
+          onClick: () => handleFilterChange("all"),
+        }
+      : activeTab === "alerts" && messageAlerts.length > 0
+        ? { label: "View messages", onClick: () => handleTabChange("messages") }
+        : activeTab === "messages" && operationalAlerts.length > 0
+          ? { label: "View alerts", onClick: () => handleTabChange("alerts") }
+          : { label: "Go to Dashboard", href: "/dashboard" };
+
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       <ScreenHeader title="Alerts" backHref="/dashboard" />
 
-      {/* Sticky compact filter strip pinned flush under TopStoreHeader */}
+      {/* Unified two-tier sticky header: switching tabs stick to the page header, and filters stick directly underneath */}
       <div
         data-sticky-filter-bar=""
-        className="sticky top-0 z-20 -mx-gutter mb-2 flex items-center justify-between gap-[var(--filter-control-gap)] bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg"
+        className="sticky top-0 z-20 -mx-gutter mb-2 flex flex-col gap-2 bg-surface px-gutter py-[var(--filter-bar-py)] sm:-mx-gutter-lg sm:px-gutter-lg"
       >
-        <div className="flex min-w-0 items-center gap-[var(--filter-control-gap)] overflow-x-auto no-scrollbar" role="tablist" aria-label="Filter alerts">
-          {([
-            { id: "all", label: "All", count: alerts.length },
-            { id: "unread", label: "Unread", count: unreadCount },
-            { id: "messages", label: "Messages", count: messageCount },
-          ] as const).map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(tab.id)}
-                className={`inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-brand-container text-on-brand-container"
-                    : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.count > 0 && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
-                      active
-                        ? "bg-brand-accent/20 text-on-brand-container"
-                        : "bg-surface-container-highest text-on-surface-muted"
-                    }`}
-                  >
-                    {tab.count > 99 ? "99+" : tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div data-alerts-tab-bar="" className="w-full max-w-md">
+          <SegmentedControl
+            options={[
+              { value: "alerts", label: "Alerts", badgeCount: unreadAlertCount },
+              { value: "messages", label: "Messages", badgeCount: unreadMessageCount },
+            ]}
+            selected={activeTab}
+            onChange={(val) => handleTabChange(val as AlertSectionTab)}
+            size="compact"
+            ariaLabel="Alert sections"
+          />
         </div>
 
-        {unreadCount > 0 && (
-          <button
-            type="button"
-            onClick={markAllRead}
-            className="inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full bg-surface-container-high px-[var(--filter-control-px)] text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+        <div
+          data-alerts-filter-row=""
+          className="flex min-w-0 items-center justify-between gap-[var(--filter-control-gap)]"
+        >
+          <div
+            className="flex min-w-0 flex-1 items-center gap-[var(--filter-control-gap)] overflow-x-auto no-scrollbar"
+            role="group"
+            aria-label={activeTab === "messages" ? "Filter messages" : "Filter alerts"}
           >
-            <CheckCheck size={14} aria-hidden />
-            <span className="hidden sm:inline">Mark all read</span>
-            <span className="sm:hidden">Read all</span>
-          </button>
-        )}
+            {filterChips.map((chip) => {
+              const active = effectiveFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleFilterChange(chip.id)}
+                  className={`inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full px-[var(--filter-control-px)] text-xs font-semibold transition-colors ${
+                    active
+                      ? "bg-brand-container text-on-brand-container"
+                      : "bg-surface-container text-on-surface-muted hover:bg-surface-container-high hover:text-on-surface"
+                  }`}
+                >
+                  <span>{chip.label}</span>
+                  {chip.count > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                        active
+                          ? "bg-brand-accent/20 text-on-brand-container"
+                          : "bg-surface-container-highest text-on-surface-muted"
+                      }`}
+                    >
+                      {chip.count > 99 ? "99+" : chip.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeTabUnreadIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleMarkTabRead}
+              className="inline-flex h-[var(--filter-control-height)] min-h-[var(--filter-control-height)] shrink-0 items-center gap-1.5 rounded-full bg-surface-container-high px-[var(--filter-control-px)] text-xs font-semibold text-on-surface transition-colors hover:bg-surface-container-highest"
+            >
+              <CheckCheck size={14} aria-hidden />
+              <span className="hidden sm:inline">Mark all read</span>
+              <span className="sm:hidden">Read all</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 pb-4">
-        {broadcastError && (
+      <div
+        role="tabpanel"
+        aria-label={activeTab === "messages" ? "Messages list" : "Operational alerts list"}
+        className="flex flex-1 flex-col gap-3 pb-4"
+      >
+        {broadcastError && activeTab === "messages" && (
           <div
             role="status"
             className="flex items-center justify-between gap-3 rounded-2xl bg-surface-container px-4 py-3 text-sm text-on-surface-muted"
@@ -225,21 +370,9 @@ export default function AlertsPage() {
         ) : filteredAlerts.length === 0 ? (
           <EmptyState
             scene="shop"
-            title={filter === "unread" ? "All caught up" : filter === "messages" ? "No messages yet" : "All clear"}
-            description={
-              filter === "unread"
-                ? "You have read every alert and message."
-                : filter === "messages"
-                  ? "Announcements and direct updates will appear here."
-                  : user.accountType === "WORKER"
-                    ? "No low-stock warnings for your assigned branches right now."
-                    : "No low stock or expiry warnings right now."
-            }
-            action={
-              filter !== "all"
-                ? { label: "View all alerts", onClick: () => setFilter("all") }
-                : { label: "Go to Dashboard", href: "/dashboard" }
-            }
+            title={emptyTitle}
+            description={emptyDescription}
+            action={emptyAction}
           />
         ) : (
           <ul className="flex flex-col gap-2" aria-label="Alerts list">

@@ -73,6 +73,16 @@ describe("broadcasts controller and personalization", () => {
     });
   });
 
+  it("excludes platform broadcasts created before the viewer account existed", async () => {
+    adminUsersQuery.maybeSingle.mockResolvedValueOnce({
+      data: { full_name: "Ada Obi", created_at: "2026-12-30T10:00:00.000Z" },
+    });
+    await handleBroadcastList(new Request("http://localhost/api/broadcasts"));
+    expect(query.or).toHaveBeenCalledWith(
+      expect.stringContaining("and(scope.eq.platform,or(created_at.gte.2026-12-30T10:00:00.000Z,start_at.gte.2026-12-30T10:00:00.000Z))"),
+    );
+  });
+
   it("falls back gracefully when recipient fields are empty", () => {
     expect(renderBroadcastTemplate("Hi {{firstName}} at {{businessName}} ({{name}})", {})).toBe(
       "Hi there at your store (there)",
