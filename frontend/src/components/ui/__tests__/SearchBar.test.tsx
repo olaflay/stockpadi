@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { SearchBar } from "../SearchBar";
 
 describe("SearchBar component", () => {
@@ -110,5 +110,55 @@ describe("SearchBar component", () => {
       />
     );
     expect((standaloneContainer.firstElementChild as HTMLElement).className).toContain("rounded-full");
+  });
+
+  it("centers icon and placeholder while idle and switches left-aligned on focus or non-empty value", () => {
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    const { container, rerender } = render(
+      <SearchBar
+        value=""
+        onChange={() => {}}
+        placeholder="Search for products"
+        onFocus={onFocus}
+        onBlur={onBlur}
+      />
+    );
+
+    const view = within(container);
+    const input = view.getByPlaceholderText("Search for products");
+    const centeredPrompt = view.getByTestId("search-centered-prompt");
+    const leadingIcon = view.getByTestId("search-leading-icon");
+
+    // Idle empty: centered icon + text visible, leading left icon hidden, native placeholder transparent
+    expect(centeredPrompt.getAttribute("data-centered")).toBe("true");
+    expect(centeredPrompt.className).toContain("opacity-100");
+    expect(leadingIcon.getAttribute("class")).toContain("opacity-0");
+    expect(input.className).toContain("placeholder:text-transparent");
+
+    // Focus: immediately hides centered prompt and reveals left-aligned icon + placeholder
+    fireEvent.focus(input);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(centeredPrompt.getAttribute("data-centered")).toBe("false");
+    expect(centeredPrompt.className).toContain("opacity-0");
+    expect(leadingIcon.getAttribute("class")).toContain("opacity-100");
+    expect(input.className).toContain("placeholder:text-on-surface-muted");
+
+    // Blur while empty: returns cleanly to centered idle state
+    fireEvent.blur(input);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(centeredPrompt.getAttribute("data-centered")).toBe("true");
+    expect(centeredPrompt.className).toContain("opacity-100");
+
+    // Non-empty value stays left-aligned even when unfocused
+    rerender(
+      <SearchBar
+        value="Rice"
+        onChange={() => {}}
+        placeholder="Search for products"
+      />
+    );
+    expect(centeredPrompt.getAttribute("data-centered")).toBe("false");
+    expect(leadingIcon.getAttribute("class")).toContain("opacity-100");
   });
 });

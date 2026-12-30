@@ -95,7 +95,26 @@ test("Sell and Sales share neutral header search, scanner access, and clean navi
   await expect(page.getByRole("button", { name: "Scan barcode" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("sell-390.png"), fullPage: true });
 
+  // Idle empty search centers icon + label inside the pill without double-rendering native placeholder
+  await expect(header.getByTestId("search-centered-prompt")).toHaveAttribute("data-centered", "true");
+  await expect(sellSearch).toHaveAttribute("data-centered", "true");
+  const placeholderHiddenWhenCentered = await sellSearch.evaluate((el) => {
+    const style = getComputedStyle(el, "::placeholder");
+    return style.opacity === "0" || style.color === "rgba(0, 0, 0, 0)";
+  });
+  expect(placeholderHiddenWhenCentered).toBe(true);
+  const centeredDelta = await header.getByTestId("search-centered-prompt").evaluate((prompt) => {
+    const pill = prompt.parentElement!.getBoundingClientRect();
+    const icon = prompt.querySelector("svg")!.getBoundingClientRect();
+    const label = prompt.querySelector("span")!.getBoundingClientRect();
+    const contentCenter = (icon.left + label.right) / 2;
+    const pillCenter = pill.left + pill.width / 2;
+    return Math.abs(contentCenter - pillCenter);
+  });
+  expect(centeredDelta).toBeLessThanOrEqual(2);
+
   await sellSearch.fill("Test item");
+  await expect(header.getByTestId("search-centered-prompt")).toHaveAttribute("data-centered", "false");
   await expect(header.getByRole("button", { name: "Clear search" })).toHaveCount(1);
   await header.getByRole("button", { name: "Clear search" }).click();
   await expect(sellSearch).toHaveValue("");

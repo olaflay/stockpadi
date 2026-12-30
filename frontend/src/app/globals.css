@@ -869,6 +869,7 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 }
 .search-bar-input { font-size: var(--font-size-search); padding-left: 2.625rem; padding-right: 0.75rem; }
 .search-bar-input::placeholder { font-size: var(--font-size-search); }
+.search-bar-input[data-centered="true"]::placeholder { color: transparent; opacity: 0; }
 .search-bar-icon { left: 1rem; width: 1.125rem; }
 @media (max-width: 359px) {
   .search-bar-input { padding-left: 2.375rem; padding-right: 0.5rem; }
