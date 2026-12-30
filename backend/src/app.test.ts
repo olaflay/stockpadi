@@ -34,7 +34,7 @@ describe("backend service routes", () => {
     ["/api/inventory/adjust", "POST"], ["/api/inventory/stock-count", "POST"], ["/api/inventory", "GET"],
     ["/api/reports/summary", "GET, POST"], ["/api/reconciliation/summary", "GET, POST"],
     ["/api/reconciliation/submit", "POST"], ["/api/reconciliation/history", "GET"],
-    ["/api/workers", "GET, POST"], ["/api/workers/audit", "GET"], [`/api/workers/${resourceId}`, "GET"],
+    ["/api/workers", "GET, POST"], ["/api/workers/audit", "GET"], ["/api/workers/audit/export", "POST"], [`/api/workers/${resourceId}`, "GET"],
     [`/api/workers/${resourceId}/action`, "POST"], ["/api/admin", "POST"], ["/api/broadcasts", "GET"],
     ["/api/account-context", "POST"], ["/api/sales", "GET"], ["/api/sales/void", "POST"],
     ["/api/sales/refund", "POST"], ["/api/auth/email-verification/send", "POST"],

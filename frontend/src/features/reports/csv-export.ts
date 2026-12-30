@@ -90,3 +90,41 @@ export function buildSalesCsv(sales: Sale[], products: Product[]): string {
     ...rows.map((row) => row.map(escapeCsvField).join(",")),
   ].join("\n");
 }
+
+export interface AuditExportEntry {
+  id: string;
+  action: string;
+  actor_user_id: string;
+  actor_name?: string | null;
+  entity_type?: string | null;
+  entity_id: string | null;
+  after_state?: unknown;
+  created_at: string;
+}
+
+function summarizeAuditDetails(afterState: unknown): string {
+  if (afterState === null || afterState === undefined) return "";
+  if (typeof afterState === "string") return afterState;
+  try {
+    return JSON.stringify(afterState);
+  } catch {
+    return "";
+  }
+}
+
+export function buildAuditCsv(logs: AuditExportEntry[]): string {
+  const headers = ["Timestamp", "Actor", "Actor ID", "Action", "Entity", "Entity ID", "Details"];
+  const rows = logs.map((log) => [
+    log.created_at,
+    log.actor_name ?? `Actor ${log.actor_user_id.slice(0, 8)}`,
+    log.actor_user_id,
+    log.action,
+    log.entity_type ?? "",
+    log.entity_id ?? "",
+    summarizeAuditDetails(log.after_state),
+  ]);
+  return [
+    headers.map(escapeCsvField).join(","),
+    ...rows.map((row) => row.map(escapeCsvField).join(",")),
+  ].join("\n");
+}

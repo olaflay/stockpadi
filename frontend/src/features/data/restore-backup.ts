@@ -166,11 +166,17 @@ function validateBackupRows(rowsByTable: Map<string, unknown[]>, businessId: str
     checkBranch(record);
     if (record.customerId && !customers.has(String(record.customerId))) throw new InvalidBackupError("sale references a missing customer");
     if (!Array.isArray(record.items) || !Array.isArray(record.payments)) throw new InvalidBackupError("sale has invalid line or payment arrays");
-    const lineTotal = record.items.reduce((sum: number, item: Record<string, unknown>) => {
+    const grossSubtotal = record.items.reduce((sum: number, item: Record<string, unknown>) => {
       if (!products.has(String(item.productId)) || Number(item.quantity) <= 0) throw new InvalidBackupError("sale has an invalid product line");
-      return sum + Number(item.unitPrice) * Number(item.quantity) - Number(item.discount ?? 0) * Number(item.quantity);
+      if (Number(item.unitPrice) < 0 || Number(item.discount ?? 0) < 0) throw new InvalidBackupError("sale has an invalid price or discount");
+      return sum + Number(item.unitPrice) * Number(item.quantity);
     }, 0);
-    if (!Number.isFinite(Number(record.total)) || Math.abs(lineTotal - Number(record.total) - Number(record.discount ?? 0)) > 0.01 && record.items.length > 0) {
+    const lineDiscountSum = record.items.reduce((sum: number, item: Record<string, unknown>) => sum + Number(item.discount ?? 0), 0);
+    const saleDiscount = Number(record.discount ?? 0);
+    const total = Number(record.total);
+    const matchesSaleDiscount = Math.abs((grossSubtotal - saleDiscount) - total) <= 0.01;
+    const matchesLineDiscounts = Math.abs((grossSubtotal - lineDiscountSum) - total) <= 0.01;
+    if (!Number.isFinite(total) || (record.items.length > 0 && !matchesSaleDiscount && !matchesLineDiscounts)) {
       throw new InvalidBackupError("sale line totals do not reconcile");
     }
   }

@@ -1,7 +1,7 @@
 import { HttpError } from "../../shared/errors/http-error.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AccountContext } from "../accounts/account-context.js";
-import type { WorkerRequest } from "./worker.schema.js";
+import type { AuditExportRequest, AuditFilterOptions, WorkerRequest } from "./worker.schema.js";
 import { supabaseAdmin } from "../../shared/supabase/client.js";
 import { businessName, createWorkerRecords, findWorkerByEmail, getBusinessStaffMember, isWorkerRetentionExpired, listBusinessStaff, listStaffAudit, permanentlyRetireWorker, purgeExpiredDeactivatedWorkers, removeWorkerRecords, validateBranch, validateCapacity, writeAudit } from "./worker.repository.js";
 import { generatePassword } from "./worker.password.js";
@@ -136,7 +136,45 @@ export async function getStaffMember(context: AccountContext, userId: string, re
   return getBusinessStaffMember(readDb, context.businessId, userId);
 }
 
-export async function getStaffAudit(context: AccountContext, readDb: SupabaseClient = supabaseAdmin()) {
+export async function getStaffAudit(context: AccountContext, readDb: SupabaseClient = supabaseAdmin(), filters: AuditFilterOptions = {}) {
   if (context.accountType !== "BUSINESS_OWNER" || !context.businessId) throw new HttpError(403, "FORBIDDEN", "Only a business owner can view staff audit");
-  return { logs: await listStaffAudit(readDb, context.businessId) };
+  return { logs: await listStaffAudit(readDb, context.businessId, filters) };
+}
+
+export async function exportStaffAudit(
+  context: AccountContext,
+  request: AuditExportRequest,
+  readDb: SupabaseClient = supabaseAdmin(),
+  auditDb: SupabaseClient = supabaseAdmin(),
+) {
+  if (context.accountType !== "BUSINESS_OWNER" || !context.businessId) {
+    throw new HttpError(403, "FORBIDDEN", "Only a business owner can export the audit trail");
+  }
+  const logs = await listStaffAudit(readDb, context.businessId, {
+    from: request.from,
+    to: request.to,
+    action: request.action,
+    limit: request.limit ?? 5000,
+  });
+  await writeAudit(
+    auditDb,
+    context.userId,
+    context.businessId,
+    "audit_trail_exported",
+    context.businessId,
+    {
+      format: request.format,
+      rowCount: logs.length,
+      from: request.from ?? null,
+      to: request.to ?? null,
+      action: request.action ?? null,
+    },
+    "audit_logs",
+  );
+  return {
+    logs,
+    exportedAt: new Date().toISOString(),
+    format: request.format,
+    count: logs.length,
+  };
 }

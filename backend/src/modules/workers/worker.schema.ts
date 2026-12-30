@@ -19,3 +19,60 @@ export function parseWorkerRequest(input: unknown): WorkerRequest {
   if (request.action !== "create" && !request.userId) throw new HttpError(400, "INVALID_BODY", "userId is required");
   return request;
 }
+
+export interface AuditFilterOptions {
+  from?: string;
+  to?: string;
+  action?: string;
+  limit?: number;
+}
+
+export interface AuditExportRequest extends AuditFilterOptions {
+  format: "xlsx" | "csv";
+}
+
+function normalizeIsoBound(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") throw new HttpError(400, "INVALID_QUERY", `${field} must be an ISO timestamp`);
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) throw new HttpError(400, "INVALID_QUERY", `${field} must be a valid date`);
+  return new Date(parsed).toISOString();
+}
+
+export function parseAuditQueryParams(searchParams: URLSearchParams): AuditFilterOptions {
+  const from = normalizeIsoBound(searchParams.get("from"), "from");
+  const to = normalizeIsoBound(searchParams.get("to"), "to");
+  if (from && to && from > to) throw new HttpError(400, "INVALID_QUERY", "from date must precede to date");
+  const rawAction = searchParams.get("action")?.trim();
+  const rawLimit = searchParams.get("limit");
+  let limit = 100;
+  if (rawLimit !== null && rawLimit !== "") {
+    const n = Number(rawLimit);
+    if (!Number.isInteger(n) || n < 1 || n > 5000) throw new HttpError(400, "INVALID_QUERY", "limit must be between 1 and 5000");
+    limit = n;
+  }
+  return {
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(rawAction && rawAction !== "all" ? { action: rawAction } : {}),
+    limit,
+  };
+}
+
+export function parseAuditExportRequest(input: unknown): AuditExportRequest {
+  if (!input || typeof input !== "object") throw new HttpError(400, "INVALID_BODY", "Request body must be an object");
+  const body = input as Record<string, unknown>;
+  const format = body.format === "csv" ? "csv" : body.format === "xlsx" || body.format === undefined ? "xlsx" : null;
+  if (!format) throw new HttpError(400, "INVALID_BODY", "format must be xlsx or csv");
+  const from = normalizeIsoBound(body.from, "from");
+  const to = normalizeIsoBound(body.to, "to");
+  if (from && to && from > to) throw new HttpError(400, "INVALID_BODY", "from date must precede to date");
+  const rawAction = typeof body.action === "string" ? body.action.trim() : undefined;
+  return {
+    format,
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(rawAction && rawAction !== "all" ? { action: rawAction } : {}),
+    limit: 5000,
+  };
+}

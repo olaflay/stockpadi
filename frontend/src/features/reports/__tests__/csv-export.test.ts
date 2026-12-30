@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeCsvField, buildProductsCsv, buildSalesCsv } from "../csv-export";
+import { escapeCsvField, buildProductsCsv, buildSalesCsv, buildAuditCsv } from "../csv-export";
 import type { Product } from "@/types/product";
 import type { Sale } from "@/types/sale";
 
@@ -202,5 +202,26 @@ describe("buildSalesCsv", () => {
     const csv = buildSalesCsv(sales, []); // Empty products catalog
     expect(csv).toContain("Unknown Product");
     expect(csv).toContain("1000");
+  });
+});
+
+describe("buildAuditCsv", () => {
+  it("formats audit logs with actor attribution and formula-injection protection", () => {
+    const csv = buildAuditCsv([
+      {
+        id: "audit-1",
+        action: "staff_created",
+        actor_user_id: "user-12345678",
+        actor_name: "=Malicious Actor",
+        entity_type: "users",
+        entity_id: "worker-9",
+        after_state: { accountType: "WORKER" },
+        created_at: "2026-12-30T10:00:00.000Z",
+      },
+    ]);
+    const lines = csv.split("\n");
+    expect(lines[0]).toBe("Timestamp,Actor,Actor ID,Action,Entity,Entity ID,Details");
+    expect(lines[1]).toContain("'=Malicious Actor");
+    expect(lines[1]).toContain("staff_created");
   });
 });

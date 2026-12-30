@@ -154,10 +154,54 @@ export async function purgeExpiredDeactivatedWorkers(db: SupabaseClient, busines
   for (const worker of data ?? []) await permanentlyRetireWorker(db, worker.id as string, businessId);
 }
 
-export async function listStaffAudit(db: SupabaseClient, businessId: string) {
-  const { data, error } = await db.from("audit_logs").select("id, action, entity_type, entity_id, actor_user_id, after_state, created_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(100);
+export interface AuditListFilter {
+  from?: string;
+  to?: string;
+  action?: string;
+  limit?: number;
+}
+
+export async function listStaffAudit(db: SupabaseClient, businessId: string, filters: AuditListFilter = {}) {
+  let query = db
+    .from("audit_logs")
+    .select("id, action, entity_type, entity_id, actor_user_id, after_state, created_at")
+    .eq("business_id", businessId);
+  if (filters.from) query = query.gte("created_at", filters.from);
+  if (filters.to) query = query.lte("created_at", filters.to);
+  if (filters.action) query = query.eq("action", filters.action);
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .limit(Math.min(5000, Math.max(1, filters.limit ?? 100)));
   if (error) throw new HttpError(500, "AUDIT_LOAD_FAILED", error.message);
-  return data ?? [];
+
+  const rows = (data ?? []) as Array<{
+    id: string;
+    action: string;
+    entity_type: string;
+    entity_id: string | null;
+    actor_user_id: string;
+    after_state: unknown;
+    created_at: string;
+  }>;
+  if (rows.length === 0) return [];
+
+  const actorIds = Array.from(new Set(rows.map((row) => row.actor_user_id).filter(Boolean)));
+  const actorNames = new Map<string, string>();
+  if (actorIds.length > 0) {
+    const { data: users } = await db
+      .from("users")
+      .select("id, full_name")
+      .eq("business_id", businessId)
+      .in("id", actorIds);
+    for (const user of (users ?? []) as Array<{ id: string; full_name: string | null }>) {
+      if (user.full_name) actorNames.set(user.id, user.full_name);
+    }
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    actor_name: actorNames.get(row.actor_user_id) ?? null,
+  }));
 }
 
 export async function businessName(db: SupabaseClient, businessId: string) {
@@ -201,7 +245,7 @@ export async function removeWorkerRecords(db: SupabaseClient, userId: string, bu
   ]) if (result.error) throw new Error(result.error.message);
 }
 
-export async function writeAudit(db: SupabaseClient, actorId: string, businessId: string, action: string, entityId: string, state: unknown) {
-  const { error } = await db.from("audit_logs").insert({ business_id: businessId, actor_user_id: actorId, action, entity_type: "users", entity_id: entityId, before_state: null, after_state: state });
+export async function writeAudit(db: SupabaseClient, actorId: string, businessId: string, action: string, entityId: string | null, state: unknown, entityType = "users") {
+  const { error } = await db.from("audit_logs").insert({ business_id: businessId, actor_user_id: actorId, action, entity_type: entityType, entity_id: entityId, before_state: null, after_state: state });
   if (error) throw new Error(error.message);
 }

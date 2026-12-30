@@ -1,8 +1,8 @@
 import { authenticateRequest } from "../../middleware/authenticate.js";
 import { resolveAccountContext } from "../accounts/account-context.js";
 import { supabaseAdmin, supabaseForAccessToken } from "../../shared/supabase/client.js";
-import { parseWorkerRequest } from "./worker.schema.js";
-import { executeWorkerOperation, getStaffAudit, getStaffMember, listStaff } from "./worker.service.js";
+import { parseAuditExportRequest, parseAuditQueryParams, parseWorkerRequest } from "./worker.schema.js";
+import { executeWorkerOperation, exportStaffAudit, getStaffAudit, getStaffMember, listStaff } from "./worker.service.js";
 
 export async function handleWorkerList(request: globalThis.Request) {
   const auth = await authenticateRequest(request);
@@ -19,7 +19,15 @@ export async function handleWorkerMember(request: globalThis.Request, userId: st
 export async function handleWorkerAudit(request: globalThis.Request) {
   const auth = await authenticateRequest(request);
   const context = await resolveAccountContext(supabaseAdmin(), auth.user, { allowPendingOwner: true });
-  return getStaffAudit(context, supabaseForAccessToken(auth.accessToken));
+  const filters = parseAuditQueryParams(new URL(request.url).searchParams);
+  return getStaffAudit(context, supabaseForAccessToken(auth.accessToken), filters);
+}
+
+export async function handleWorkerAuditExport(request: globalThis.Request, body: unknown) {
+  const auth = await authenticateRequest(request);
+  const context = await resolveAccountContext(supabaseAdmin(), auth.user, { allowPendingOwner: true });
+  const parsed = parseAuditExportRequest(body);
+  return exportStaffAudit(context, parsed, supabaseForAccessToken(auth.accessToken), supabaseAdmin());
 }
 
 export async function handleWorkerRequest(request: globalThis.Request, body: unknown) {

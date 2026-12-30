@@ -3,9 +3,12 @@ import type { Sale } from "@/types/sale";
 import type { Column, Workbook as ExcelWorkbook } from "exceljs";
 import { fromKobo, toKobo } from "@/lib/kobo";
 
+import type { AuditExportEntry } from "./csv-export";
+
 export type AccountingExport =
   | { dataset: "products"; products: Product[] }
-  | { dataset: "sales"; sales: Sale[]; products: Product[] };
+  | { dataset: "sales"; sales: Sale[]; products: Product[] }
+  | { dataset: "audit"; logs: AuditExportEntry[] };
 
 export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const money = '#,##0.00;[Red](#,##0.00)';
@@ -51,6 +54,37 @@ export async function buildAccountingWorkbook(input: AccountingExport): Promise<
     if (products.rowCount > 1) {
       products.autoFilter = `A1:L${products.rowCount}`;
     }
+  } else if (input.dataset === "audit") {
+    const audit = sheet(workbook, "Audit trail", [
+      { header: "Timestamp (UTC)", width: 22, style: { numFmt: "yyyy-mm-dd hh:mm:ss" } },
+      { header: "Actor", width: 24 },
+      { header: "Actor ID", width: 38 },
+      { header: "Action", width: 28 },
+      { header: "Entity", width: 18 },
+      { header: "Entity ID", width: 38 },
+      { header: "Details", width: 42 },
+    ]);
+    for (const log of input.logs) {
+      const date = new Date(log.created_at);
+      let details = "";
+      if (log.after_state !== null && log.after_state !== undefined) {
+        try {
+          details = typeof log.after_state === "string" ? log.after_state : JSON.stringify(log.after_state);
+        } catch {
+          details = "";
+        }
+      }
+      audit.addRow([
+        Number.isNaN(date.valueOf()) ? log.created_at : date,
+        log.actor_name ?? `Actor ${log.actor_user_id.slice(0, 8)}`,
+        log.actor_user_id,
+        log.action,
+        log.entity_type ?? "",
+        log.entity_id ?? "",
+        details,
+      ]);
+    }
+    if (audit.rowCount > 1) audit.autoFilter = `A1:G${audit.rowCount}`;
   } else {
     const sales = sheet(workbook, "Sales", [
       { header: "Sale ID", width: 38 },

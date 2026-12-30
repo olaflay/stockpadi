@@ -67,5 +67,27 @@ describe("buildAccountingWorkbook", () => {
     const wb = new Workbook();
     await wb.xlsx.load(await salesBlob.arrayBuffer());
     expect(wb.worksheets.map((s) => s.name)).toEqual(["Sales", "Sale items"]);
+
+    const auditBlob = await buildAccountingWorkbook({
+      dataset: "audit",
+      logs: [
+        {
+          id: "audit-1",
+          action: "void_sale",
+          actor_user_id: "owner-12345678",
+          actor_name: "Ada Okafor",
+          entity_type: "sales",
+          entity_id: "sale-1",
+          after_state: { reason: "customer changed mind" },
+          created_at: "2026-12-30T10:00:00.000Z",
+        },
+      ],
+    });
+    expect(auditBlob.type).toBe(XLSX_MIME);
+    const auditWb = new Workbook();
+    await auditWb.xlsx.load(await auditBlob.arrayBuffer());
+    expect(auditWb.worksheets.map((s) => s.name)).toEqual(["Audit trail"]);
+    expect(auditWb.getWorksheet("Audit trail")!.getCell("B2").value).toBe("Ada Okafor");
+    expect(auditWb.getWorksheet("Audit trail")!.getCell("D2").value).toBe("void_sale");
   }, 30_000);
 });

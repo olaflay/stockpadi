@@ -53,9 +53,43 @@ export function fetchStaffMember(userId: string) {
   return authenticatedBackendGet<StaffListItem>(`/api/workers/${encodeURIComponent(userId)}`);
 }
 
-export interface StaffAuditItem { id: string; action: string; actor_user_id: string; entity_id: string; created_at: string; }
-export function fetchStaffAudit() {
-  return authenticatedBackendGet<{ logs: StaffAuditItem[] }>("/api/workers/audit");
+export interface StaffAuditItem {
+  id: string;
+  action: string;
+  actor_user_id: string;
+  actor_name?: string | null;
+  entity_type?: string | null;
+  entity_id: string | null;
+  after_state?: unknown;
+  created_at: string;
+}
+
+export interface StaffAuditFilter {
+  from?: string;
+  to?: string;
+  action?: string;
+  limit?: number;
+}
+
+export function fetchStaffAudit(filters: StaffAuditFilter = {}) {
+  const params = new URLSearchParams();
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.action && filters.action !== "all") params.set("action", filters.action);
+  if (filters.limit) params.set("limit", String(filters.limit));
+  const query = params.toString();
+  return authenticatedBackendGet<{ logs: StaffAuditItem[] }>(`/api/workers/audit${query ? `?${query}` : ""}`);
+}
+
+export async function exportStaffAudit(options: StaffAuditFilter & { format: "xlsx" | "csv" }) {
+  try {
+    return await serverPost<{ logs: StaffAuditItem[]; exportedAt: string; format: "xlsx" | "csv"; count: number }>(
+      "/api/workers/audit/export",
+      options,
+    );
+  } catch (error) {
+    throw new ManageStaffError(error instanceof Error ? error.message : "Could not export the audit trail.");
+  }
 }
 
 export async function callManageStaff(payload: ManageStaffPayload): Promise<{ userId?: string; password?: string }> {

@@ -185,4 +185,65 @@ describe("backup restore must not desynchronise the outbox from the ledger", () 
     expect((await db.products.toArray()).map((row) => row.id).sort()).toEqual(["b-keep", "p1"]);
     expect((await db.sales.toArray()).map((row) => row.id)).toEqual(["b-sale", "sale-t1"]);
   });
+
+  it("restores valid discounted sales and rejects mismatched sale totals", async () => {
+    const validDiscounted = {
+      ...backupAtT1(),
+      sales: [
+        {
+          ...saleRow("sale-disc", 250),
+          subtotal: 300,
+          discount: 50,
+          total: 250,
+          items: [
+            {
+              productId: "p1",
+              quantity: 2,
+              unitPrice: 150,
+              discount: 50,
+              unitLabel: "piece",
+              conversionFactor: 1,
+              movementClientId: "mv-disc",
+              unitCost: 100,
+              costBasis: "snapshot",
+            },
+          ],
+          payments: [{ method: "cash", amount: 250 }],
+        } as unknown as Sale,
+      ],
+    };
+
+    await expect(
+      restoreBackup(validDiscounted, { businessId: BUSINESS_ID, discardOutbox: false })
+    ).resolves.toMatchObject({ discardedOutboxCount: 0 });
+
+    const tampered = {
+      ...backupAtT1(),
+      sales: [
+        {
+          ...saleRow("sale-bad", 100),
+          subtotal: 300,
+          discount: 0,
+          total: 100,
+          items: [
+            {
+              productId: "p1",
+              quantity: 2,
+              unitPrice: 150,
+              discount: 0,
+              unitLabel: "piece",
+              conversionFactor: 1,
+              movementClientId: "mv-bad",
+              unitCost: 100,
+              costBasis: "snapshot",
+            },
+          ],
+        } as unknown as Sale,
+      ],
+    };
+
+    await expect(
+      restoreBackup(tampered, { businessId: BUSINESS_ID, discardOutbox: false })
+    ).rejects.toThrow(/sale line totals do not reconcile/);
+  });
 });

@@ -3,7 +3,7 @@ import { handleAccountContext } from "./modules/accounts/account.controller.js";
 import { handleAdminRequest } from "./modules/admin/admin.controller.js";
 import { handleBroadcastList } from "./modules/broadcasts/broadcast.controller.js";
 import { handleSalesList, handleVoidSale, handleRefundSale } from "./modules/sales/sales.controller.js";
-import { handleWorkerAudit, handleWorkerList, handleWorkerMember, handleWorkerRequest } from "./modules/workers/worker.controller.js";
+import { handleWorkerAudit, handleWorkerAuditExport, handleWorkerList, handleWorkerMember, handleWorkerRequest } from "./modules/workers/worker.controller.js";
 import { handleBusinessRegistration } from "./modules/businesses/business.controller.js";
 import { handleBranchCreate, handleBranchList, handleBranchMutation } from "./modules/businesses/branch.controller.js";
 import { handleBusinessProfileGet, handleBusinessProfileUpdate } from "./modules/businesses/profile.controller.js";
@@ -100,6 +100,7 @@ const EXACT_ROUTE_METHODS = new Map<string, readonly string[]>([
   [reconciliationRoutes.history, ["GET"]],
   [workerRoutes.list.path, ["GET", "POST"]],
   [workerRoutes.audit.path, ["GET"]],
+  [workerRoutes.auditExport.path, ["POST"]],
   [adminRoutes.path, ["POST"]],
   ["/api/broadcasts", ["GET"]],
   [accountRoutes.path, ["POST"]],
@@ -123,7 +124,7 @@ function allowedMethods(pathname: string): readonly string[] | null {
   if (/^\/api\/products\/[0-9a-f-]{36}\/image$/i.test(pathname)) return ["PUT", "DELETE"];
   if (/^\/api\/workers\/[^/]+\/action$/.test(pathname)) return ["POST"];
   if (pathname.startsWith(customerRoutes.detailPrefix)) return ["GET"];
-  if (pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path) return ["GET"];
+  if (pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path && pathname !== workerRoutes.auditExport.path) return ["GET"];
   return null;
 }
 
@@ -295,7 +296,7 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
     if (request.method === "GET" && pathname === reconciliationRoutes.history) return jsonResponse(200, await handleReconciliationHistory(request), requestOrigin);
     if (request.method === "GET" && pathname.startsWith(customerRoutes.detailPrefix) && pathname !== customerRoutes.list) return jsonResponse(200, await handleCustomerDetail(request, pathname.slice(customerRoutes.detailPrefix.length)), requestOrigin);
     if (request.method === "GET" && pathname === workerRoutes.audit.path) return jsonResponse(200, await handleWorkerAudit(request), requestOrigin);
-    if (request.method === "GET" && pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path) return jsonResponse(200, await handleWorkerMember(request, pathname.split("/").pop()!), requestOrigin);
+    if (request.method === "GET" && pathname.startsWith("/api/workers/") && pathname !== workerRoutes.audit.path && pathname !== workerRoutes.auditExport.path) return jsonResponse(200, await handleWorkerMember(request, pathname.split("/").pop()!), requestOrigin);
     if (request.method !== "POST" && request.method !== "GET" && request.method !== "PATCH" && request.method !== "PUT" && request.method !== "DELETE") return jsonResponse(404, { error: { code: "NOT_FOUND", message: "Route not found" } }, requestOrigin);
 
     const body = await readBody(request);
@@ -308,6 +309,7 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
       const actionBody = body && typeof body === "object" ? body as Record<string, unknown> : {};
       return jsonResponse(200, await handleWorkerRequest(request, { ...actionBody, userId: decodeURIComponent(workerActionMatch[1]) }), requestOrigin);
     }
+    if (request.method === "POST" && pathname === workerRoutes.auditExport.path) return jsonResponse(200, await handleWorkerAuditExport(request, body), requestOrigin);
     if (pathname === workerRoutes.create.path) return jsonResponse(200, await handleWorkerRequest(request, body), requestOrigin);
     if (pathname === adminRoutes.path) return jsonResponse(200, await handleAdminRequest(request, body), requestOrigin);
     if (pathname === salesRoutes.path) return jsonResponse(200, await handleVoidSale(request, body), requestOrigin);
