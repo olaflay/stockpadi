@@ -23,10 +23,16 @@ export async function listPurchases(db: SupabaseClient, actor: User) {
   const context = await resolveAccountContext(supabaseAdmin(), actor);
   if (!context.businessId) throw new HttpError(403, "FORBIDDEN", "A business account is required");
   requireCapability(context, "RECEIVE_STOCK");
-  const { data, error } = await db.from("purchases").select("id, client_id, branch_id, supplier_id, status, created_at, created_by_user_id").eq("business_id", context.businessId).order("created_at", { ascending: false }).limit(500);
+  let query = db
+    .from("purchases")
+    .select("id, client_id, branch_id, supplier_id, status, created_at, created_by_user_id")
+    .eq("business_id", context.businessId);
   if (context.accountType === "WORKER") {
-    requireCapability(context, "RECEIVE_STOCK");
+    if (context.branchIds.length === 0) return { purchases: [] };
+    query = query.in("branch_id", context.branchIds);
   }
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
+  if (error) throw new HttpError(500, "PURCHASES_LOAD_FAILED", error.message);
   const purchases = data ?? [];
   const ids = purchases.map((purchase) => purchase.id as string);
   if (!ids.length) return { purchases: [] };

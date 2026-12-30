@@ -66,7 +66,16 @@ export default function ExpensesPage() {
     }
   }, [period]);
 
-  const rawExpenses = useMemo(() => result?.expenses ?? [], [result?.expenses]);
+  const accessibleBranches = useMemo(
+    () => (result?.branches ?? []).filter((b) => user.accountType !== "WORKER" || user.branchIds?.includes(b.id)),
+    [result?.branches, user.accountType, user.branchIds],
+  );
+  const rawExpenses = useMemo(() => {
+    const rows = result?.expenses ?? [];
+    if (user.accountType !== "WORKER") return rows;
+    const allowed = new Set(user.branchIds ?? []);
+    return rows.filter((e) => Boolean(e.branchId && allowed.has(e.branchId)));
+  }, [result?.expenses, user.accountType, user.branchIds]);
 
   // Distinct categories from actual expense data
   const distinctCategories = useMemo(() => {
@@ -169,14 +178,14 @@ export default function ExpensesPage() {
       selectedValue: selectedCategory,
       onChange: (val) => setSelectedCategory(val),
     },
-    ...(result?.branches && result.branches.length > 1
+    ...(accessibleBranches.length > 1
       ? [
           {
             id: "branch",
             label: "All Branches",
             options: [
               { value: "all", label: "All Branches" },
-              ...result.branches.map((b) => ({ value: b.id, label: b.name })),
+              ...accessibleBranches.map((b) => ({ value: b.id, label: b.name })),
             ],
             selectedValue: selectedBranchId,
             onChange: (val: string) => setSelectedBranchId(val),

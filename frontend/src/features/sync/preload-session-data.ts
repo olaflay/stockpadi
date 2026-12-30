@@ -719,13 +719,26 @@ async function applyCategories(records: unknown[], businessId: string): Promise<
 
 async function applyProducts(records: unknown[], businessId: string): Promise<number> {
   const protectedIds = await pendingIds(businessId, "product");
-  const products = (records as Array<Record<string, unknown>>).filter((product) => !protectedIds.has(String(product.id))).map((product) => ({
-    id: product.id as string, businessId, name: product.name as string, sku: (product.sku as string) || "", barcode: (product.barcode as string) || null,
-    categoryId: (product.category_id as string) || null, brandId: (product.brand_id as string) || null, costPrice: Number(product.cost_price ?? 0), sellPrice: Number(product.sell_price ?? 0),
-    lowStockThreshold: product.low_stock_threshold == null ? null : Number(product.low_stock_threshold), unitLabel: (product.unit_label as string) || "piece",
-    altUnitLabel: (product.alt_unit_label as string) || null, altUnitConversionFactor: product.alt_unit_conversion_factor == null ? null : Number(product.alt_unit_conversion_factor), altUnitSellPrice: product.alt_unit_sell_price == null ? null : Number(product.alt_unit_sell_price),
-    expiryTracking: (product.expiry_tracking as Product["expiryTracking"]) || "off", expiryDate: (product.expiry_date as string) || null, archived: Boolean(product.archived), imagePath: (product.image_path as string) || null, imageUrl: (product.image_url as string) || null, imagePending: false, version: Number(product.version ?? 1), updatedAt: (product.updated_at as string) || new Date().toISOString(),
-  } as Product));
+  const eligible = (records as Array<Record<string, unknown>>).filter((product) => !protectedIds.has(String(product.id)));
+  const existingRows = eligible.length > 0 ? await db.products.bulkGet(eligible.map((p) => String(p.id))) : [];
+  const existingById = new Map(existingRows.filter((row): row is Product => Boolean(row)).map((row) => [row.id, row]));
+  const products = eligible.map((product) => {
+    const id = product.id as string;
+    const nextImagePath = (product.image_path as string) || null;
+    const nextImageUrl = (product.image_url as string) || null;
+    const existing = existingById.get(id);
+    // Never wipe an already-resolved imageUrl with null if a pull omitted signed URLs
+    // while image_path remained unchanged (e.g. partial signing error or transient race).
+    const preservedImageUrl =
+      nextImageUrl ?? (nextImagePath && existing?.imagePath === nextImagePath ? existing.imageUrl ?? null : null);
+    return {
+      id, businessId, name: product.name as string, sku: (product.sku as string) || "", barcode: (product.barcode as string) || null,
+      categoryId: (product.category_id as string) || null, brandId: (product.brand_id as string) || null, costPrice: Number(product.cost_price ?? 0), sellPrice: Number(product.sell_price ?? 0),
+      lowStockThreshold: product.low_stock_threshold == null ? null : Number(product.low_stock_threshold), unitLabel: (product.unit_label as string) || "piece",
+      altUnitLabel: (product.alt_unit_label as string) || null, altUnitConversionFactor: product.alt_unit_conversion_factor == null ? null : Number(product.alt_unit_conversion_factor), altUnitSellPrice: product.alt_unit_sell_price == null ? null : Number(product.alt_unit_sell_price),
+      expiryTracking: (product.expiry_tracking as Product["expiryTracking"]) || "off", expiryDate: (product.expiry_date as string) || null, archived: Boolean(product.archived), imagePath: nextImagePath, imageUrl: preservedImageUrl, imagePending: false, version: Number(product.version ?? 1), updatedAt: (product.updated_at as string) || new Date().toISOString(),
+    } as Product;
+  });
   await db.products.bulkPut(products);
   return products.length;
 }

@@ -12,6 +12,7 @@ import type { StockMovement } from "@/types/stock-movement";
 import type { SaleRefund } from "@/types/sale-refund";
 import { serverGet, NetworkUnavailableError, BackendConfigurationError } from "@/platform/api/backend-client";
 import { tenantArray } from "@/lib/local-tenant";
+import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { getPeriodBoundsIso, type ReportPeriod } from "@/lib/date";
 
 export type Period = ReportPeriod;
@@ -107,6 +108,9 @@ function computeDayOfWeekStats(sales: Sale[]): DayOfWeekStat[] {
  * many local outbox items haven't backed up to the server yet.
  */
 export function useReportsData(initialPeriod: Period = "today") {
+  const user = useCurrentUserOptional();
+  const allowedBranchIds = user?.accountType === "WORKER" ? (user.branchIds ?? []) : null;
+  const allowedBranchKey = allowedBranchIds?.join(",") ?? "all";
   const [period, setPeriod] = useState<Period>(initialPeriod);
   const [customRange, setCustomRange] = useState<{ start: string; end: string } | undefined>(undefined);
   const [remoteData, setRemoteData] = useState<LocalReportData | undefined>(undefined);
@@ -127,11 +131,12 @@ export function useReportsData(initialPeriod: Period = "today") {
         tenantArray<SaleRefund>(db.saleRefunds.where("createdAtLocal").aboveOrEqual(bounds.start)),
       ]);
 
-      let sales = rawSales;
-      let expenses = rawExpenses;
-      let purchases = rawPurchases;
+      const allowedBranchSet = allowedBranchIds ? new Set(allowedBranchIds) : null;
+      let sales = allowedBranchSet ? rawSales.filter((s) => allowedBranchSet.has(s.branchId)) : rawSales;
+      let expenses = allowedBranchSet ? rawExpenses.filter((e) => Boolean(e.branchId && allowedBranchSet.has(e.branchId))) : rawExpenses;
+      let purchases = allowedBranchSet ? rawPurchases.filter((p) => allowedBranchSet.has(p.branchId)) : rawPurchases;
       let creditMovements = rawCredit;
-      let refunds = rawRefunds;
+      let refunds = allowedBranchSet ? rawRefunds.filter((r) => allowedBranchSet.has(r.branchId)) : rawRefunds;
 
       if (bounds.end) {
         sales = sales.filter((s) => s.createdAtLocal <= bounds.end!);
@@ -162,13 +167,14 @@ export function useReportsData(initialPeriod: Period = "today") {
       const stockByProduct = new Map<string, number>();
       const movements = await tenantArray<StockMovement>(db.stockMovements);
       for (const movement of movements) {
+        if (allowedBranchSet && !allowedBranchSet.has(movement.branchId)) continue;
         stockByProduct.set(
           movement.productId,
           (stockByProduct.get(movement.productId) ?? 0) + movement.quantityDelta
         );
       }
 
-      const lowStockIds = await getLowStockProductIds(undefined, null, products, stockByProduct);
+      const lowStockIds = await getLowStockProductIds(undefined, allowedBranchIds, products, stockByProduct);
 
       return {
         sales,
@@ -200,7 +206,7 @@ export function useReportsData(initialPeriod: Period = "today") {
         error: err instanceof Error ? err.message : "Could not load report data.",
       };
     }
-  }, [period, customRange]);
+  }, [period, customRange, allowedBranchKey]);
 
   /* ---- Background async revalidation (fires only when online, non-blocking) ---- */
   useEffect(() => {
@@ -350,7 +356,7 @@ export function useReportsData(initialPeriod: Period = "today") {
     return () => {
       cancelledRef.current = true;
     };
-  }, [period, customRange]);
+  }, [period, customRange, allowedBranchKey]);
 
   /* ---- Smooth transition: retain cached result during period switches to avoid skeleton flashing ---- */
   const [cachedResult, setCachedResult] = useState<LocalReportData | undefined>(undefined);

@@ -21,6 +21,9 @@ vi.mock("serwist", () => {
     NetworkOnly: class MockNetworkOnly {
       constructor(public options: Record<string, unknown> = {}) {}
     },
+    StaleWhileRevalidate: class MockStaleWhileRevalidate {
+      constructor(public options: Record<string, unknown>) {}
+    },
     ExpirationPlugin: class MockExpirationPlugin {
       constructor(public options: Record<string, unknown>) {}
     },

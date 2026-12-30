@@ -17,6 +17,9 @@ describe("offline route policy", () => {
     expect(offlineDocumentCacheKey(new URL("https://app.example/sales?other=1"))).toBe("/sales?other=1");
     expect(offlineDocumentCacheKey(new URL("https://app.example/products?search=milk"))).toBe("/products?search=milk");
     expect(offlineDocumentCacheKey(new URL("https://app.example/products?filter=low-stock"))).toBe("/products");
+    expect(offlineDocumentCacheKey(new URL("https://app.example/products?selected=prod-1&panel=edit"))).toBe("/products");
+    expect(offlineDocumentCacheKey(new URL("https://app.example/sales?selected=sale-1"))).toBe("/sales");
     expect(offlineDocumentCacheKey(new URL("https://app.example/contacts?filter=debtors"))).toBe("/contacts");
+    expect(offlineDocumentCacheKey(new URL("https://app.example/business/sales?selected=sale-2"))).toBe("/business/sales");
   });
 });

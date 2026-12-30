@@ -9,7 +9,7 @@ import { useOnlineStatus } from "@/lib/use-online-status";
 export function ProductImagePlaceholder({ name, imageUrl, className = "" }: { name: string; productId?: string; imageUrl?: string | null; imagePending?: boolean; className?: string }) {
   const logoUrl = getBrandingConfig().logoUrl;
   const online = useOnlineStatus();
-  const source = online ? imageUrl || logoUrl : null;
+  const source = imageUrl || (online ? logoUrl : null);
   return <ProductImageSlot key={source ?? "offline"} name={name} source={source} className={className} />;
 }
 

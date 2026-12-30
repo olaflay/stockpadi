@@ -105,12 +105,19 @@ export default function PurchasesPage() {
   }
 
   const periodStart = period === "all" ? "" : getPeriodStartIso(period);
+  const accessibleBranches = result.branches.filter(
+    (branch) => user.accountType !== "WORKER" || user.branchIds?.includes(branch.id),
+  );
   const suppliersById = new Map(result.suppliers.map((supplier) => [supplier.id, supplier]));
-  const branchesById = new Map(result.branches.map((branch) => [branch.id, branch]));
+  const branchesById = new Map(accessibleBranches.map((branch) => [branch.id, branch]));
   const productsById = new Map(result.products.map((product) => [product.id, product]));
+  const allowedBranchSet = user.accountType === "WORKER" ? new Set(user.branchIds ?? []) : null;
+  const scopedPurchases = allowedBranchSet
+    ? (result?.purchases ?? []).filter((p) => Boolean(p.branchId && allowedBranchSet.has(p.branchId)))
+    : (result?.purchases ?? []);
   const filteredPurchases = period === "all"
-    ? (result?.purchases ?? [])
-    : (result?.purchases ?? []).filter((p) => p.createdAtLocal >= periodStart);
+    ? scopedPurchases
+    : scopedPurchases.filter((p) => p.createdAtLocal >= periodStart);
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">

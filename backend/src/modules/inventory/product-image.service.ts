@@ -41,7 +41,7 @@ export async function uploadProductImage(db: SupabaseClient, actor: User, produc
   const path = `${context.businessId}/${productId}/${crypto.randomUUID()}.${extension}`;
   const { error: uploadError } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mimeType, upsert: true, cacheControl: "3600" });
   if (uploadError) throw new HttpError(502, "PRODUCT_IMAGE_UPLOAD_FAILED", uploadError.message);
-  const { error: updateError } = await db.from("products").update({ image_path: path }).eq("id", productId).eq("business_id", context.businessId);
+  const { error: updateError } = await db.from("products").update({ image_path: path, updated_at: new Date().toISOString() }).eq("id", productId).eq("business_id", context.businessId);
   if (updateError) {
     await db.storage.from(BUCKET).remove([path]);
     throw new HttpError(500, "PRODUCT_IMAGE_SAVE_FAILED", updateError.message);
@@ -73,7 +73,7 @@ export async function deleteProductImage(db: SupabaseClient, actor: User, produc
     const { error: removeError } = await db.storage.from(BUCKET).remove([path]);
     if (removeError) throw new HttpError(502, "PRODUCT_IMAGE_DELETE_FAILED", removeError.message);
   }
-  const { error: updateError } = await db.from("products").update({ image_path: null }).eq("id", productId).eq("business_id", context.businessId);
+  const { error: updateError } = await db.from("products").update({ image_path: null, updated_at: new Date().toISOString() }).eq("id", productId).eq("business_id", context.businessId);
   if (updateError) throw new HttpError(500, "PRODUCT_IMAGE_SAVE_FAILED", updateError.message);
   return { imagePath: null, imageUrl: null };
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useOffline } from "next/offline";
 import { usePathname } from "next/navigation";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
-import { isOfflineRoute, offlineDocumentCacheKey, OFFLINE_WARM_ROUTES } from "@/lib/offline-routes";
+import { canonicalOfflineRoute, isOfflineRoute, offlineDocumentCacheKey, OFFLINE_WARM_ROUTES } from "@/lib/offline-routes";
 import { resolveRouteWarmingStrategy, type ConnectionHints } from "@/lib/route-warming";
 import { db } from "@/lib/db";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
@@ -83,8 +83,11 @@ export function OfflineNavigationGuard() {
     // with ERR_FAILED and the cashier cannot get back without relaunching.
     void (async () => {
       const hasController = Boolean(navigator.serviceWorker?.controller);
+      const cacheKey = offlineDocumentCacheKey(destination);
+      const canonicalKey = canonicalOfflineRoute(cacheKey);
       const cached = "caches" in window
-        ? await window.caches.match(offlineDocumentCacheKey(destination)).catch(() => undefined)
+        ? (await window.caches.match(cacheKey).catch(() => undefined))
+          ?? (canonicalKey !== cacheKey ? await window.caches.match(canonicalKey).catch(() => undefined) : undefined)
         : undefined;
       if (!hasController || !cached) {
         setBlockedPath(destination.pathname);

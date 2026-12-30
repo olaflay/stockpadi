@@ -21,6 +21,6 @@ export function resolveRouteWarmingStrategy(connection?: ConnectionHints): Route
     || connection?.effectiveType === "3g";
 
   return isConstrained
-    ? { initialDelayMs: 10_000, betweenRoutesMs: 1_000, idleTimeoutMs: 5_000 }
-    : { initialDelayMs: 3_000, betweenRoutesMs: 150, idleTimeoutMs: 2_000 };
+    ? { initialDelayMs: 3_000, betweenRoutesMs: 1_000, idleTimeoutMs: 5_000 }
+    : { initialDelayMs: 1_000, betweenRoutesMs: 100, idleTimeoutMs: 2_000 };
 }

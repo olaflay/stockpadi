@@ -23,7 +23,15 @@ export async function listExpenses(db: SupabaseClient, actor: User) {
   const context = await resolveAccountContext(supabaseAdmin(), actor);
   if (!context.businessId) throw new HttpError(403, "FORBIDDEN", "A business account is required");
   requireCapability(context, "MANAGE_EXPENSES");
-  const { data, error } = await db.from("expenses").select("id, branch_id, category, amount, note, created_at, created_by_user_id").eq("business_id", context.businessId).order("created_at", { ascending: false }).limit(500);
+  let query = db
+    .from("expenses")
+    .select("id, branch_id, category, amount, note, created_at, created_by_user_id")
+    .eq("business_id", context.businessId);
+  if (context.accountType === "WORKER") {
+    if (context.branchIds.length === 0) return { expenses: [] };
+    query = query.in("branch_id", context.branchIds);
+  }
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
   if (error) throw new HttpError(500, "EXPENSES_LOAD_FAILED", error.message);
   return { expenses: data ?? [] };
 }

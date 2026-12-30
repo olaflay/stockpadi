@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { offlineDocumentCacheKey } from "@/lib/offline-routes";
-import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist } from "serwist";
+import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 
 /**
  * Precaches the app shell so cold start on a cached 2G connection stays
@@ -60,7 +60,22 @@ const serwist = new Serwist({
   clientsClaim: false,
   navigationPreload: true,
   runtimeCaching: [
-    { matcher: ({ request, url }) => request.destination === "image" || url.pathname.includes("/product-images/"), handler: new NetworkOnly() },
+    {
+      matcher: ({ request, url, sameOrigin }) =>
+        (request.destination === "image" || url.pathname.includes("/product-images/")) &&
+        (!sameOrigin || url.pathname.includes("/product-images/")),
+      handler: new NetworkOnly(),
+    },
+    {
+      matcher: ({ request, sameOrigin, url: { pathname } }) =>
+        sameOrigin &&
+        request.destination === "image" &&
+        !pathname.includes("/product-images/"),
+      handler: new StaleWhileRevalidate({
+        cacheName: STATIC_CACHE,
+        plugins: [new ExpirationPlugin({ maxEntries: 128, maxAgeSeconds: 30 * 24 * 60 * 60 })],
+      }),
+    },
     {
       // API and sync responses may contain tenant data and must always use the
       // network. Mutation replay belongs exclusively to the durable outbox.

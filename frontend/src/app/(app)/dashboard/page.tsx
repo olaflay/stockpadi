@@ -83,8 +83,15 @@ export default function DashboardPage() {
   const [isViewingPastDay, setIsViewingPastDay] = useState(false);
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
+  const accessibleBranches = (branches ?? []).filter(
+    (branch) => branch.isActive !== false && (user.accountType !== "WORKER" || user.branchIds?.includes(branch.id)),
+  );
+  const selectedBranch = accessibleBranches.find((branch) => branch.id === branchId) ?? null;
+  const effectiveBranchId =
+    selectedBranch?.id ?? (user.accountType === "WORKER" && accessibleBranches.length === 1 ? accessibleBranches[0].id : null);
   const businessProfile = useLiveQuery(() => getActiveBusinessProfile(), []);
-  const dashboardTitle = branches?.find((branch) => branch.id === branchId)?.name?.trim()
+  const dashboardTitle = selectedBranch?.name?.trim()
+    || (user.accountType === "WORKER" && accessibleBranches.length === 1 ? accessibleBranches[0].name?.trim() : "")
     || businessProfile?.name?.trim()
     || getBrandingConfig().businessName;
   useEffect(() => () => {
@@ -98,8 +105,9 @@ export default function DashboardPage() {
   const canSeeStoreMoney = user.accountType !== "WORKER";
   const canSeeOwnSales = hasCapability(user, "VIEW_OWN_SALES");
   const canSeeCustomers = hasCapability(user, "VIEW_CUSTOMERS");
+  const allowedBranchIds = user.accountType === "WORKER" ? (user.branchIds ?? []) : null;
   const viewerId = user.accountType === "WORKER" ? user.id : null;
-  const metrics = useDashboardMetrics(branchId, viewerId);
+  const metrics = useDashboardMetrics(effectiveBranchId, viewerId, allowedBranchIds);
 
   const quickActions = [
     hasCapability(user, "POS_SELL") && {
@@ -264,18 +272,18 @@ export default function DashboardPage() {
       )}
 
       {/* Branch selector if multi-branch */}
-      {branches && branches.length > 1 && (
+      {accessibleBranches.length > 1 && (
         <div className="mb-4">
           <SelectInput
-            value={branchId ?? "all"}
+            value={effectiveBranchId ?? "all"}
             onChange={(event) => {
               const nextBranchId = event.target.value === "all" ? null : event.target.value;
               setBranchId(nextBranchId);
               window.dispatchEvent(new CustomEvent("dashboard-branch-change", { detail: nextBranchId }));
             }}
           >
-            <option value="all">All branches (consolidated)</option>
-            {branches.map((branch) => (
+            <option value="all">{user.accountType === "WORKER" ? "My branches" : "All branches (consolidated)"}</option>
+            {accessibleBranches.map((branch) => (
               <option key={branch.id} value={branch.id}>
                 {branch.name}
               </option>

@@ -29,16 +29,21 @@ export const OFFLINE_WARM_ROUTES = [
   "/settings/data",
 ] as const;
 
+export function canonicalOfflineRoute(pathname: string): string {
+  return pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
+}
+
 export function isOfflineRoute(pathname: string): boolean {
-  pathname = pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
-  return OFFLINE_ROUTES.includes(pathname as (typeof OFFLINE_ROUTES)[number]) ||
-    OFFLINE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const canonical = canonicalOfflineRoute(pathname);
+  return OFFLINE_ROUTES.includes(canonical as (typeof OFFLINE_ROUTES)[number]) ||
+    OFFLINE_ROUTE_PREFIXES.some((prefix) => canonical.startsWith(prefix));
 }
 
 /** These filters are rendered from local data after the document boots. */
 export function offlineDocumentCacheKey(url: URL): string {
-  const localKeys = url.pathname === "/sales" ? ["date", "branch", "own"]
-    : url.pathname === "/products" ? ["filter"]
-    : url.pathname === "/contacts" ? ["filter", "tab"] : [];
+  const canonical = canonicalOfflineRoute(url.pathname);
+  const localKeys = canonical === "/sales" ? ["date", "branch", "own", "selected"]
+    : canonical === "/products" ? ["filter", "selected", "panel"]
+    : canonical === "/contacts" ? ["filter", "tab", "selected"] : [];
   return [...url.searchParams.keys()].every((key) => localKeys.includes(key)) ? url.pathname : url.pathname + url.search;
 }

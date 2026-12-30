@@ -6,7 +6,7 @@ import { getLowStockProductIds, getExpiringProductIds } from "@/features/invento
 import { tenantArray } from "@/lib/local-tenant";
 import { getStartOfTodayIso } from "@/lib/date";
 import type { Purchase } from "@/types/purchase";
-import { getStockByProduct } from "@/features/inventory/product-insights";
+import { getStockByProduct, type StockBranchScope } from "@/features/inventory/product-insights";
 import { toKobo, fromKobo } from "@/lib/kobo";
 
 export interface DashboardMetrics {
@@ -45,7 +45,12 @@ export interface DashboardMetrics {
  * branch/business totals. Mirrors the same scoping already applied on
  * src/app/(app)/sales/page.tsx so the two screens agree.
  */
-export function useDashboardMetrics(branchId: string | null, viewerId: string | null = null): DashboardMetrics | undefined {
+export function useDashboardMetrics(
+  branchId: string | null,
+  viewerId: string | null = null,
+  allowedBranchIds: readonly string[] | null = null,
+): DashboardMetrics | undefined {
+  const allowedKey = allowedBranchIds?.join(",") ?? "all";
   return useLiveQuery(async () => {
     try {
       return await db.transaction(
@@ -85,14 +90,20 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
             ),
           ]);
 
+          const isBranchAllowed = (candidateBranchId?: string | null) =>
+            branchId !== null
+              ? candidateBranchId === branchId
+              : allowedBranchIds === null || Boolean(candidateBranchId && allowedBranchIds.includes(candidateBranchId));
+
           const relevantSales = todaySales.filter(
             (sale) =>
               !sale.voidedAt &&
-              (branchId === null || sale.branchId === branchId) &&
+              isBranchAllowed(sale.branchId) &&
               (viewerId === null || sale.createdByUserId === viewerId)
           );
 
-          const stockByProduct = await getStockByProduct(branchId);
+          const stockScope: StockBranchScope = branchId ?? allowedBranchIds;
+          const stockByProduct = await getStockByProduct(stockScope);
 
           // Hero figure: cost value of all stock on hand, plus how many products
           // actually carry stock. Counted only from the ledger-derived stock map,
@@ -108,10 +119,10 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
           }
           const inventoryValue = fromKobo(inventoryValueKobo);
 
-          const lowStockIds = await getLowStockProductIds(undefined, branchId, products, stockByProduct);
+          const lowStockIds = await getLowStockProductIds(undefined, stockScope, products, stockByProduct);
           const lowStockCount = lowStockIds.size;
 
-          const expiringIds = await getExpiringProductIds(undefined, branchId, products, stockByProduct);
+          const expiringIds = await getExpiringProductIds(undefined, stockScope, products, stockByProduct);
           const expiringCount = expiringIds.size;
 
           // Frequency calculations for Quick Add (combining today's sales and indexed recent sales up to 300)
@@ -119,7 +130,7 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
           const allSalesForTop = [...todaySales, ...pastSales];
           for (const sale of allSalesForTop) {
             if (sale.voidedAt) continue;
-            if (branchId !== null && sale.branchId !== branchId) continue;
+            if (!isBranchAllowed(sale.branchId)) continue;
             for (const item of sale.items) {
               freqMap[item.productId] = (freqMap[item.productId] ?? 0) + item.quantity;
             }
@@ -152,10 +163,14 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
 
           const topProducts = selectedProducts.slice(0, 6);
 
-          const relevantExpenses = expenses.filter((e) => branchId === null || e.branchId === branchId || !e.branchId);
+          const relevantExpenses = expenses.filter((e) =>
+            branchId !== null
+              ? e.branchId === branchId || !e.branchId
+              : allowedBranchIds === null || Boolean(e.branchId && allowedBranchIds.includes(e.branchId))
+          );
           const todaysExpensesTotal = relevantExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-          const relevantPurchases = purchases.filter((p) => branchId === null || p.branchId === branchId);
+          const relevantPurchases = purchases.filter((p) => isBranchAllowed(p.branchId));
           const todaysPurchasesTotal = relevantPurchases.reduce(
             (sum: number, p: Purchase) => sum + p.items.reduce((lineSum: number, i) => lineSum + i.quantity * i.unitCost, 0),
             0
@@ -301,5 +316,5 @@ export function useDashboardMetrics(branchId: string | null, viewerId: string | 
         error: err instanceof Error ? err.message : "Could not read local data.",
       } satisfies DashboardMetrics;
     }
-  }, [branchId, viewerId]);
+  }, [branchId, viewerId, allowedKey]);
 }
