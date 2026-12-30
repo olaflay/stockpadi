@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChangeEvent } from "react";
-import { Camera, ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Pencil, Trash2 } from "lucide-react";
 import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
 import { useObjectUrl } from "@/lib/use-object-url";
 
@@ -39,17 +39,11 @@ export function ProductImageField({ name, productId, imageUrl, selectedFile, onS
           <ProductImagePlaceholder name={name} productId={productId} />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          {/* No `capture` attribute so Android Chrome opens the gallery directly. */}
+          {/* Omit `capture` so mobile offers both camera and gallery/files in one picker. */}
           <label className={actionClass}>
-            <ImagePlus size={16} aria-hidden />
-            <span>{shownUrl ? "Change" : "Add photo"}</span>
+            {shownUrl ? <Pencil size={16} aria-hidden /> : <ImagePlus size={16} aria-hidden />}
+            <span>{shownUrl ? "Edit image" : "Add image"}</span>
             <input type="file" accept={ACCEPTED_TYPES} onChange={handleFileChange} className="sr-only" />
-          </label>
-          {/* `capture="environment"` launches the phone's rear camera directly. */}
-          <label className={actionClass}>
-            <Camera size={16} aria-hidden />
-            <span>Take photo</span>
-            <input type="file" accept={ACCEPTED_TYPES} capture="environment" onChange={handleFileChange} className="sr-only" />
           </label>
           {shownUrl && onRemove && (
             <button

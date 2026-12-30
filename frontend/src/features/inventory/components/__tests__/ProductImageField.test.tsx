@@ -14,7 +14,7 @@ vi.mock("@/lib/use-online-status", () => ({
 }));
 
 describe("ProductImageField", () => {
-  it("opens the gallery for Add photo and the rear camera for Take photo", () => {
+  it("shows a single Add image button without forcing camera-only capture", () => {
     const onSelect = vi.fn();
     render(
       <ProductImageField
@@ -24,35 +24,34 @@ describe("ProductImageField", () => {
       />,
     );
 
-    const galleryInput = screen.getByLabelText("Add photo") as HTMLInputElement;
-    const cameraInput = screen.getByLabelText("Take photo") as HTMLInputElement;
-
-    expect(galleryInput.type).toBe("file");
-    expect(galleryInput.hasAttribute("capture")).toBe(false);
-    expect(cameraInput.type).toBe("file");
-    expect(cameraInput.getAttribute("capture")).toBe("environment");
-
+    const imageInput = screen.getByLabelText("Add image") as HTMLInputElement;
+    expect(imageInput.type).toBe("file");
+    expect(imageInput.hasAttribute("capture")).toBe(false);
+    expect(screen.queryByLabelText("Take photo")).toBeNull();
     expect(screen.queryByText("Optional")).toBeNull();
     expect(screen.queryByLabelText("Remove photo")).toBeNull();
 
     const file = new File(["img"], "noodles.png", { type: "image/png" });
-    fireEvent.change(galleryInput, { target: { files: [file] } });
+    fireEvent.change(imageInput, { target: { files: [file] } });
     expect(onSelect).toHaveBeenCalledWith(file);
   });
 
-  it("shows Change, Take photo, and Remove photo when an image is selected", () => {
+  it("shows Edit image and Remove photo when an image already exists", () => {
     const onRemove = vi.fn();
     render(
       <ProductImageField
         name="Indomie"
-        selectedFile={new File(["img"], "noodles.png", { type: "image/png" })}
+        imageUrl="https://cdn.example/indomie.webp"
+        selectedFile={null}
         onSelect={vi.fn()}
         onRemove={onRemove}
       />,
     );
 
-    expect(screen.getByLabelText("Change").hasAttribute("capture")).toBe(false);
-    expect(screen.getByLabelText("Take photo").getAttribute("capture")).toBe("environment");
+    expect(screen.queryByLabelText("Add image")).toBeNull();
+    const editInput = screen.getByLabelText("Edit image") as HTMLInputElement;
+    expect(editInput.type).toBe("file");
+    expect(editInput.hasAttribute("capture")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
     expect(onRemove).toHaveBeenCalledTimes(1);

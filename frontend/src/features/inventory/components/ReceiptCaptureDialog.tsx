@@ -159,31 +159,17 @@ export function ReceiptCaptureDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {/* No `capture` attribute so mobile opens the photo gallery / file picker directly. */}
-              <label className="flex min-h-[var(--touch-target-min)] cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest active:scale-[0.98] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent">
-                <ImagePlus size={18} aria-hidden />
-                <span>Upload image</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoSelect}
-                  className="sr-only"
-                />
-              </label>
-              {/* `capture="environment"` opens the rear camera directly. */}
-              <label className="flex min-h-[var(--touch-target-min)] cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-3 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent has-[:focus-visible]:ring-offset-2">
-                <Camera size={18} aria-hidden />
-                <span>Take picture</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoSelect}
-                  className="sr-only"
-                />
-              </label>
-            </div>
+            {/* Omit `capture` so mobile lets the user upload from files/gallery or take a photo in one tap. */}
+            <label className="flex min-h-[var(--touch-target-min)] w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-4 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-accent has-[:focus-visible]:ring-offset-2">
+              <ImagePlus size={18} aria-hidden />
+              <span>{preview ? "Edit image" : "Upload or take picture"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoSelect}
+                className="sr-only"
+              />
+            </label>
           </div>
         ) : (
           <div role="tabpanel" aria-label="Scan QR" className="flex flex-col gap-3.5">

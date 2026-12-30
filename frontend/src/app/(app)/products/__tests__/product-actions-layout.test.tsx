@@ -97,8 +97,10 @@ describe("product page action hierarchy", () => {
     fireEvent.click(screen.getByRole("button", { name: /update from a receipt/i }));
     expect(screen.getByRole("dialog", { name: "Scan a receipt" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Upload" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("Upload image")).toBeInTheDocument();
-    expect(screen.getByText("Take picture")).toBeInTheDocument();
+    const uploadInput = screen.getByLabelText("Upload or take picture");
+    expect(uploadInput).toHaveAttribute("type", "file");
+    expect(uploadInput).not.toHaveAttribute("capture");
+    expect(screen.queryByText("Take picture")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Scan QR" }));
     expect(screen.getByRole("button", { name: "Open camera" })).toBeInTheDocument();
     expect(screen.getByText("Upload QR image")).toBeInTheDocument();

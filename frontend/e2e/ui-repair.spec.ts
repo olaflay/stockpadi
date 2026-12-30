@@ -530,10 +530,9 @@ test("Add and Edit product forms keep compact photo row above name and single-li
     const photoSection = page.locator('section[aria-label="Product photo"]');
     await expect(photoSection).toBeVisible({ timeout: 20000 });
 
-    const addInput = photoSection.getByLabel("Add photo");
-    const takeInput = photoSection.getByLabel("Take photo");
+    const addInput = photoSection.getByLabel("Add image");
     expect(await addInput.getAttribute("capture")).toBeNull();
-    expect(await takeInput.getAttribute("capture")).toBe("environment");
+    await expect(photoSection.getByLabel("Take photo")).toHaveCount(0);
 
     const addMetrics = await page.evaluate(() => {
       const photo = document.querySelector('section[aria-label="Product photo"]')!;
@@ -583,8 +582,8 @@ test("Add and Edit product forms keep compact photo row above name and single-li
   await page.goto("/products/fixture-product");
   const editPhoto = page.locator('section[aria-label="Product photo"]');
   await expect(editPhoto).toBeVisible({ timeout: 20000 });
-  expect(await editPhoto.getByLabel("Add photo").getAttribute("capture")).toBeNull();
-  expect(await editPhoto.getByLabel("Take photo").getAttribute("capture")).toBe("environment");
+  expect(await editPhoto.getByLabel("Add image").getAttribute("capture")).toBeNull();
+  await expect(editPhoto.getByLabel("Take photo")).toHaveCount(0);
 
   const editMetrics = await page.evaluate(() => {
     const photo = document.querySelector('section[aria-label="Product photo"]')!;
