@@ -8,6 +8,7 @@ import { NavLayoutProvider } from "@/features/settings/NavLayoutProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { PwaReadiness } from "@/components/pwa/PwaReadiness";
 import { InstallBanner } from "@/components/ui/InstallBanner";
+import { VercelObservability } from "@/components/analytics/VercelObservability";
 import "./globals.css";
 
 // Runs before hydration so a pinned light/dark choice applies on first
@@ -285,6 +286,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ToastProvider>{children}</ToastProvider>
           </NavLayoutProvider>
         </ThemeProvider>
+        {process.env.VERCEL === "1" ? <VercelObservability /> : null}
       </body>
     </html>
   );

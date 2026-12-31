@@ -81,6 +81,7 @@ const EXACT_ROUTE_METHODS = new Map<string, readonly string[]>([
   ["/health", ["GET"]],
   ["/api/health", ["GET"]],
   ["/api/version", ["GET"]],
+  ["/robots.txt", ["GET"]],
   [businessRoutes.path, ["POST"]],
   [branchRoutes.list, ["GET", "POST"]],
   [profileRoutes.path, ["GET", "PATCH"]],
@@ -161,7 +162,7 @@ function rateLimitClientKey(request: Request, useBearer = true): string {
 }
 
 function rateLimitResponse(request: Request, pathname: string): Response | null {
-  if (request.method === "OPTIONS" || pathname === "/" || pathname === "/health" || pathname === "/api/health") return null;
+  if (request.method === "OPTIONS" || pathname === "/" || pathname === "/health" || pathname === "/api/health" || pathname === "/robots.txt") return null;
   const now = Date.now();
   const scope = pathname === "/api/sync/push" ? "sync"
     : pathname === passwordRoutes.requestRecovery || pathname === passwordRoutes.completeRecovery ? "recovery"
@@ -225,7 +226,9 @@ function jsonResponse(status: number, body: unknown, requestOrigin?: string) {
     "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
+    "x-robots-tag": "noindex, nofollow",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "cache-control": "private, no-store, max-age=0",
     vary: "Origin",
   });
   headers.set("x-build-version", getEnvironmentIdentity(process.env, "backend").buildVersion);
@@ -247,12 +250,27 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
   logger.info("request started", { method: request.method, path: pathname });
 
   try {
-    if (request.method === "OPTIONS") return jsonResponse(204, null, requestOrigin);
+    if (request.method === "OPTIONS") {
+      const response = jsonResponse(204, null, requestOrigin);
+      response.headers.set("access-control-max-age", "86400");
+      return response;
+    }
     const methods = allowedMethods(pathname);
     if (methods && !methods.includes(request.method)) {
       const response = jsonResponse(405, { error: { code: "METHOD_NOT_ALLOWED", message: "This method is not allowed for the requested route." } }, requestOrigin);
       response.headers.set("allow", methods.join(", "));
       return response;
+    }
+    if (pathname === "/robots.txt" && request.method === "GET") {
+      return new Response("User-agent: *\nDisallow: /\n", {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+          "x-content-type-options": "nosniff",
+          "x-robots-tag": "noindex, nofollow",
+        },
+      });
     }
     if (pathname === "/api/version" && request.method === "GET") {
       const identity = getEnvironmentIdentity(process.env, "backend");

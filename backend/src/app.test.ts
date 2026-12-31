@@ -25,7 +25,7 @@ describe("backend service routes", () => {
   // checks route recognition without invoking a handler or changing data.
   const resourceId = "00000000-0000-0000-0000-000000000000";
   const routeMethods = [
-    ["/", "GET"], ["/health", "GET"], ["/api/health", "GET"], ["/api/version", "GET"],
+    ["/", "GET"], ["/health", "GET"], ["/api/health", "GET"], ["/api/version", "GET"], ["/robots.txt", "GET"],
     ["/api/businesses/register", "POST"], ["/api/businesses/branches", "GET, POST"],
     [`/api/businesses/branches/${resourceId}`, "PATCH, DELETE"], ["/api/business/profile", "GET, PATCH"],
     ["/api/customers", "GET, POST"], [`/api/customers/${resourceId}`, "GET"],
@@ -44,7 +44,7 @@ describe("backend service routes", () => {
   ] as const;
 
   const publicPaths = new Set<string>([
-    "/", "/health", "/api/health", "/api/version", "/api/businesses/register",
+    "/", "/health", "/api/health", "/api/version", "/robots.txt", "/api/businesses/register",
     "/api/auth/password/recovery/request", "/api/auth/password/recovery/complete",
   ]);
   const protectedMethods = routeMethods
@@ -108,6 +108,22 @@ describe("backend service routes", () => {
     expect(await response.json()).toEqual({ build: "local", minClient: "0.1.0" });
     expect(response.headers.get("x-build-version")).toBe("local");
     expect(response.headers.get("x-min-client-version")).toBe("0.1.0");
+  });
+
+  it("serves disallow-all robots.txt and caches CORS preflight with noindex headers", async () => {
+    const robots = await handleRequest(new Request("http://localhost/robots.txt", { method: "GET" }));
+    expect(robots.status).toBe(200);
+    expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
+    expect(robots.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+
+    const preflight = await handleRequest(new Request("http://localhost/api/version", {
+      method: "OPTIONS",
+      headers: { origin: "http://localhost:3000" },
+    }));
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-max-age")).toBe("86400");
+    expect(preflight.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+    expect(preflight.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 
   it("returns 426 to an unsupported client and leaves the request handler untouched", async () => {

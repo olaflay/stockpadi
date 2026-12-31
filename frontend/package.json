@@ -22,6 +22,8 @@
     "@serwist/next": "^9.6.0",
     "@stockpadi/contracts": "file:../packages/contracts",
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "@zxing/library": "^0.23.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
