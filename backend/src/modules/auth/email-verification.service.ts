@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { HttpError } from "../../shared/errors/http-error.js";
 import { sendEmail } from "../../shared/email/mailer.js";
@@ -90,7 +91,10 @@ export async function verifyEmailCode(db: SupabaseClient, actor: User, submitted
     await db.from("users").update({ email_verification_code_hash: null, email_verification_expires_at: null }).eq("id", actor.id);
     throw new HttpError(429, "TOO_MANY_ATTEMPTS", "Too many wrong attempts. Request a new code.");
   }
-  if (await sha256(submittedCode) !== profile.email_verification_code_hash) {
+  const submittedHash = await sha256(submittedCode);
+  const hashesMatch = submittedHash.length === profile.email_verification_code_hash.length &&
+    timingSafeEqual(Buffer.from(submittedHash, "utf8"), Buffer.from(profile.email_verification_code_hash, "utf8"));
+  if (!hashesMatch) {
     const nextAttempts = (profile.email_verification_attempts ?? 0) + 1;
     await db.from("users").update({ email_verification_attempts: nextAttempts, ...(nextAttempts >= MAX_ATTEMPTS ? { email_verification_code_hash: null, email_verification_expires_at: null } : {}) }).eq("id", actor.id);
     throw new HttpError(400, "WRONG_CODE", "That code is not correct");

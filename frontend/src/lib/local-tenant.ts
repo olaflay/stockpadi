@@ -1,4 +1,5 @@
 import { db, SESSION_SINGLETON_ID, type SyncQuarantineRow } from "@/lib/db";
+import { clearViewSnapshots, syncViewSnapshotTenant } from "@/lib/view-snapshot-cache";
 
 let activeBusinessId: string | undefined;
 let tenantGeneration = 0;
@@ -11,6 +12,7 @@ export function getCachedLocalBusinessId(): string | undefined {
 export function clearLocalBusinessId(): void {
   activeBusinessId = undefined;
   tenantGeneration++;
+  clearViewSnapshots();
 }
 
 /** The cached business identity is a routing/cache key only, never auth. */
@@ -36,7 +38,11 @@ export async function getLocalBusinessId(): Promise<string | undefined> {
 export async function setLocalBusinessId(businessId: string | null | undefined): Promise<void> {
   activeBusinessId = businessId || undefined;
   tenantGeneration++;
-  if (!businessId) return;
+  syncViewSnapshotTenant(activeBusinessId);
+  if (!businessId) {
+    clearViewSnapshots();
+    return;
+  }
   // Legacy rows without a tenant are ambiguous. Never silently attach them to
   // whichever account happens to log in on this browser: retain them in the
   // recovery store and remove them from operational tables.

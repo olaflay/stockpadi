@@ -30,10 +30,10 @@ export async function resolveAccountContext(db: SupabaseClient, user: User, opti
       throw new HttpError(403, "BUSINESS_UNAVAILABLE", "This business is awaiting approval. Cloud sync will resume automatically once it is verified.");
     }
     if (pendingData?.membership_status === "pending") {
-      logger.warn("account context pending approval", { userId: user.id, email: user.email });
+      logger.warn("account context pending approval", { userId: user.id });
       throw new HttpError(403, "ACCOUNT_NOT_APPROVED", "Account is not approved. Please wait for approval.");
     }
-    logger.warn("account context missing", { userId: user.id, email: user.email });
+    logger.warn("account context missing", { userId: user.id });
     throw new HttpError(403, "FORBIDDEN", "No active account context found");
   }
   if (data.business_status === "pending") {

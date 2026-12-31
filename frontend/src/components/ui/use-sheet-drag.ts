@@ -6,6 +6,8 @@ import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 interface UseSheetDragOptions {
   enabled: boolean;
   onDismiss: () => void;
+  /** Viewport width ceiling (px) under which vertical drag-to-dismiss applies. */
+  maxWidthPx?: number;
 }
 
 interface SheetDragResult {
@@ -30,7 +32,7 @@ const SHEET_SETTLE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 const SNAP_BACK_DURATION_MS = 280;
 
 /** Responsive, momentum-preserving swipe-to-dismiss gesture for mobile bottom sheets. */
-export function useSheetDrag({ enabled, onDismiss }: UseSheetDragOptions): SheetDragResult {
+export function useSheetDrag({ enabled, onDismiss, maxWidthPx = 640 }: UseSheetDragOptions): SheetDragResult {
   const sheetRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const activePointerRef = useRef<number | null>(null);
@@ -85,7 +87,7 @@ export function useSheetDrag({ enabled, onDismiss }: UseSheetDragOptions): Sheet
 
   useEffect(() => cancelPendingTimers, [cancelPendingTimers]);
 
-  const canDrag = () => enabled && typeof window !== "undefined" && window.innerWidth < 640;
+  const canDrag = () => enabled && typeof window !== "undefined" && window.innerWidth < maxWidthPx;
 
   const snapBack = () => {
     cancelPendingTimers();

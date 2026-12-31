@@ -79,7 +79,7 @@ export function AdminShell({ children }: AdminShellProps) {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-4xl flex-1 overflow-x-hidden px-4 py-6 sm:px-6">
         <PageCrossfade>{children}</PageCrossfade>
       </main>
     </div>

@@ -197,4 +197,44 @@ describe("backend service routes", () => {
     expect(response.status).toBe(413);
     expect(await response.json()).toEqual({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body must not exceed 1048576 bytes" } });
   });
+
+  it("aborts chunked streams exceeding 1 MiB before buffering the full payload", async () => {
+    const backendUrl = await startBackend();
+    const chunk = Buffer.alloc(64 * 1024, 120);
+    const bodyStream = new ReadableStream({
+      start(controller) {
+        for (let i = 0; i < 17; i += 1) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+    const response = await fetch(`${backendUrl}/api/sync/push`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": "chunked-overflow-test",
+      },
+      body: bodyStream,
+      duplex: "half",
+    } as RequestInit);
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: { code: "PAYLOAD_TOO_LARGE", message: "Request body must not exceed 1048576 bytes" } });
+  });
+
+  it("uses the right-most proxy hop for rate-limiting when X-Forwarded-For prefixes are spoofed", async () => {
+    const backendUrl = await startBackend();
+    for (let index = 0; index < 120; index += 1) {
+      const response = await fetch(`${backendUrl}/api/account-context`, {
+        method: "POST",
+        headers: { "x-forwarded-for": `spoofed-${index}, trusted-proxy-client` },
+      });
+      expect(response.status).toBe(401);
+    }
+
+    const limited = await fetch(`${backendUrl}/api/account-context`, {
+      method: "POST",
+      headers: { "x-forwarded-for": "spoofed-new, trusted-proxy-client" },
+    });
+    expect(limited.status).toBe(429);
+  });
 });

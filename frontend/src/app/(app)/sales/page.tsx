@@ -3,7 +3,7 @@
 import { Suspense, useState, useEffect, useRef, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import { Receipt, Camera, BarChart3, ArrowDownLeft, XCircle, Smartphone, CreditCard, Layers } from "lucide-react";
 import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
@@ -87,20 +87,26 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
     if (query.trim()) setSearchActive(true);
   }, [query, setSearchActive]);
 
-  const result = useLiveQuery(async () => {
-    try {
-      const index = db.sales.where("createdAtLocal");
-      const range = period === "day" && dayBounds
-        ? index.between(dayBounds.start, dayBounds.end, true, false)
-        : index.aboveOrEqual(getPeriodStartIso(period === "day" ? "month" : period));
-      const sales = await tenantArray<Sale>(
-        range.reverse()
-      );
-      return { sales, error: null as string | null };
-    } catch (err) {
-      return { sales: [], error: err instanceof Error ? err.message : "Could not load sales." };
-    }
-  }, [period, date]);
+  const result = useCachedLiveQuery(
+    "sales-history",
+    `${period}:${date ?? ""}`,
+    async () => {
+      try {
+        const index = db.sales.where("createdAtLocal");
+        const range = period === "day" && dayBounds
+          ? index.between(dayBounds.start, dayBounds.end, true, false)
+          : index.aboveOrEqual(getPeriodStartIso(period === "day" ? "month" : period));
+        const sales = await tenantArray<Sale>(
+          range.reverse()
+        );
+        return { sales, error: null as string | null };
+      } catch (err) {
+        return { sales: [], error: err instanceof Error ? err.message : "Could not load sales." };
+      }
+    },
+    [period, date],
+    user.businessId,
+  );
 
   const canViewBranchSales = hasCapability(user, "VIEW_BRANCH_SALES");
 

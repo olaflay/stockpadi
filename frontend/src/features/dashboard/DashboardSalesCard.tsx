@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
+import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { CalendarDays, RotateCcw } from "lucide-react";
 import { RippleLink } from "@/components/ui/Ripple";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -26,6 +27,7 @@ export function DashboardSalesCard({
   canSell?: boolean;
   onDayChange?: (day: string, isToday: boolean) => void;
 }) {
+  const user = useCurrentUserOptional();
   const [selectedDay, setSelectedDay] = useState<string>();
   const [pickerUsedByPointer, setPickerUsedByPointer] = useState(false);
   const today = localDateKey();
@@ -46,7 +48,10 @@ export function DashboardSalesCard({
     onDayChange?.(resolved, resolved === today);
   }
 
-  const result = useLiveQuery(async () => {
+  const result = useCachedLiveQuery(
+    "dashboard-sales-card",
+    `${day}:${branchId ?? "all"}:${viewerId ?? "owner"}:${branchKey}`,
+    async () => {
     try {
       const sales = await tenantArray<Sale>(
         db.sales.where("createdAtLocal").between(bounds.start, bounds.end, true, false)
@@ -69,7 +74,7 @@ export function DashboardSalesCard({
     } catch {
       return { day, branchId, viewerId, branchKey, totals: null };
     }
-  }, [day, branchId, viewerId, branchKey]);
+  }, [day, branchId, viewerId, branchKey], user?.businessId);
   const current = result?.day === day && result.branchId === branchId &&
     result.viewerId === viewerId && result.branchKey === branchKey ? result : undefined;
   const totals = current?.totals;

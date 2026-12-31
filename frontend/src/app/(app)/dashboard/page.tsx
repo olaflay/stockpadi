@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import {
   Wallet,
   PackagePlus,
@@ -82,14 +82,14 @@ export default function DashboardPage() {
   const [branchId, setBranchId] = useState<string | null>(null);
   const [isViewingPastDay, setIsViewingPastDay] = useState(false);
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
-  const branches = useLiveQuery(() => tenantArray(db.branches), [], []);
-  const accessibleBranches = (branches ?? []).filter(
+  const branches = useCachedLiveQuery("dashboard-branches", "all", () => tenantArray(db.branches), [], user.businessId) ?? [];
+  const accessibleBranches = branches.filter(
     (branch) => branch.isActive !== false && (user.accountType !== "WORKER" || user.branchIds?.includes(branch.id)),
   );
   const selectedBranch = accessibleBranches.find((branch) => branch.id === branchId) ?? null;
   const effectiveBranchId =
     selectedBranch?.id ?? (user.accountType === "WORKER" && accessibleBranches.length === 1 ? accessibleBranches[0].id : null);
-  const businessProfile = useLiveQuery(() => getActiveBusinessProfile(), []);
+  const businessProfile = useCachedLiveQuery("dashboard-profile", "active", () => getActiveBusinessProfile(), [], user.businessId);
   const dashboardTitle = selectedBranch?.name?.trim()
     || (user.accountType === "WORKER" && accessibleBranches.length === 1 ? accessibleBranches[0].name?.trim() : "")
     || businessProfile?.name?.trim()
@@ -151,25 +151,39 @@ export default function DashboardPage() {
   }>;
 
   // Live debtor balances and count
-  const customersOwingData = useLiveQuery(async () => {
-    if (!canSeeCustomers) return { totalOwed: 0, debtorCount: 0 };
-    const balances = await getAllCustomerCreditBalances();
-    let total = 0;
-    let count = 0;
-    for (const b of balances.values()) {
-      if (b > 0) {
-        total += b;
-        count++;
+  const customersOwingData = useCachedLiveQuery(
+    "dashboard-customers-owing",
+    canSeeCustomers ? "enabled" : "disabled",
+    async () => {
+      if (!canSeeCustomers) return { totalOwed: 0, debtorCount: 0 };
+      const balances = await getAllCustomerCreditBalances();
+      let total = 0;
+      let count = 0;
+      for (const b of balances.values()) {
+        if (b > 0) {
+          total += b;
+          count++;
+        }
       }
-    }
-    return { totalOwed: total, debtorCount: count };
-  }, [canSeeCustomers], { totalOwed: 0, debtorCount: 0 });
+      return { totalOwed: total, debtorCount: count };
+    },
+    [canSeeCustomers],
+    user.businessId,
+  ) ?? { totalOwed: 0, debtorCount: 0 };
 
   // Live query for email verification status
-  const localUser = useLiveQuery(() => tenantGet<import("@/lib/db").LocalUser>(db.localUsers, user.id), [user.id]);
+  const localUser = useCachedLiveQuery(
+    "dashboard-local-user",
+    user.id,
+    () => tenantGet<import("@/lib/db").LocalUser>(db.localUsers, user.id),
+    [user.id],
+    user.businessId,
+  );
   const showVerificationBanner =
     user.accountType === "BUSINESS_OWNER" && localUser !== undefined && !localUser?.emailVerified;
-    
+
+  const [animateInitialReveal] = useState(() => metrics === undefined);
+
   const netCashFlow = metrics
     ? (metrics.todaysCashSalesTotal - metrics.todaysExpensesTotal - metrics.todaysPurchasesTotal + metrics.todaysCreditCollected)
     : 0;
@@ -178,54 +192,48 @@ export default function DashboardPage() {
     const isWorker = user.accountType === "WORKER";
     const expectedKpiCount = isWorker ? (canSeeCustomers ? 2 : 1) : 4;
     return (
-      <div className="flex flex-col gap-3 pb-6 sm:pb-8">
+      <div data-dashboard-canvas="" className="financial-surfaces pb-6 sm:pb-8">
         <ScreenHeader title={dashboardTitle} hideBack={true} />
 
-        {/* Hero Focus Card Placeholder */}
-        <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-32 sm:h-34 bg-surface-container/60 shadow-xs">
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-4 w-28 rounded" />
-            <Skeleton className="h-5 w-16 rounded-full" />
-          </div>
-          <Skeleton className="h-8 w-44 rounded-lg my-1" />
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-3.5 w-24 rounded" />
-            <Skeleton className="h-3.5 w-18 rounded" />
-          </div>
-        </div>
-
-        {/* Quick Actions Dock Placeholder */}
-        <div className="grid grid-cols-4 gap-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 sm:h-18 rounded-2xl" />
-          ))}
-        </div>
-
-        {/* 2x2 KPI Grid Placeholder */}
-        <div className={`grid gap-2.5 sm:gap-3 ${expectedKpiCount === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-          {Array.from({ length: expectedKpiCount }).map((_, i) => (
-            <div
-              key={i}
-              className="h-24 sm:h-26 rounded-2xl p-3 bg-surface-container/60 flex flex-col justify-between"
-            >
+        <div data-dashboard-split="" className="dashboard-layout-grid">
+          <div className="dashboard-main-pane flex flex-col gap-3">
+            {/* Hero Focus Card Placeholder */}
+            <div className="rounded-[var(--radius-focus-block)] p-4 sm:p-5 flex flex-col justify-between h-36 sm:h-40 bg-dashboard-card shadow-elevation-1">
               <div className="flex items-center justify-between">
-                <Skeleton className="h-3.5 w-16 rounded" />
-                <Skeleton className="h-3.5 w-3.5 rounded-full" />
+                <Skeleton className="h-4 w-28 rounded" />
+                <Skeleton className="h-7 w-24 rounded-full" />
               </div>
-              <Skeleton className="h-6 w-24 rounded-md" />
-              <Skeleton className="h-3 w-14 rounded" />
+              <Skeleton className="h-9 w-44 rounded-lg my-1" />
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-3.5 w-32 rounded" />
+              </div>
             </div>
-          ))}
-        </div>
 
-        {/* Recent Activity Rows filling down the screen */}
-        <div className="rounded-2xl p-3 bg-surface-container/60 flex flex-col gap-2.5 mt-1">
-          <div className="flex items-center justify-between">
-            <Skeleton className="h-3.5 w-28 rounded" />
-            <Skeleton className="h-3.5 w-12 rounded" />
+            {/* 2x2 KPI Grid Placeholder */}
+            <div className={`grid gap-2.5 sm:gap-3 ${expectedKpiCount === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
+              {Array.from({ length: expectedKpiCount }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-28 sm:h-32 rounded-[var(--radius-card)] p-3 bg-dashboard-card shadow-elevation-1 flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-3.5 w-16 rounded" />
+                  </div>
+                  <Skeleton className="h-6 w-24 rounded-md" />
+                  <Skeleton className="h-3 w-14 rounded" />
+                </div>
+              ))}
+            </div>
           </div>
-          <Skeleton className="h-11 w-full rounded-xl" />
-          <Skeleton className="h-11 w-full rounded-xl" />
+
+          <aside aria-hidden className="dashboard-side-pane flex flex-col gap-3">
+            <div className="grid grid-cols-4 xl:grid-cols-2 gap-1.5 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 sm:h-18 rounded-[var(--radius-action)]" />
+              ))}
+            </div>
+            <Skeleton className="h-20 w-full rounded-2xl" />
+          </aside>
         </div>
       </div>
     );
@@ -233,7 +241,7 @@ export default function DashboardPage() {
 
   if (metrics.error) {
     return (
-      <div>
+      <div data-dashboard-canvas="">
         <ScreenHeader title={dashboardTitle} hideBack={true} />
         <ErrorState
           message="Couldn't load your home data from this device."
@@ -245,7 +253,7 @@ export default function DashboardPage() {
 
   if (!metrics.hasAnyProducts) {
     return (
-      <div className="flex flex-col flex-1 h-full min-h-0 justify-between">
+      <div data-dashboard-canvas="" className="flex flex-col flex-1 h-full min-h-0 justify-between">
         <ScreenHeader title={dashboardTitle} hideBack={true} />
         <EmptyState
           scene="shop"
@@ -261,7 +269,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div data-dashboard-canvas="" className="financial-surfaces pb-6 sm:pb-8">
+    <div data-dashboard-canvas="" className={`financial-surfaces pb-6 sm:pb-8 ${animateInitialReveal ? "animate-content-reveal" : ""}`}>
       <ScreenHeader title={dashboardTitle} hideBack={true} />
 
       {/* Email verification banner — shown only to owner until email confirmed */}

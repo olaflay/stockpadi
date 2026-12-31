@@ -16,5 +16,6 @@ export default defineConfig({
     // which reliably exceeds vitest's default 10s hook timeout on
     // CI-grade hardware.
     hookTimeout: 30000,
+    testTimeout: 30000,
   },
 });

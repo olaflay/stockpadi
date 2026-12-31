@@ -12,7 +12,6 @@ const PAGE_SIZE = 50;
 const CURSOR_DATASETS = new Set([
   "business_profile", "customers", "credit_movements", "branches", "categories",
   "products", "suppliers", "inventory", "sales", "expenses", "purchases", "sale_refunds",
-  "sale_refunds",
 ]);
 type TimestampPosition = { time: string; id: string };
 type InventoryPosition = { time: string; productId: string; branchId: string };

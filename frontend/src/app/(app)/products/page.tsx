@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import dynamic from "next/dynamic";
 import { Plus, Truck, Upload, MoreVertical, Pencil, Archive, RotateCcw, X, Camera } from "lucide-react";
 
@@ -41,6 +41,7 @@ import { searchProductsFuzzy } from "@/lib/fuzzy-search";
 import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
 import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
 import { ProductSidePanel, type ProductPanelMode } from "@/features/inventory/components/ProductSidePanel";
+import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
 
 type ProductFilter = "all" | "low-stock" | "best-sellers" | "expiring" | "archived";
 
@@ -113,6 +114,7 @@ export default function ProductsPage() {
   const [scanModeOpen, setScanModeOpen] = useState(false);
   const [receiptCaptureOpen, setReceiptCaptureOpen] = useState(false);
   const [receiptCaptureMode, setReceiptCaptureMode] = useState<"receipt" | "purchase-document">("receipt");
+  const [importModalOpen, setImportModalOpen] = useState(false);
   // Set only when the current query came from a barcode scan. The search
   // box matches name, SKU, or barcode, so the query alone cannot say which
   // field a "create this" action should prefill.
@@ -237,7 +239,7 @@ export default function ProductsPage() {
     longPressTriggeredRef.current = false;
   }, []);
 
-  const result = useLiveQuery(async () => {
+  const result = useCachedLiveQuery("products-list", `${filter}:${stockBranchKey}`, async () => {
     try {
       const products = await tenantArray<Product>(db.products.orderBy("name"));
       let lowStockIds = new Set<string>();
@@ -262,17 +264,19 @@ export default function ProductsPage() {
         error: err instanceof Error ? err.message : "Could not load products.",
       };
     }
-  }, [filter, stockBranchKey]);
+  }, [filter, stockBranchKey], user.businessId);
 
   // Consolidated stock across all branches (business-level view, matching the
   // filter chips which run with branchId null). One read of the ledger per
   // live-query refresh; the figures below are derived from it, never from a
   // mutable quantity field (see .agents/rules/offline-sync-and-ledger.md).
-  const stockByProduct = useLiveQuery(
+  const stockByProduct = useCachedLiveQuery(
+    "products-stock",
+    stockBranchKey,
     () => getStockByProduct(stockBranchScope),
     [stockBranchKey],
-    new Map<string, number>()
-  );
+    user.businessId,
+  ) ?? new Map<string, number>();
 
   const deferredQuery = useDeferredValue(debouncedQuery);
 
@@ -417,13 +421,14 @@ export default function ProductsPage() {
         />
         {canEditProducts && (
           <div className="mx-auto mt-3 w-full max-w-md text-center">
-            <Link
-              href="/products/import"
+            <button
+              type="button"
+              onClick={() => setImportModalOpen(true)}
               className="inline-flex min-h-[var(--touch-target-min)] items-center gap-2 rounded-[var(--radius-control)] px-4 text-[length:var(--font-size-body)] font-medium text-brand-accent hover:bg-brand-accent/10 transition-colors"
             >
               <Upload size={17} aria-hidden />
               Import products instead
-            </Link>
+            </button>
           </div>
         )}
       </div>
@@ -466,6 +471,7 @@ export default function ProductsPage() {
         ) : (
           emptyBlock
         )}
+        <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
       </div>
     );
   }
@@ -815,6 +821,7 @@ export default function ProductsPage() {
         !menuOpen &&
         !scanModeOpen &&
         !receiptCaptureOpen &&
+        !importModalOpen &&
         !actionProduct &&
         !showBulkConfirm &&
         !isKeyboardVisible &&
@@ -835,7 +842,7 @@ export default function ProductsPage() {
                 if (hasCapability(user, "RECEIVE_STOCK")) setScanModeOpen(true);
                 else setScanning(true);
               } }] : []),
-              ...(canEditProducts && result.products.length < PRODUCT_CAP ? [{ label: "Import products", icon: Upload, href: "/products/import" }] : []),
+              ...(canEditProducts && result.products.length < PRODUCT_CAP ? [{ label: "Import products", icon: Upload, onSelect: () => setImportModalOpen(true) }] : []),
               ...(hasCapability(user, "RECEIVE_STOCK") ? [{ label: "Restocks", icon: Truck, href: "/purchases" }] : []),
             ]}
           />
@@ -918,6 +925,8 @@ export default function ProductsPage() {
         cancelLabel="Cancel"
         variant={filter === "archived" ? "brand" : "danger"}
       />
+
+      <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense, useMemo, useDeferredValue } from
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import { db, type LocalBranch, type LocalCategory, type LocalCustomer } from "@/lib/db";
 import type { Product } from "@/types/product";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -167,19 +168,31 @@ function PosPageContent() {
     (selectedBranchId && accessibleBranches.some((branch) => branch.id === selectedBranchId) ? selectedBranchId : null) ??
     resolveDefaultBranch(accessibleBranches, user);
 
-  const stockByProduct = useLiveQuery(async () => {
-    if (!activeBranchId) return undefined;
-    return Object.fromEntries((await getStockByProduct(activeBranchId)).entries());
-  }, [activeBranchId]);
+  const stockByProduct = useCachedLiveQuery(
+    "pos-stock",
+    activeBranchId ?? "none",
+    async () => {
+      if (!activeBranchId) return undefined;
+      return Object.fromEntries((await getStockByProduct(activeBranchId)).entries());
+    },
+    [activeBranchId],
+    user.businessId,
+  );
 
-  const result = useLiveQuery(async () => {
-    try {
-      const products = await tenantArray<Product>(db.products.orderBy("name"));
-      return { products, error: null as string | null };
-    } catch (err) {
-      return { products: [], error: err instanceof Error ? err.message : "Could not load products." };
-    }
-  }, []);
+  const result = useCachedLiveQuery(
+    "pos-products",
+    "all",
+    async () => {
+      try {
+        const products = await tenantArray<Product>(db.products.orderBy("name"));
+        return { products, error: null as string | null };
+      } catch (err) {
+        return { products: [], error: err instanceof Error ? err.message : "Could not load products." };
+      }
+    },
+    [],
+    user.businessId,
+  );
 
   // Top sellers over the last 30 days, ranked by unit volume. Insertion order
   // of the returned Set is the rank order — see getBestSellingProductIds.

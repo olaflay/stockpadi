@@ -152,8 +152,12 @@ function rateLimitClientKey(request: Request, useBearer = true): string {
   // non-reversible fingerprint and never stored or logged.
   const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (useBearer && bearer) return `token:${createHash("sha256").update(bearer).digest("hex").slice(0, 24)}`;
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",", 1)[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown-client";
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for")?.split(",").at(-1)?.trim();
+  if (vercelForwarded) return vercelForwarded;
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return forwarded || "unknown-client";
 }
 
 function rateLimitResponse(request: Request, pathname: string): Response | null {
@@ -169,12 +173,18 @@ function rateLimitResponse(request: Request, pathname: string): Response | null 
     ? { startedAt: now, count: 0 }
     : current;
   bucket.count += 1;
+  rateLimitBuckets.delete(key);
   rateLimitBuckets.set(key, bucket);
 
   if (rateLimitBuckets.size > MAX_RATE_LIMIT_KEYS) {
     for (const [candidateKey, candidate] of rateLimitBuckets) {
       if (now - candidate.startedAt >= RATE_LIMIT_WINDOW_MS) rateLimitBuckets.delete(candidateKey);
       if (rateLimitBuckets.size <= MAX_RATE_LIMIT_KEYS) break;
+    }
+    while (rateLimitBuckets.size > MAX_RATE_LIMIT_KEYS) {
+      const oldestKey = rateLimitBuckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      rateLimitBuckets.delete(oldestKey);
     }
   }
 
@@ -194,7 +204,7 @@ export function resetRequestRateLimitForTests(): void {
 async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   if (!text) return {};
-  if (text.length > MAX_BODY_BYTES) {
+  if (Buffer.byteLength(text, "utf8") > MAX_BODY_BYTES) {
     throw new HttpError(413, "PAYLOAD_TOO_LARGE", `Request body must not exceed ${MAX_BODY_BYTES} bytes`);
   }
   try { return JSON.parse(text); }
@@ -342,10 +352,44 @@ export async function handleRequest(request: Request, pathnameOverride?: string)
 }
 
 async function nodeRequest(incoming: import("node:http").IncomingMessage) {
+  const declaredLength = Number(incoming.headers["content-length"] ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+    throw new HttpError(413, "PAYLOAD_TOO_LARGE", `Request body must not exceed ${MAX_BODY_BYTES} bytes`);
+  }
   const chunks: Buffer[] = [];
-  for await (const chunk of incoming) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  let totalBytes = 0;
+  await new Promise<void>((resolve, reject) => {
+    let overflowed = false;
+    incoming.on("data", (rawChunk: Buffer | string) => {
+      if (overflowed) return;
+      const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+      totalBytes += chunk.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        overflowed = true;
+        chunks.length = 0;
+        reject(new HttpError(413, "PAYLOAD_TOO_LARGE", `Request body must not exceed ${MAX_BODY_BYTES} bytes`));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    incoming.on("end", () => {
+      if (!overflowed) resolve();
+    });
+    incoming.on("error", (err) => {
+      if (!overflowed) reject(err);
+    });
+  });
   const body = chunks.length ? Buffer.concat(chunks).toString("utf8") : undefined;
-  return new Request(`http://${incoming.headers.host ?? "localhost"}${incoming.url ?? "/"}`, {
+  const rawHost = incoming.headers.host?.trim();
+  const host = rawHost && !/[\s/@\\]/.test(rawHost) ? rawHost : "localhost";
+  const path = incoming.url ?? "/";
+  let url: string;
+  try {
+    url = new URL(path, `http://${host}`).toString();
+  } catch {
+    url = new URL("/", "http://localhost").toString();
+  }
+  return new Request(url, {
     method: incoming.method,
     headers: incoming.headers as HeadersInit,
     ...(body === undefined ? {} : { body }),
@@ -354,9 +398,22 @@ async function nodeRequest(incoming: import("node:http").IncomingMessage) {
 
 export function createApp() {
   return async (incoming: import("node:http").IncomingMessage, response: import("node:http").ServerResponse) => {
-    const result = await handleRequest(await nodeRequest(incoming));
-    result.headers.forEach((value, key) => response.setHeader(key, value));
-    response.writeHead(result.status);
-    response.end(Buffer.from(await result.arrayBuffer()));
+    try {
+      const result = await handleRequest(await nodeRequest(incoming));
+      result.headers.forEach((value, key) => response.setHeader(key, value));
+      response.writeHead(result.status);
+      response.end(Buffer.from(await result.arrayBuffer()));
+    } catch (cause) {
+      const origin = typeof incoming.headers.origin === "string" ? incoming.headers.origin : undefined;
+      if (cause instanceof HttpError && cause.status === 413) {
+        response.setHeader("connection", "close");
+      }
+      const result = cause instanceof HttpError
+        ? jsonResponse(cause.status, { error: { code: cause.code, message: cause.message } }, origin)
+        : jsonResponse(500, { error: { code: "INTERNAL_ERROR", message: "Internal server error" } }, origin);
+      result.headers.forEach((value, key) => response.setHeader(key, value));
+      response.writeHead(result.status);
+      response.end(Buffer.from(await result.arrayBuffer()));
+    }
   };
 }

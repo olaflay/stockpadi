@@ -1,6 +1,7 @@
 "use client";
 
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
+import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { db } from "@/lib/db";
 import { getLowStockProductIds, getExpiringProductIds } from "@/features/inventory/product-insights";
 import { tenantArray } from "@/lib/local-tenant";
@@ -50,8 +51,10 @@ export function useDashboardMetrics(
   viewerId: string | null = null,
   allowedBranchIds: readonly string[] | null = null,
 ): DashboardMetrics | undefined {
+  const user = useCurrentUserOptional();
   const allowedKey = allowedBranchIds?.join(",") ?? "all";
-  return useLiveQuery(async () => {
+  const cacheSubKey = `${branchId ?? "all"}:${viewerId ?? "owner"}:${allowedKey}`;
+  return useCachedLiveQuery("dashboard-metrics", cacheSubKey, async () => {
     try {
       return await db.transaction(
         "r",
@@ -316,5 +319,5 @@ export function useDashboardMetrics(
         error: err instanceof Error ? err.message : "Could not read local data.",
       } satisfies DashboardMetrics;
     }
-  }, [branchId, viewerId, allowedKey]);
+  }, [branchId, viewerId, allowedKey], user?.businessId);
 }

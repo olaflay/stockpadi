@@ -21,6 +21,7 @@ import { hasCapability } from "@/features/auth/authorization";
 import { acquireOverlayScrollLock } from "@/components/ui/overlay-scroll-lock";
 import { useSheetDrag } from "@/components/ui/use-sheet-drag";
 import { useOnlineStatus } from "@/lib/use-online-status";
+import { handleImportProductsLinkClick } from "@/features/inventory/import-products-modal-trigger";
 
 interface MoreSheetModalProps {
   isOpen: boolean;
@@ -212,7 +213,13 @@ export function MoreSheetModal({ isOpen, onClose, activePath }: MoreSheetModalPr
                   key={item.href}
                   href={item.href}
                   prefetch={item.href === "/settings" && isOnline ? null : false}
-                  onClick={onClose}
+                  onClick={(event) => {
+                    if (item.href === "/more/import-catalog") {
+                      handleImportProductsLinkClick(event, onClose);
+                    } else {
+                      onClose();
+                    }
+                  }}
                   style={{ animationDelay: `${Math.min(idx * 18, 120)}ms` }}
                   className={`animate-more-tile-in min-w-0 flex flex-col items-center justify-center gap-2 rounded-[var(--radius-action)] p-2.5 sm:py-3 transition-[background-color,color,transform] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] text-center active:scale-[0.95] ${
                     isActive

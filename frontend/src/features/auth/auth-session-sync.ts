@@ -1,4 +1,5 @@
 import type { CurrentUser } from "@/features/auth/use-current-user";
+import { clearViewSnapshots } from "@/lib/view-snapshot-cache";
 
 export const AUTH_SESSION_SYNC_KEY = "auth-session-sync";
 
@@ -106,6 +107,7 @@ export function updateFastPathAuthUser(updates: Partial<CurrentUser>): void {
  * Clears the fast-path authentication session mirror upon explicit logout or expiry.
  */
 export function clearFastPathAuthSession(): void {
+  clearViewSnapshots();
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(AUTH_SESSION_SYNC_KEY);

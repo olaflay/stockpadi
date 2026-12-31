@@ -85,12 +85,19 @@ describe("product page action hierarchy", () => {
     expect(searchContainer?.className).not.toContain("border");
     expect(manageButton.className).not.toContain("border");
     expect(screen.queryByRole("link", { name: "Add product" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Import products" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Import products" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Product actions" }));
     expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", "/products/new");
-    expect(screen.getByRole("link", { name: "Import products" })).toHaveAttribute("href", "/products/import");
+    expect(screen.getByRole("button", { name: "Import products" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Restocks" })).toHaveAttribute("href", "/purchases");
+
+    fireEvent.click(screen.getByRole("button", { name: "Import products" }));
+    expect(screen.getByRole("dialog", { name: "Import products" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close import products" }));
+    expect(screen.queryByRole("dialog", { name: "Import products" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Product actions" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Scan" }));
     expect(screen.getByRole("dialog", { name: "Choose what to scan" })).toBeInTheDocument();

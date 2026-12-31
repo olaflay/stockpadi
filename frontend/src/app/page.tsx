@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DatabaseZap } from "lucide-react";
+import { DatabaseZap, Store } from "lucide-react";
 import { StateCard } from "@/components/ui/StateCard";
 import { getBrandingConfig } from "@/config/branding";
+import { readFastPathAuthSession } from "@/features/auth/auth-session-sync";
 import { openStartupDestination, recoverStartupWorkspace, resolveStartupDestination, withStartupTimeout } from "@/features/auth/startup-route";
 
 type StartupState = "opening" | "recovering" | "blocked";
@@ -20,15 +21,36 @@ const HYDRATION_WATCHDOG = `
   }, 7000);
 `;
 
+function predictStartupDestination(): string {
+  const fastPath = readFastPathAuthSession();
+  if (!fastPath) return "/dashboard";
+  if (fastPath.user.accountType === "ADMIN") return "/admin";
+  if (fastPath.user.accountType === "BUSINESS_OWNER" && fastPath.user.businessStatus === "verified" && !fastPath.user.emailVerified) {
+    return "/verify-email";
+  }
+  return "/dashboard";
+}
+
 /** Routes into onboarding or straight to the dashboard based on local state, no network round trip. */
 export default function Home() {
-  const { replace } = useRouter();
+  const { prefetch, replace } = useRouter();
   const branding = getBrandingConfig();
   const [startupState, setStartupState] = useState<StartupState>("opening");
   const startupRead = useRef<ReturnType<typeof resolveStartupDestination> | null>(null);
 
   useEffect(() => {
     (window as typeof window & { __stockpadiStartupHydrated?: boolean }).__stockpadiStartupHydrated = true;
+
+    // Warm the predicted destination bundle in parallel with the local Dexie lookup so the
+    // transition into the workspace renders without a JS chunk waterfall.
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      const connection = typeof navigator === "undefined" ? undefined :
+        (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (!connection?.saveData && !connection?.effectiveType?.endsWith("2g") && typeof prefetch === "function") {
+        prefetch(predictStartupDestination());
+      }
+    }
+
     const initialRead = startupRead.current ??= withStartupTimeout(resolveStartupDestination());
     let cancelled = false;
 
@@ -61,7 +83,7 @@ export default function Home() {
 
     void openWorkspace();
     return () => { cancelled = true; };
-  }, [replace]);
+  }, [prefetch, replace]);
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface px-6 py-8 text-center">
@@ -76,8 +98,14 @@ export default function Home() {
           secondaryAction={{ label: "Recovery help", onClick: () => replace("/offline") }}
         />
       ) : (
-        <section data-startup-loading className="w-full max-w-sm">
-          <h1 role="status" className="text-title-lg font-bold text-on-surface">
+        <section data-startup-loading className="animate-content-reveal flex w-full max-w-sm flex-col items-center">
+          <span
+            aria-hidden
+            className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-container text-on-brand-container shadow-elevation-1"
+          >
+            <Store size={26} />
+          </span>
+          <h1 role="status" className="text-title-lg font-bold tracking-tight text-on-surface">
             {startupState === "recovering" ? "Still opening…" : `Opening ${branding.businessName}…`}
           </h1>
           <div aria-hidden className="mx-auto mt-4 h-1 w-32 overflow-hidden rounded-full bg-brand-accent/15">

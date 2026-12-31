@@ -70,7 +70,7 @@ const HEADER_ALIASES: Record<ImportHeader, readonly string[]> = {
   sku: ["sku", "productSku", "product_sku", "product code", "item code"],
   barcode: ["barcode", "bar_code", "bar code", "ean", "upc", "gtin"],
   costPrice: ["costPrice", "cost_price", "cost price", "cost", "buying price", "buy price", "purchase price", "unit cost", "wholesale price"],
-  sellPrice: ["sellPrice", "sell_price", "sell price", "sale price", "retail price", "unit price", "price"],
+  sellPrice: ["sellPrice", "sell_price", "sell price", "selling price", "sale price", "retail price", "unit price", "price"],
   unitLabel: ["unitLabel", "unit_label", "unit", "uom", "unit of measure"],
   lowStockThreshold: ["lowStockThreshold", "low_stock_threshold", "low stock threshold", "low stock alert", "low-stock alert", "low stock", "reorder level", "min stock", "minimum stock"],
   expiryTracking: ["expiryTracking", "expiry_tracking", "expiry tracking", "track expiry"],

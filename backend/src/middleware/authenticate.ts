@@ -19,6 +19,6 @@ export async function authenticateRequest(request: Request): Promise<Authenticat
     logger.warn("authentication failed", { reason: error?.message ?? "invalid_user" });
     throw new HttpError(401, "UNAUTHENTICATED", "Invalid or expired session");
   }
-  logger.info("request authenticated", { userId: data.user.id, email: data.user.email });
+  logger.info("request authenticated", { userId: data.user.id });
   return { user: data.user, accessToken: token };
 }

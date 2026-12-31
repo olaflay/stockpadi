@@ -34,9 +34,10 @@ export default function RegisterCallbackPage() {
       try {
         const context = await callBackend<{ accountState?: string; businessStatus?: string; profile: { id: string; full_name: string; role: string; account_type: "ADMIN" | "BUSINESS_OWNER" | "WORKER"; is_active: boolean; email_verified?: boolean }; permissions?: string[]; branchIds?: string[]; businessId?: string }>("account-context", {});
         const profile = context.profile;
+        if (context.businessId) await setLocalBusinessId(context.businessId);
         await db.localUsers.put({ id: profile.id, businessId: context.businessId, branchIds: context.branchIds ?? [], fullName: profile.full_name, accountType: profile.account_type, permissions: context.permissions ?? [], isActive: profile.is_active, emailVerified: profile.email_verified ?? false, businessStatus: context.businessStatus, updatedAt: new Date().toISOString() });
         await startSession(profile.id);
-        router.replace(profile.account_type === "ADMIN" ? "/admin" : profile.account_type === "WORKER" ? "/work" : context.accountState === "EMAIL_VERIFIED_PENDING_ADMIN" ? "/pending-approval" : "/dashboard");
+        router.replace(profile.account_type === "ADMIN" ? "/admin" : profile.account_type === "WORKER" ? "/dashboard" : context.accountState === "REGISTERED_UNVERIFIED" ? "/verify-email" : context.accountState === "EMAIL_VERIFIED_PENDING_ADMIN" || context.accountState === "PENDING_ADMIN_APPROVAL" ? "/pending-approval" : "/dashboard");
         return;
       } catch {
         setLoading(false);

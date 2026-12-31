@@ -287,91 +287,90 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   if (!activeUser) {
+    const isDashboardPath = pathname === "/dashboard" || pathname === "/business" || pathname === "/work";
     return (
-      <div className="flex h-dvh max-h-dvh w-full max-w-full flex-col overflow-hidden bg-surface select-none">
+      <div className="app-shell flex h-[var(--app-visible-height,100dvh)] max-h-dvh w-full max-w-full flex-col overflow-hidden bg-surface select-none">
         <header
-          className="safe-area-top flex w-full flex-col bg-surface-container-low"
+          className="sticky top-0 z-40 flex w-full flex-col bg-[var(--color-app-header)]"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
           aria-hidden
         >
-          <div className="mx-auto flex min-h-[var(--touch-target-min)] w-full max-w-xl items-center justify-between px-4 sm:px-6 md:max-w-2xl">
-            <div className="flex items-center gap-2">
-              <Skeleton className="size-8 rounded-full" />
-              <Skeleton className="h-4.5 w-24 rounded-md" />
+          <div className="mx-auto flex min-h-16 w-full max-w-[var(--shell-content-max)] items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-8 w-8 rounded-full" />
+              <Skeleton className="h-5 w-28 rounded-md" />
             </div>
-            <Skeleton className="h-5 w-16 rounded-full" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-7 w-7 rounded-full" />
+              <Skeleton className="h-7 w-7 rounded-full" />
+            </div>
           </div>
         </header>
 
-        {/* Main content body filled across the viewport */}
-        <main className="min-w-0 flex-1 flex flex-col overflow-y-auto px-4 sm:px-6 pt-2 sm:pt-2.5 w-full max-w-xl md:max-w-2xl mx-auto gap-3 pb-18 sm:pb-20">
-
-          {/* Hero Sales Card Placeholder — borderless tonal silhouette */}
-          <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-32 sm:h-34 bg-surface-container/60 shadow-xs">
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-4 w-28 rounded" />
-              <Skeleton className="h-5 w-16 rounded-full" />
-            </div>
-            <Skeleton className="h-8 w-44 rounded-lg my-1" />
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-3.5 w-24 rounded" />
-              <Skeleton className="h-3.5 w-18 rounded" />
-            </div>
-          </div>
-
-          {/* Quick Actions Dock Placeholder */}
-          <div className="grid grid-cols-4 gap-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 sm:h-18 rounded-2xl" />
-            ))}
-          </div>
-
-          {/* 2x2 KPI Grid Placeholder — borderless tonal silhouette */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-24 sm:h-26 rounded-2xl p-3 bg-surface-container/60 flex flex-col justify-between"
-              >
-                <div className="flex items-center justify-between">
-                  <Skeleton className="h-3.5 w-16 rounded" />
-                  <Skeleton className="h-3.5 w-3.5 rounded-full" />
+        <main className="app-shell-main relative z-20 mx-auto flex min-h-0 min-w-0 w-full max-w-[var(--shell-content-max)] flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+6rem)] sm:px-6 sm:pt-2.5">
+          {isDashboardPath ? (
+            <div data-dashboard-canvas="" className="financial-surfaces flex flex-col gap-3">
+              <div data-dashboard-split="" className="dashboard-layout-grid">
+                <div className="dashboard-main-pane flex flex-col gap-3">
+                  <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-36 sm:h-40 bg-dashboard-card shadow-elevation-1">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-4 w-28 rounded" />
+                      <Skeleton className="h-7 w-24 rounded-full" />
+                    </div>
+                    <Skeleton className="h-9 w-44 rounded-lg my-1" />
+                    <Skeleton className="h-3.5 w-32 rounded" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-28 sm:h-32 rounded-[var(--radius-card)] p-3 bg-dashboard-card shadow-elevation-1 flex flex-col justify-between">
+                        <Skeleton className="h-3.5 w-16 rounded" />
+                        <Skeleton className="h-6 w-24 rounded-md" />
+                        <Skeleton className="h-3 w-14 rounded" />
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <Skeleton className="h-6 w-24 rounded-md" />
-                <Skeleton className="h-3 w-14 rounded" />
+                <div className="dashboard-side-pane flex flex-col gap-3">
+                  <div className="grid grid-cols-4 xl:grid-cols-2 gap-1.5 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1.5">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <Skeleton key={i} className="h-16 sm:h-18 rounded-[var(--radius-action)]" />
+                    ))}
+                  </div>
+                  <Skeleton className="h-20 w-full rounded-2xl" />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-28 w-full rounded-3xl" />
+              <div className="flex gap-2">
+                <Skeleton className="h-9 w-24 rounded-full" />
+                <Skeleton className="h-9 w-24 rounded-full" />
+                <Skeleton className="h-9 w-24 rounded-full" />
+              </div>
+              <div className="rounded-3xl bg-surface-container/60 p-4 flex flex-col gap-3">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+            </div>
+          )}
+        </main>
+
+        <nav
+          data-bottom-nav
+          className="app-nav fixed bottom-0 left-0 right-0 z-[var(--z-bottom-nav)] flex bg-surface-container"
+          style={{ paddingBottom: "max(0.35rem, calc(env(safe-area-inset-bottom, 0px) + 0.15rem))" }}
+          aria-hidden
+        >
+          <div className="app-nav-primary flex flex-1 items-stretch">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="app-nav-item flex min-h-[var(--touch-target-min)] flex-1 flex-col items-center justify-center gap-0.5 py-1">
+                <Skeleton className="app-nav-pill h-7 w-12 sm:w-14 rounded-full" />
+                <Skeleton className="app-nav-label h-2.5 w-8 rounded" />
               </div>
             ))}
           </div>
-
-          {/* Lower Recent Activity Placeholder — borderless tonal silhouette */}
-          <div className="rounded-2xl p-3 bg-surface-container/60 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-3.5 w-28 rounded" />
-              <Skeleton className="h-3.5 w-12 rounded" />
-            </div>
-            <Skeleton className="h-11 w-full rounded-xl" />
-            <Skeleton className="h-11 w-full rounded-xl" />
-          </div>
-        </main>
-
-        {/* Bottom Navigation Dock Placeholder */}
-        <nav
-          className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around border-t border-border/40 bg-surface-container px-2 py-1 after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface-container after:pointer-events-none"
-          style={{
-            paddingBottom: "max(0.35rem, calc(env(safe-area-inset-bottom, 0px) + 0.15rem))",
-          }}
-          aria-hidden
-        >
-          {/* Downward background extension: permanently blankets the chin and overscroll area behind the home indicator */}
-          <div
-            aria-hidden
-            className="absolute top-full inset-x-0 h-32 bg-surface-container pointer-events-none"
-          />
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex min-h-[42px] flex-1 flex-col items-center justify-center gap-0.5 py-1">
-              <Skeleton className="h-7 w-12 sm:w-14 rounded-full" />
-              <Skeleton className="h-2.5 w-8 rounded" />
-            </div>
-          ))}
         </nav>
       </div>
     );

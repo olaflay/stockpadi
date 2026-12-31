@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db, type LocalBusinessProfile, type CustomerCreditMovement } from "@/lib/db";
 import { getLowStockProductIds } from "@/features/inventory/product-insights";
@@ -117,7 +117,8 @@ export function useReportsData(initialPeriod: Period = "today") {
   const cancelledRef = useRef(false);
 
   /* ---- Local Dexie live queries (instant render, <16ms) ---- */
-  const localData = useLiveQuery(async (): Promise<LocalReportData> => {
+  const reportSubKey = `${period}:${customRange?.start ?? ""}:${customRange?.end ?? ""}:${allowedBranchKey}`;
+  const localData = useCachedLiveQuery("reports-local", reportSubKey, async (): Promise<LocalReportData> => {
     try {
       const bounds = getPeriodBoundsIso(period, new Date(), customRange);
       const [allSales, rawSales, products, profile, rawExpenses, rawPurchases, rawCredit, rawRefunds] = await Promise.all([
@@ -206,7 +207,7 @@ export function useReportsData(initialPeriod: Period = "today") {
         error: err instanceof Error ? err.message : "Could not load report data.",
       };
     }
-  }, [period, customRange, allowedBranchKey]);
+  }, [period, customRange, allowedBranchKey], user?.businessId);
 
   /* ---- Background async revalidation (fires only when online, non-blocking) ---- */
   useEffect(() => {

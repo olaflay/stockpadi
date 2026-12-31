@@ -58,6 +58,11 @@ describe("More Page — Operations & Settings Hub", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Record expense or delivery" }));
     expect(screen.getByRole("dialog", { name: "Record expense or delivery" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Product imports/i }));
+    expect(screen.getByRole("dialog", { name: "Import products" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close import products" }));
+    expect(screen.queryByRole("dialog", { name: "Import products" })).not.toBeInTheDocument();
   });
 
   it("scopes worker visibility to permitted operations and hides owner-only settings", async () => {

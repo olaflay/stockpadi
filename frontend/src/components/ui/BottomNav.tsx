@@ -9,6 +9,7 @@ import { useCurrentUser } from "@/features/auth/use-current-user";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { isNavAllowedOnRoute, useNavigation } from "@/components/ui/NavigationContext";
 import { MoreSheetModal } from "@/components/ui/MoreSheetModal";
+import { handleImportProductsLinkClick } from "@/features/inventory/import-products-modal-trigger";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import {
@@ -318,7 +319,13 @@ export function BottomNav() {
                     href={item.href}
                     prefetch={canPrefetch ? null : false}
                     title={item.label}
-                    onClick={closeOverlayOnNavigate}
+                    onClick={(event) => {
+                      if (item.key === "import-catalog") {
+                        handleImportProductsLinkClick(event, closeOverlayOnNavigate);
+                      } else {
+                        closeOverlayOnNavigate();
+                      }
+                    }}
                     aria-current={active ? "page" : undefined}
                     className={`app-nav-subitem flex min-h-10 items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors ${
                       active
@@ -387,7 +394,13 @@ export function BottomNav() {
                         href={item.href}
                         role="menuitem"
                         prefetch={canPrefetch ? null : false}
-                        onClick={closeOverlayOnNavigate}
+                        onClick={(event) => {
+                          if (item.key === "import-catalog") {
+                            handleImportProductsLinkClick(event, closeOverlayOnNavigate);
+                          } else {
+                            closeOverlayOnNavigate();
+                          }
+                        }}
                         className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
                           active
                             ? "bg-brand-container font-semibold text-on-brand-container"

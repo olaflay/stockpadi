@@ -83,6 +83,7 @@ export async function sendMail(options: MailOptions): Promise<void> {
 
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         "accept": "application/json",
         "api-key": brevoApiKey,

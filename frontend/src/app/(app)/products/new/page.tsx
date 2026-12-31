@@ -1,8 +1,7 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Upload, Check } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -14,11 +13,13 @@ import { formatCurrency } from "@/lib/format";
 import { hasCapability } from "@/features/auth/authorization";
 import { useNewProductForm } from "@/features/inventory/use-new-product-form";
 import { NewProductForm } from "@/features/inventory/components/NewProductForm";
+import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
 
 function NewProductContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isSplitView = useMediaQuery("(min-width: 840px)");
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const prefillName = searchParams.get("name") || undefined;
   const prefillBarcode = searchParams.get("barcode") || undefined;
 
@@ -94,13 +95,14 @@ function NewProductContent() {
       />
       <div className="mb-3 flex items-center justify-between gap-2 rounded-xl bg-surface-container-low px-3.5 py-1.5 text-xs">
         <span className="text-on-surface-muted truncate">Adding many products?</span>
-        <Link
-          href="/products/import"
+        <button
+          type="button"
+          onClick={() => setImportModalOpen(true)}
           className="inline-flex items-center gap-1.5 font-semibold text-brand-accent hover:underline shrink-0 py-0.5 px-1.5 rounded"
         >
           <Upload size={13} aria-hidden />
           Import instead
-        </Link>
+        </button>
       </div>
       <NewProductForm
         onSubmit={onSubmit}
@@ -188,6 +190,12 @@ function NewProductContent() {
           </div>
         </Modal>
       )}
+
+      <ImportProductsModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImported={() => router.replace("/products")}
+      />
     </div>
   );
 }

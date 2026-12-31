@@ -17,6 +17,7 @@ import { useCurrentUser } from "@/features/auth/use-current-user";
 import { useIsStandalone, openInstallPrompt } from "@/lib/pwa-install";
 import { acquireOverlayScrollLock } from "@/components/ui/overlay-scroll-lock";
 import { getSecondaryNavSections, getShellPrefix } from "@/components/ui/navigation-registry";
+import { handleImportProductsLinkClick } from "@/features/inventory/import-products-modal-trigger";
 
 export function SideDrawer() {
   const { isOpen, closeDrawer } = useSideDrawer();
@@ -162,7 +163,13 @@ export function SideDrawer() {
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={closeDrawer}
+                      onClick={(event) => {
+                        if (item.key === "import-catalog") {
+                          handleImportProductsLinkClick(event, closeDrawer);
+                        } else {
+                          closeDrawer();
+                        }
+                      }}
                       prefetch={false}
                       className={`flex min-h-[var(--touch-target-min)] items-center gap-3 rounded-xl px-3.5 py-2 text-[length:var(--font-size-body)] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors ${
                         isActive

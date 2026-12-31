@@ -27,6 +27,7 @@ import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user
 import { hasCapability } from "@/features/auth/authorization";
 import { signOut } from "@/features/auth/logout";
 import { AddExpenseSheet } from "@/features/expenses/components/AddExpenseSheet";
+import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
 
 /**
  * The More Page — Streamlined operations & store management cockpit.
@@ -43,6 +44,7 @@ export default function MorePage() {
   const branding = getBrandingConfig();
   const isOwnerOrAdmin = hasAccountType(user, ["BUSINESS_OWNER", "ADMIN"]);
   const [isOutflowOpen, setIsOutflowOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
 
   const businessProfile = useLiveQuery(
     () => getActiveBusinessProfile(),
@@ -180,8 +182,7 @@ export default function MorePage() {
               tone="neutral"
               label="Product imports"
               description="Bulk upload or download products via Excel / CSV"
-              href="/more/import-catalog"
-              prefetch={false}
+              onClick={() => setIsImportOpen(true)}
             />
           )}
         </div>
@@ -227,6 +228,11 @@ export default function MorePage() {
       </button>
 
       <AddExpenseSheet isOpen={isOutflowOpen} onClose={() => setIsOutflowOpen(false)} />
+      <ImportProductsModal
+        isOpen={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={() => router.push("/products")}
+      />
     </div>
   );
 }

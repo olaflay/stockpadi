@@ -55,7 +55,7 @@ describe("Vercel backend adapter", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ build: "local", minClient: "0.1.0" });
     expect(response.headers.get("x-min-client-version")).toBe("0.1.0");
-  });
+  }, 15000);
 
   it("loads the application router for non-health routes", async () => {
     const baseUrl = await startVercelHandler();

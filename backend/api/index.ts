@@ -8,8 +8,12 @@ function compatibilityHeaders(): Record<string, string> {
   };
 }
 
+let cachedHandler: ((request: IncomingMessage, response: ServerResponse) => Promise<void>) | undefined;
+
 export function restorePublicUrl(request: Pick<IncomingMessage, "headers" | "url">) {
-  const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
+  const rawHost = typeof request.headers.host === "string" ? request.headers.host.trim() : "";
+  const host = rawHost && !/[\s/@\\]/.test(rawHost) ? rawHost : "localhost";
+  const url = new URL(request.url ?? "/", `http://${host}`);
   const rewrittenPath = url.searchParams.get("__path");
   if (rewrittenPath === null) return url.pathname;
 
@@ -45,8 +49,11 @@ export default async function handler(request: IncomingMessage, response: Server
   }
 
   try {
-    const { createApp } = await import("../src/app.js");
-    await createApp()(request, response);
+    if (!cachedHandler) {
+      const { createApp } = await import("../src/app.js");
+      cachedHandler = createApp();
+    }
+    await cachedHandler(request, response);
   } catch (cause) {
     console.error("backend function bootstrap failed", cause);
     if (response.headersSent) return response.end();

@@ -4,17 +4,20 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, ChevronLeft, Bell } from "lucide-react";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
+import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { useSideDrawer } from "@/components/ui/DrawerContext";
 import { useAlertBadgeCount } from "@/features/alerts/use-alert-center";
 import { SyncIndicator } from "@/components/ui/SyncIndicator";
-import { db } from "@/lib/db";
+import { db, type LocalBranch } from "@/lib/db";
 import { getBrandingConfig } from "@/config/branding";
 import { tenantArray } from "@/lib/local-tenant";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { hasAppBackHistory } from "@/lib/app-history";
 import { useAppScreenHeader } from "./ScreenHeaderContext";
+
+const EMPTY_BRANCHES: LocalBranch[] = [];
 
 const TITLE_PATTERNS: readonly [string, string][] = [
   ["/pos", "Sell"],
@@ -100,6 +103,7 @@ function isSubPage(pathname: string): boolean {
  * Unifies mobile navigation hierarchy and eliminates redundant secondary headers.
  */
 export function TopStoreHeader() {
+  const currentUser = useCurrentUserOptional();
   const { openDrawer } = useSideDrawer();
   const pathname = usePathname();
   const router = useRouter();
@@ -136,16 +140,24 @@ export function TopStoreHeader() {
     window.addEventListener("products-search-display", onSearchDisplay);
     return () => window.removeEventListener("products-search-display", onSearchDisplay);
   }, []);
-  const businessProfile = useLiveQuery(
+  const businessProfile = useCachedLiveQuery(
+    "header-business-profile",
+    isDashboard ? "active" : "inactive",
     async () => isDashboard ? getActiveBusinessProfile() : undefined,
     [isDashboard],
+    currentUser?.businessId,
   );
-  const dashboardBranches = useLiveQuery(
-    () => isDashboard ? tenantArray(db.branches) : Promise.resolve([]),
+  const dashboardBranches = useCachedLiveQuery(
+    "header-branches",
+    isDashboard ? "active" : "inactive",
+    () => isDashboard ? tenantArray(db.branches) : Promise.resolve(EMPTY_BRANCHES),
     [isDashboard],
-    [],
-  );
-  const selectedBranchName = dashboardBranches?.find((branch) => branch.id === selectedDashboardBranchId)?.name;
+    currentUser?.businessId,
+    EMPTY_BRANCHES,
+  ) ?? EMPTY_BRANCHES;
+  const selectedBranchName = Array.isArray(dashboardBranches)
+    ? dashboardBranches.find((branch) => branch.id === selectedDashboardBranchId)?.name
+    : undefined;
   const pageTitle = screen?.title ?? (isDashboard
     ? selectedBranchName?.trim() || businessProfile?.name?.trim() || getBrandingConfig().businessName
     : getPageTitle(pathname));

@@ -6,6 +6,8 @@
  */
 import nodemailer from "nodemailer";
 
+const MAIL_REQUEST_TIMEOUT_MS = 15_000;
+
 export interface SendEmailInput {
   to: string;
   subject: string;
@@ -147,6 +149,7 @@ async function sendViaBrevoApi(input: SendEmailInput, sender: { name: string; em
 
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
+    signal: AbortSignal.timeout(MAIL_REQUEST_TIMEOUT_MS),
     headers: {
       "accept": "application/json",
       "api-key": apiKey,
@@ -193,15 +196,16 @@ export async function sendEmail(input: SendEmailInput) {
     throw new Error(`Email sending failed: ${configStatus.details}`);
   }
 
-  const fromFormatted = input.from || `${sender.name} <${sender.email}>`;
+  const fromAddress = input.from || { name: sender.name, address: sender.email };
 
   try {
     return await transporter.sendMail({
-      from: fromFormatted,
+      from: fromAddress,
       to: input.to,
       subject: input.subject,
       text: input.text,
       html: input.html,
+      signal: AbortSignal.timeout(MAIL_REQUEST_TIMEOUT_MS),
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
     });
   } catch (error) {

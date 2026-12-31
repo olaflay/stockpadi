@@ -466,6 +466,42 @@ html {
 @keyframes page-crossfade {
   from {
     opacity: 0;
+    transform: scale(0.985) translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes page-slide-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes page-slide-back {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes content-reveal {
+  from {
+    opacity: 0;
   }
 
   to {
@@ -474,7 +510,20 @@ html {
 }
 
 .animate-page-crossfade {
-  animation: page-crossfade 160ms var(--easing-standard) both;
+  animation: page-crossfade var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
+  will-change: transform, opacity;
+}
+
+.animate-page-crossfade[data-transition="forward"] {
+  animation-name: page-slide-forward;
+}
+
+.animate-page-crossfade[data-transition="back"] {
+  animation-name: page-slide-back;
+}
+
+.animate-content-reveal {
+  animation: content-reveal var(--motion-duration-short) var(--easing-standard) both;
 }
 
 /* Number "recount" pop — reaffirms a register change on the quantity badge,
@@ -597,6 +646,39 @@ html {
 .animate-dialog-pop {
   animation: dialog-pop var(--motion-duration-medium) var(--easing-emphasized-decelerate) both;
   will-change: transform, opacity;
+}
+
+@keyframes bottom-modal-in {
+  from {
+    opacity: 0.96;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sidebar-modal-in {
+  from {
+    opacity: 0.96;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-adaptive-import-modal {
+  animation: bottom-modal-in var(--motion-duration-sheet) var(--easing-sheet) backwards;
+  will-change: transform, opacity;
+}
+
+@media (min-width: 1200px) {
+  .animate-adaptive-import-modal {
+    animation-name: sidebar-modal-in;
+  }
 }
 
 @keyframes clay-bob {
@@ -722,6 +804,7 @@ button:focus-visible,
   .animate-onboarding-step-in,
   .tour-target-highlight,
   .animate-page-crossfade,
+  .animate-content-reveal,
   .animate-nav-icon-morph,
   .animate-modal-scrim-in,
   .animate-sheet-up,
@@ -882,6 +965,12 @@ body:has(input:focus, textarea:focus) [data-install-banner] {
 
 .dashboard-art-glow::before { content: ""; position: absolute; inset: 18% 10% 2%; z-index: 0; border-radius: 50%; background: radial-gradient(ellipse, var(--color-secondary-container) 0%, transparent 72%); filter: blur(12px); opacity: .72; pointer-events: none; }
 .dashboard-art-glow > img { position: relative; z-index: 1; }
+
+/* Smoothly transition shell canvas color when navigating to or from Home. */
+div:has(> main),
+main.app-shell-main {
+  transition: background-color var(--motion-duration-short) var(--easing-standard);
+}
 
 /* Keep the dashboard's tonal canvas edge-to-edge across shell aliases without shifting other screens. */
 div:has(> main [data-dashboard-canvas]),

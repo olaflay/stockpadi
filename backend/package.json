@@ -8,10 +8,10 @@
     "node": "24.x"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.112.2",
-    "@types/nodemailer": "^8.0.1",
-    "nodemailer": "^9.0.5",
-    "pg": "^8.23.0"
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/nodemailer": "^8.0.2",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1"
   },
   "scripts": {
     "prebuild": "node scripts/prepare-contracts.mjs",
@@ -31,10 +31,10 @@
     "db:verify": "node --env-file=.env scripts/verify-migrations.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.4",
+    "@electric-sql/pglite": "^0.5.17",
     "@types/node": "^20",
-    "@types/pg": "^8.21.0",
+    "@types/pg": "^8.23.1",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }

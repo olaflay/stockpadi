@@ -199,17 +199,33 @@ describe("parseProductFile", () => {
     ]));
   });
 
+  it("accepts the 'Selling price' column-guide header alias", async () => {
+    const result = await parseProductFile(csvWithHeaders(
+      ["Product name", "Cost price", "Selling price", "Opening stock", "Unit"],
+      [["Milk 1L", "1200", "1500", "5", "pack"]],
+    ));
+    expect(result.errors).toEqual([]);
+    expect(result.validRows).toHaveLength(1);
+    expect(result.validRows[0].data).toMatchObject({
+      name: "Milk 1L",
+      costPrice: 1200,
+      sellPrice: 1500,
+      unitLabel: "pack",
+    });
+    expect(result.validRows[0].initialStockQty).toBe(5);
+  });
+
   it("suggests the canonical header for a misspelling", async () => {
     const result = await parseProductFile(csvWithHeaders(
-      ["name", "costPrice", "sellingPrice"],
+      ["name", "costPrice", "sellPric"],
       [["Rice", "100", "150"]],
     ));
-    expect(result.errors.map((error) => error.message).join(" ")).toContain("Unknown column 'sellingPrice'. Did you mean 'sellPrice'?");
+    expect(result.errors.map((error) => error.message).join(" ")).toContain("Unknown column 'sellPric'. Did you mean 'sellPrice'?");
     expect(result.errors.some((error) => error.message.includes("No recognized product columns"))).toBe(false);
   });
 
   it("does not silently accept a file with no recognized columns", async () => {
-    const result = await parseProductFile(csvWithHeaders(["product", "sellingPrice"], [["Rice", "150"]]));
+    const result = await parseProductFile(csvWithHeaders(["product", "retailAmount"], [["Rice", "150"]]));
     expect(result.validRows).toHaveLength(0);
     expect(result.errors.map((error) => error.message).join(" ")).toContain("No recognized product columns");
   });

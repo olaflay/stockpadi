@@ -8,6 +8,9 @@ import { getSupabase } from "@/lib/supabase";
 import { db } from "@/lib/db";
 import { setLocalBusinessId } from "@/lib/local-tenant";
 import { startSession } from "@/features/auth/session";
+import type { CurrentUser } from "@/features/auth/use-current-user";
+import { WORKER_CAPABILITIES, type WorkerCapability } from "@/features/auth/authorization";
+import { resolvePostLoginDestination } from "@/features/onboarding/post-approval-route";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BackendError, callBackend } from "@/features/auth/backend-client";
 
@@ -38,15 +41,38 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      type Profile = { id: string; full_name: string; role: string; is_active: boolean; account_type?: "ADMIN" | "BUSINESS_OWNER" | "WORKER" };
+      type Profile = {
+        id: string;
+        full_name: string;
+        role: string;
+        is_active: boolean;
+        account_type?: "ADMIN" | "BUSINESS_OWNER" | "WORKER";
+        email_verified?: boolean;
+      };
       let profile: Profile | null = null;
-      let permissions: string[] = [];
+      let accountType: "ADMIN" | "BUSINESS_OWNER" | "WORKER" = "WORKER";
+      let accountState: string | undefined;
+      let businessStatus: string | undefined;
+      let permissions: WorkerCapability[] = [];
       let branchIds: string[] = [];
       let businessId: string | undefined;
       try {
-        const context = await callBackend<{ profile: Profile; permissions?: string[]; branchIds?: string[]; businessId?: string }>("account-context", {});
+        const context = await callBackend<{
+          accountType?: "ADMIN" | "BUSINESS_OWNER" | "WORKER";
+          accountState?: string;
+          businessStatus?: string;
+          profile: Profile;
+          permissions?: string[];
+          branchIds?: string[];
+          businessId?: string;
+        }>("account-context", {});
         profile = context.profile;
-        permissions = context.permissions ?? [];
+        accountType = context.accountType ?? profile.account_type ?? "WORKER";
+        accountState = context.accountState;
+        businessStatus = context.businessStatus;
+        permissions = (context.permissions ?? []).filter((permission): permission is WorkerCapability =>
+          (WORKER_CAPABILITIES as readonly string[]).includes(permission)
+        );
         branchIds = context.branchIds ?? [];
         businessId = context.businessId;
       } catch (err) {
@@ -66,20 +92,47 @@ export default function AuthCallbackPage() {
         return;
       }
 
+      const emailVerified = profile.email_verified ?? false;
+      const currentUser: CurrentUser = {
+        id: profile.id,
+        fullName: profile.full_name,
+        emailVerified,
+        accountType,
+        permissions,
+        businessId,
+        branchIds,
+        businessStatus,
+      };
       await db.localUsers.put({
         id: profile.id,
         fullName: profile.full_name,
-        accountType: profile.account_type ?? "WORKER",
+        accountType,
         permissions,
         businessId,
         branchIds,
         isActive: profile.is_active,
-        emailVerified: false,
+        emailVerified,
+        businessStatus,
         updatedAt: new Date().toISOString(),
       });
       if (businessId) await setLocalBusinessId(businessId);
-      await startSession(profile.id);
-      router.replace(profile.account_type === "ADMIN" ? "/admin" : profile.account_type === "WORKER" ? "/work" : "/business");
+      await startSession(profile.id, currentUser);
+
+      if (accountState === "REGISTERED_UNVERIFIED") {
+        router.replace("/verify-email");
+        return;
+      }
+      if (accountState === "EMAIL_VERIFIED_PENDING_ADMIN" || accountState === "PENDING_ADMIN_APPROVAL") {
+        router.replace("/pending-approval");
+        return;
+      }
+      const destination = await resolvePostLoginDestination({
+        accountType,
+        businessId,
+        businessStatus,
+        emailVerified,
+      });
+      router.replace(destination);
     });
   }, [router]);
 

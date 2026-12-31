@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { BannerStrip } from "@/components/ui/BannerStrip";
 import { ScreenHeaderProvider } from "@/components/ui/ScreenHeaderContext";
 import { BottomNav } from "@/components/ui/BottomNav";
@@ -16,6 +17,37 @@ import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
 import { PageCrossfade } from "@/components/ui/PageCrossfade";
 import { AdaptiveExperience } from "@/components/ui/AdaptiveExperience";
+import { getShellPrefix, stripShellPrefix } from "@/components/ui/navigation-registry";
+import { OPEN_IMPORT_PRODUCTS_EVENT } from "@/features/inventory/import-products-modal-trigger";
+import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
+
+function GlobalImportProductsHost() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      event.preventDefault();
+      setIsOpen(true);
+    };
+    window.addEventListener(OPEN_IMPORT_PRODUCTS_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_IMPORT_PRODUCTS_EVENT, onOpen);
+  }, []);
+
+  return (
+    <ImportProductsModal
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      onImported={() => {
+        const canonical = stripShellPrefix(pathname);
+        if (canonical !== "/products" && !canonical.startsWith("/products/")) {
+          router.push(`${getShellPrefix(pathname)}/products`);
+        }
+      }}
+    />
+  );
+}
 
 /**
  * Single adaptive application shell shared by all authenticated app routes
@@ -30,6 +62,43 @@ export function AppShell({
   children: React.ReactNode;
   showTour?: boolean;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // Warm primary navigation chunks once startup settles on fast connections so switching
+  // back to Home, Sell, Products, Reports, or More transitions immediately.
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType?.endsWith("2g")) return;
+
+    const prefix = getShellPrefix(pathname);
+    const primaryRoutes = [
+      prefix || "/dashboard",
+      `${prefix}/pos`,
+      `${prefix}/products`,
+      ...(prefix === "/work" ? [`${prefix}/stock-count`] : [`${prefix}/reports`]),
+      `${prefix}/more`,
+    ];
+
+    const warmRoutes = () => {
+      if (typeof router.prefetch !== "function") return;
+      for (const route of primaryRoutes) {
+        if (route !== pathname) router.prefetch(route);
+      }
+    };
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const id = idleWindow.requestIdleCallback(warmRoutes, { timeout: 1500 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmRoutes, 400);
+    return () => window.clearTimeout(timer);
+  }, [pathname, router]);
   // Desktop/laptop shortcut: `/` or `Ctrl/Cmd+K` focuses the header search box.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -85,6 +154,7 @@ export function AppShell({
                   className="app-shell-bottom-blanket pointer-events-none fixed -bottom-32 inset-x-0 z-0 h-40 bg-surface-container"
                 />
                 <BottomNav />
+                <GlobalImportProductsHost />
               </div>
             </ScreenHeaderProvider>
           </BroadcastProvider>
