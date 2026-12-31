@@ -34,7 +34,7 @@
     "@electric-sql/pglite": "^0.5.17",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
-    "typescript": "^5",
+    "typescript": "^7",
     "vitest": "^4.1.12"
   }
 }
