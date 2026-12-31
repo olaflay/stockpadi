@@ -31,7 +31,7 @@
     "db:verify": "node --env-file=.env scripts/verify-migrations.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.17",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "typescript": "^5",
