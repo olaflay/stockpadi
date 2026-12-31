@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
 import { ensureBackendBuildCompatibility } from "@/features/sync/build-compatibility";
@@ -448,7 +449,19 @@ export function ServiceWorkerRegister() {
       }}
       className="fixed inset-0 z-[9998] flex items-center justify-center bg-scrim p-4 animate-modal-scrim-in"
     >
-      <div className="w-full max-w-[21.5rem] overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-6 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25 animate-dialog-pop">
+      <div className="relative w-full max-w-[21.5rem] overflow-hidden rounded-[calc(var(--radius-focus-block)+0.25rem)] bg-surface-container-high p-6 text-on-surface shadow-[var(--shadow-elevation-3)] ring-1 ring-outline-variant/25 animate-dialog-pop">
+        {canDismiss && (
+          <button
+            type="button"
+            onClick={postponeUpdate}
+            aria-label="Close update prompt"
+            className="group absolute top-1.5 right-1.5 flex size-touch-target items-center justify-center rounded-full bg-transparent text-on-surface-muted focus:outline-none"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-highest transition-[background-color,color,transform] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] group-hover:text-on-surface group-focus-visible:ring-2 group-focus-visible:ring-brand-accent group-active:scale-90">
+              <X size={16} aria-hidden />
+            </span>
+          </button>
+        )}
         <div className="flex flex-col items-center text-center">
           <UpdateClayArt updating={updateBusy} />
           <h2 id={titleId} className="mt-4 text-lg font-bold tracking-tight text-on-surface">
@@ -462,21 +475,12 @@ export function ServiceWorkerRegister() {
           </div>
         )}
         {fallbackVisible && !databaseBlocked && (
-          <div className="mt-5 flex items-center gap-2.5">
-            {!updateBusy && (
-              <button
-                type="button"
-                onClick={postponeUpdate}
-                className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-surface-container px-4 py-2 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-highest active:scale-[0.98]"
-              >
-                Cancel
-              </button>
-            )}
+          <div className="mt-5">
             <button
               type="button"
               onClick={() => void updateNow()}
               disabled={updateBusy}
-              className="min-h-11 flex-1 rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
+              className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-contrast transition-transform hover:brightness-105 active:scale-[0.98] disabled:cursor-wait disabled:opacity-80"
             >
               {updateBusy ? "Updating…" : "Update now"}
             </button>

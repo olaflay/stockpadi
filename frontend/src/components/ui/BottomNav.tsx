@@ -270,20 +270,18 @@ export function BottomNav() {
                   isActive
                     ? "font-semibold text-on-surface"
                     : isSell
-                      ? "font-semibold text-brand-accent"
+                      ? "font-medium text-brand-accent"
                       : "text-on-surface-muted"
                 }`}
                 aria-current={isActive ? "page" : undefined}
               >
                 <span
                   data-nav-pill={item.key}
-                  className={`app-nav-pill relative flex h-7 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
-                    isSell ? "w-14" : "w-12 sm:w-14"
-                  } ${
+                  className={`app-nav-pill relative flex h-7 w-12 sm:w-14 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-[var(--motion-duration-micro)] ease-[var(--easing-spring-subtle)] active:scale-[0.92] ${
                     isSell
                       ? isActive
                         ? "bg-brand-accent text-brand-accent-contrast shadow-xs"
-                        : "bg-brand-accent/14 text-brand-accent ring-1 ring-brand-accent/25"
+                        : "text-brand-accent"
                       : isActive
                         ? "bg-brand-container text-on-brand-container"
                         : "text-on-surface-muted"

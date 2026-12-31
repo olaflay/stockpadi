@@ -124,6 +124,7 @@ describe("ServiceWorkerRegister", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Update now" }));
     await waitFor(() => expect(worker.postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" }));
     expect(screen.getByRole("button", { name: "Updating…" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Close update prompt" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Updating…" }));
     workerStateChange?.();
     expect(worker.postMessage).toHaveBeenCalledTimes(1);
@@ -138,19 +139,22 @@ describe("ServiceWorkerRegister", () => {
     await waitFor(() => expect(serviceWorker.register).toHaveBeenCalled());
     controllerChange?.();
     expect(await screen.findByRole("button", { name: "Update now" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    const closeButton = screen.getByRole("button", { name: "Close update prompt" });
+    expect(closeButton.className).toContain("absolute");
+    fireEvent.click(closeButton);
     expect(Number(localStorage.getItem("pwa-update-remind-at-v1"))).toBeGreaterThan(Date.now());
     window.dispatchEvent(new CustomEvent("stockpadi:pwa-update-required", { detail: { reason: "Update required" } }));
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
   });
 
-  it("reminds again two hours after Cancel", async () => {
+  it("reminds again two hours after dismissing the update prompt", async () => {
     render(<ServiceWorkerRegister />);
     await waitFor(() => expect(serviceWorker.register).toHaveBeenCalled());
     controllerChange?.();
-    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    const closeButton = await screen.findByRole("button", { name: "Close update prompt" });
     vi.useFakeTimers();
-    fireEvent.click(cancel);
+    fireEvent.click(closeButton);
     await act(async () => { await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000 - 1); });
     expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(1); });

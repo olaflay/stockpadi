@@ -158,17 +158,25 @@ describe("BottomNav component", () => {
     expect(blanket.className).toContain("top-full");
   });
 
-  it("renders filled active icon variant, outlined inactive variants, and distinct Sell button prominence", () => {
+  it("renders green unhighlighted outlined Sell icon when inactive and filled highlighted Sell icon when active", () => {
     currentPath = "/dashboard";
     const { container, rerender } = render(<BottomNav />);
 
     const homeIcon = container.querySelector('[data-nav-icon="home"]');
     const sellIcon = container.querySelector('[data-nav-icon="sell"]');
+    const sellLink = screen.getByRole("link", { name: /sell/i });
     const sellPill = container.querySelector('[data-nav-pill="sell"]');
 
     expect(homeIcon?.getAttribute("data-variant")).toBe("filled");
     expect(sellIcon?.getAttribute("data-variant")).toBe("outlined");
-    expect(sellPill?.className).toContain("bg-brand-accent/14");
+    expect(sellLink.className).toContain("text-brand-accent");
+    const inactiveTokens = Array.from(sellPill?.classList ?? []);
+    expect(inactiveTokens).toContain("text-brand-accent");
+    expect(
+      inactiveTokens.some(
+        (cls) => cls.startsWith("bg-") || cls.startsWith("ring-") || cls.startsWith("shadow-"),
+      ),
+    ).toBe(false);
 
     currentPath = "/pos";
     rerender(<BottomNav />);
