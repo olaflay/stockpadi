@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { TextInput } from "@/components/ui/TextInput";
@@ -194,7 +195,7 @@ function NewPurchaseContent() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-32">
       <ScreenHeader title="Receive delivery" fallbackHref="/purchases" />
 
       {/* Delivery Date Selection */}
@@ -586,28 +587,30 @@ function NewPurchaseContent() {
         </BarcodeScanner>
       )}
 
-      {/* Sticky Bottom Actions Bar */}
-      <div className="sticky bottom-0 z-20 mt-auto -mx-gutter sm:-mx-gutter-lg flex flex-col gap-2 cta-scrim-container px-gutter sm:px-gutter-lg pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] transition-all duration-200">
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex flex-col">
-            <span className="font-semibold text-on-surface">Total cost</span>
-            <span className="text-[length:var(--font-size-caption)] text-on-surface-muted">
-              {itemCount} {itemCount === 1 ? "unit" : "units"}
+      {/* Fixed Bottom Actions Bar */}
+      <BottomActionBar maxWidthClass="max-w-[var(--shell-content-max)]">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col">
+              <span className="font-semibold text-on-surface">Total cost</span>
+              <span className="text-[length:var(--font-size-caption)] text-on-surface-muted">
+                {itemCount} {itemCount === 1 ? "unit" : "units"}
+              </span>
+            </div>
+            <span className="font-number text-[length:var(--font-size-title)] font-semibold tabular-nums text-on-surface">
+              {formatCurrency(total)}
             </span>
           </div>
-          <span className="font-number text-[length:var(--font-size-title)] font-semibold tabular-nums text-on-surface">
-            {formatCurrency(total)}
-          </span>
+          <RippleButton
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+          >
+            {isSubmitting ? "Saving…" : "Save delivery"}
+          </RippleButton>
         </div>
-        <RippleButton
-          type="button"
-          onClick={handleSubmit}
-          disabled={isSubmitting}
-          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
-        >
-          {isSubmitting ? "Saving…" : "Save delivery"}
-        </RippleButton>
-      </div>
+      </BottomActionBar>
     </div>
   );
 }

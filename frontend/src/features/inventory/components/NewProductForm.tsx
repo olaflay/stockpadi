@@ -1,5 +1,6 @@
 import type { Control, FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from "react-hook-form";
 import type { BaseSyntheticEvent } from "react";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { RippleButton } from "@/components/ui/Ripple";
 import { SelectInput } from "@/components/ui/SelectInput";
 import type { CategoryOption } from "@/components/ui/CategoryAutocomplete";
@@ -87,8 +88,49 @@ export function NewProductForm({
   onProductImageSelect: (file: File | null) => void;
   inlineActions?: boolean;
 }) {
+  const actionRow = (
+    <div
+      data-testid="product-form-actions"
+      className="flex items-center gap-1.5 sm:gap-2 max-w-xl md:max-w-2xl mx-auto w-full"
+    >
+      {onCancel && (
+        <button
+          type="button"
+          onClick={onCancel}
+          className="min-h-[44px] shrink-0 whitespace-nowrap px-1.5 sm:px-2 text-xs sm:text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:text-on-surface transition-colors"
+        >
+          Cancel
+        </button>
+      )}
+      {onSaveAndAddAnother && (
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={onSaveAndAddAnother}
+          className="min-h-[44px] shrink-0 whitespace-nowrap rounded-2xl border border-brand-accent/40 bg-surface-container-low px-2.5 sm:px-3 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent disabled:opacity-50 hover:bg-surface-container transition-all"
+        >
+          Save &amp; add another
+        </button>
+      )}
+      <RippleButton
+        id="tour-save-product"
+        type="submit"
+        form={inlineActions ? undefined : "new-product-form"}
+        disabled={isSubmitting}
+        className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap rounded-2xl bg-brand-accent px-2.5 sm:px-3 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:brightness-105 active:scale-[0.99] transition-all"
+      >
+        {isSubmitting ? "Saving…" : "Save product"}
+      </RippleButton>
+    </div>
+  );
+
   return (
-    <form onSubmit={onSubmit} noValidate className={`flex flex-col gap-3 ${inlineActions ? "pb-2" : "pb-72 md:pb-36 scroll-pb-64"}`}>
+    <form
+      id="new-product-form"
+      onSubmit={onSubmit}
+      noValidate
+      className={`flex flex-col gap-3 ${inlineActions ? "flex-1" : "pb-24 sm:pb-20"}`}
+    >
       {lastAddedProduct && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-success-container/25 p-3.5 border border-success/30 text-xs animate-step-in">
           <div className="flex items-center gap-3">
@@ -190,43 +232,16 @@ export function NewProductForm({
 
       <ProductExpiryFields register={register} errors={errors} control={control} expiryTracking={expiryTracking} />
 
-      <div
-        className={
-          inlineActions
-            ? "sticky -bottom-5 z-10 -mx-5 -mb-5 mt-2 border-t border-outline-variant/30 bg-surface-container-low px-5 py-3"
-            : "fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none"
-        }
-      >
-        <div className="flex items-center gap-2 max-w-xl md:max-w-2xl mx-auto w-full">
-          {onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="min-h-[44px] shrink-0 whitespace-nowrap px-2 text-xs sm:text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:text-on-surface transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-          {onSaveAndAddAnother && (
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={onSaveAndAddAnother}
-              className="min-h-[44px] shrink-0 whitespace-nowrap rounded-2xl border border-brand-accent/40 bg-surface-container-low px-2.5 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent disabled:opacity-50 hover:bg-surface-container transition-all"
-            >
-              Save & add another
-            </button>
-          )}
-          <RippleButton
-            id="tour-save-product"
-            type="submit"
-            disabled={isSubmitting}
-            className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap rounded-2xl bg-brand-accent px-3 text-xs sm:text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:brightness-105 active:scale-[0.99] transition-all"
-          >
-            {isSubmitting ? "Saving…" : "Save product"}
-          </RippleButton>
+      {inlineActions ? (
+        <div
+          data-sticky-inline-actions=""
+          className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-outline-variant/25 bg-surface-container-low px-5 py-3"
+        >
+          {actionRow}
         </div>
-      </div>
+      ) : (
+        <BottomActionBar testId="product-form-actions">{actionRow}</BottomActionBar>
+      )}
     </form>
   );
 }

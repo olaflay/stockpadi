@@ -5,6 +5,7 @@ import { useAccountDraft } from "@/hooks/use-account-draft";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { SelectInput } from "@/components/ui/SelectInput";
 import { TextInput } from "@/components/ui/TextInput";
@@ -136,21 +137,19 @@ export default function NewExpensePage() {
 
       </form>
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container">
-        <div className="max-w-xl md:max-w-2xl mx-auto w-full">
-          <RippleButton
-            type="button"
-            onClick={() => {
-              const form = document.getElementById("new-expense-form") as HTMLFormElement;
-              if (form) form.requestSubmit();
-            }}
-            disabled={!isValid || isSubmitting}
-            className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
-          >
-            {isSubmitting ? "Saving…" : "Save expense"}
-          </RippleButton>
-        </div>
-      </div>
+      <BottomActionBar>
+        <RippleButton
+          type="button"
+          onClick={() => {
+            const form = document.getElementById("new-expense-form") as HTMLFormElement;
+            if (form) form.requestSubmit();
+          }}
+          disabled={!isValid || isSubmitting}
+          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+        >
+          {isSubmitting ? "Saving…" : "Save expense"}
+        </RippleButton>
+      </BottomActionBar>
     </div>
   );
 }

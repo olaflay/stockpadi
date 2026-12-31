@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { BottomPortal } from "@/components/ui/BottomPortal";
 import { RippleLink, RippleButton } from "@/components/ui/Ripple";
 
 interface FABProps {
@@ -55,30 +56,34 @@ export function FAB({ href, onClick, label, id, size = "md", extended = false, a
 
   if (onClick) {
     return (
-      <RippleButton
+      <BottomPortal>
+        <RippleButton
+          id={id}
+          type="button"
+          onClick={onClick}
+          className={commonClass}
+          aria-label={label}
+          aria-hidden={autoHideOnScroll && !visible}
+          tabIndex={autoHideOnScroll && !visible ? -1 : undefined}
+        >
+          {content}
+        </RippleButton>
+      </BottomPortal>
+    );
+  }
+
+  return (
+    <BottomPortal>
+      <RippleLink
         id={id}
-        type="button"
-        onClick={onClick}
+        href={href ?? "#"}
         className={commonClass}
         aria-label={label}
         aria-hidden={autoHideOnScroll && !visible}
         tabIndex={autoHideOnScroll && !visible ? -1 : undefined}
       >
         {content}
-      </RippleButton>
-    );
-  }
-
-  return (
-    <RippleLink
-      id={id}
-      href={href ?? "#"}
-      className={commonClass}
-      aria-label={label}
-      aria-hidden={autoHideOnScroll && !visible}
-      tabIndex={autoHideOnScroll && !visible ? -1 : undefined}
-    >
-      {content}
-    </RippleLink>
+      </RippleLink>
+    </BottomPortal>
   );
 }

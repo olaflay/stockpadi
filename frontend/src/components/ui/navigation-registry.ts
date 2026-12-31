@@ -49,6 +49,7 @@ export const SECONDARY_ROUTES_PREFIXES = [
 
 export const DELICATE_FORM_FLOWS = [
   "/products/new",
+  "/settings/business",
   "/expenses/new",
   "/purchases/new",
   "/staff/new",
@@ -83,6 +84,7 @@ function prefixHref(href: string, shellPrefix: "" | "/business" | "/work"): stri
 export function isDelicateFormRoute(pathname: string | null | undefined): boolean {
   const canonical = stripShellPrefix(pathname);
   if (!canonical) return false;
+  if (/^\/products\/[^/]+$/.test(canonical) && canonical !== "/products/import") return true;
   return DELICATE_FORM_FLOWS.some((flow) => canonical === flow || canonical.startsWith(`${flow}/`));
 }
 

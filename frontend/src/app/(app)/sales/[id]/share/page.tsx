@@ -9,6 +9,7 @@ import type { Sale } from "@/types/sale";
 import type { Product } from "@/types/product";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -62,9 +63,9 @@ export default function ShareReceiptPage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-24">
       <ScreenHeader title="Share receipt" backHref={`/sales/${id}`} />
-      <section className="flex-1 overflow-y-auto pb-2" aria-label="Receipt preview">
+      <section className="pb-2" aria-label="Receipt preview">
         <article className="mx-auto max-w-xs rounded-[var(--radius-card)] bg-surface-container-low px-4 py-5 shadow-[var(--shadow-elevation-1)]">
           <header className="flex items-start justify-between gap-3 border-b border-dashed border-border pb-4">
             <div className="min-w-0">
@@ -92,10 +93,12 @@ export default function ShareReceiptPage({ params }: PageProps) {
           {receipt.usesCurrentCatalogLabels && <p className="mt-4 border-t border-dashed border-border pt-3 text-[length:var(--font-size-caption)] text-on-surface-muted">Some legacy item names use today&apos;s catalogue labels.</p>}
         </article>
       </section>
-      <div className="sticky bottom-0 -mx-gutter flex gap-2 cta-scrim-container px-gutter pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] pt-1.5 sm:-mx-gutter-lg sm:px-gutter-lg">
-        <RippleButton type="button" onClick={() => share("pdf")} disabled={sharing !== null} className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-3 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50"><FileText size={18} aria-hidden />{sharing === "pdf" ? "Preparing…" : "Share PDF"}</RippleButton>
-        <RippleButton type="button" onClick={() => share("image")} disabled={sharing !== null} className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-border bg-surface px-3 text-[length:var(--font-size-body)] font-medium text-on-surface disabled:opacity-50"><FileImage size={18} aria-hidden />{sharing === "image" ? "Preparing…" : "Share image"}</RippleButton>
-      </div>
+      <BottomActionBar>
+        <div className="flex gap-2">
+          <RippleButton type="button" onClick={() => share("pdf")} disabled={sharing !== null} className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-3 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50"><FileText size={18} aria-hidden />{sharing === "pdf" ? "Preparing…" : "Share PDF"}</RippleButton>
+          <RippleButton type="button" onClick={() => share("image")} disabled={sharing !== null} className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-surface-container-high px-3 text-[length:var(--font-size-body)] font-medium text-on-surface hover:bg-surface-container-highest transition-colors disabled:opacity-50"><FileImage size={18} aria-hidden />{sharing === "image" ? "Preparing…" : "Share image"}</RippleButton>
+        </div>
+      </BottomActionBar>
     </div>
   );
 }

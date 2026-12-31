@@ -57,7 +57,7 @@ export function InlineProductEditor({ productId, onCancel, onSaved, onDeleted }:
   const stockValueClass = isLowStock ? "text-stock-alert" : "text-on-surface";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 pb-3">
         <button
           type="button"
@@ -163,7 +163,7 @@ export function InlineNewProductCreator({ prefillName, prefillBarcode, onCancel,
   } = useNewProductForm({ prefillName, prefillBarcode, onCreated });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 pb-3">
         <h2 className="text-base font-bold text-on-surface">Add product</h2>
         <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getViewSnapshot, setViewSnapshot } from "@/lib/view-snapshot-cache";
 import { getCachedLocalBusinessId } from "@/lib/local-tenant";
@@ -21,10 +21,23 @@ export function useCachedLiveQuery<T>(
   const effectiveBusinessId = businessId ?? getCachedLocalBusinessId();
   const cached = getViewSnapshot<T>(scope, effectiveBusinessId, subKey);
   const initial = cached !== undefined ? cached : defaultValue;
-  const live = useLiveQuery(querier, deps, initial);
+  const settledRef = useRef<{ key: string; value: T } | null>(null);
+
+  const live = useLiveQuery(
+    async () => {
+      const value = await querier();
+      settledRef.current = { key: subKey, value };
+      return value;
+    },
+    [subKey, ...deps],
+    initial,
+  );
 
   useEffect(() => {
-    if (live !== undefined && live !== defaultValue && effectiveBusinessId) {
+    const settled = settledRef.current;
+    const isVerifiedForKey =
+      settled === null || (settled.key === subKey && Object.is(settled.value, live));
+    if (isVerifiedForKey && live !== undefined && live !== defaultValue && effectiveBusinessId) {
       setViewSnapshot(scope, effectiveBusinessId, subKey, live);
     }
   }, [defaultValue, effectiveBusinessId, live, scope, subKey]);

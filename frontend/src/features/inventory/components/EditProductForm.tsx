@@ -1,5 +1,6 @@
 import { useState, type BaseSyntheticEvent } from "react";
 import type { Control, FieldErrors, UseFormRegister, UseFormSetValue, UseFormWatch } from "react-hook-form";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { RippleButton } from "@/components/ui/Ripple";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { LOW_STOCK_THRESHOLD } from "@/features/inventory/product-insights";
@@ -96,8 +97,50 @@ export function EditProductForm({
     }
   }
 
+  const actionBarContent = (
+    <div data-testid="product-form-actions" className={inlineActions ? "flex items-center gap-2.5 w-full" : "flex flex-col gap-1.5 max-w-xl md:max-w-2xl mx-auto w-full"}>
+      <div className="flex items-center gap-2.5 w-full">
+        {inlineActions && onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="min-h-[44px] shrink-0 rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
+          >
+            Cancel
+          </button>
+        )}
+        <RippleButton
+          type="button"
+          onClick={() => {
+            const form = document.getElementById("edit-product-form") as HTMLFormElement;
+            if (form) form.requestSubmit();
+          }}
+          disabled={isSubmitting}
+          className="min-h-[44px] flex-1 w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+        >
+          {isSubmitting ? "Saving…" : "Save changes"}
+        </RippleButton>
+      </div>
+      {!inlineActions && (() => {
+        const sellNum = parseFloat(String(watch?.("sellPrice") ?? 0));
+        const costNum = parseFloat(String(watch?.("costPrice") ?? 0));
+        if (sellNum > 0 && costNum >= 0) {
+          const profit = sellNum - costNum;
+          const margin = Math.round((profit / sellNum) * 100);
+          return (
+            <div className="flex items-center justify-between text-xs px-1 pt-0.5 text-on-surface-muted">
+              <span>Profit per unit: <strong className={profit >= 0 ? "text-success" : "text-danger"}>₦{profit.toLocaleString("en-NG")}</strong></span>
+              <span>Margin: <strong className={profit >= 0 ? "text-success" : "text-danger"}>{margin}%</strong></span>
+            </div>
+          );
+        }
+        return null;
+      })()}
+    </div>
+  );
+
   return (
-    <div className={inlineActions ? "pb-2" : "pb-72 md:pb-36 scroll-pb-64"}>
+    <div className={inlineActions ? "flex flex-1 flex-col" : "flex flex-col pb-2"}>
       <div className="mb-3 rounded-[var(--radius-card)] bg-surface-container p-4">
         <div className="flex items-center justify-between gap-3 mb-2">
           <div>
@@ -199,36 +242,16 @@ export function EditProductForm({
         variant="danger"
       />
 
-      <div
-        className={
-          inlineActions
-            ? "sticky -bottom-5 z-10 -mx-5 -mb-5 mt-3 border-t border-outline-variant/30 bg-surface-container-low px-5 py-3"
-            : "fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container after:content-[''] after:absolute after:top-full after:inset-x-0 after:h-32 after:bg-surface after:pointer-events-none"
-        }
-      >
-        <div className={inlineActions ? "flex items-center gap-2.5 w-full" : "max-w-xl md:max-w-2xl mx-auto w-full"}>
-          {inlineActions && onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="min-h-[44px] shrink-0 rounded-[var(--radius-control)] bg-surface-container px-4 text-sm font-semibold text-on-surface hover:bg-surface-container-high transition-colors"
-            >
-              Cancel
-            </button>
-          )}
-          <RippleButton
-            type="button"
-            onClick={() => {
-              const form = document.getElementById("edit-product-form") as HTMLFormElement;
-              if (form) form.requestSubmit();
-            }}
-            disabled={isSubmitting}
-            className="min-h-[44px] flex-1 w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-semibold text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
-          >
-            {isSubmitting ? "Saving…" : "Save changes"}
-          </RippleButton>
+      {inlineActions ? (
+        <div
+          data-sticky-inline-actions=""
+          className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-outline-variant/25 bg-surface-container-low px-5 py-3"
+        >
+          {actionBarContent}
         </div>
-      </div>
+      ) : (
+        <BottomActionBar testId="product-form-actions">{actionBarContent}</BottomActionBar>
+      )}
     </div>
   );
 }

@@ -322,7 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           {isSearchRoute ? (
             <div className="mx-auto flex w-full max-w-[var(--shell-content-max)] app-search-header items-center justify-between gap-3 px-4 sm:px-6">
               <div className="app-header-leading flex min-w-0 flex-1 items-center gap-3">
-                <Skeleton className="h-10 w-10 shrink-0 rounded-full xl:hidden" />
+                <Skeleton className="app-header-drawer-btn h-10 w-10 shrink-0 rounded-full xl:hidden" />
                 <Skeleton className="app-header-search h-14 min-w-0 flex-1 rounded-full" />
               </div>
               <div className="app-header-utilities flex shrink-0 items-center gap-1 sm:gap-2">
@@ -333,7 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ) : (
             <div className="mx-auto flex min-h-16 w-full max-w-[var(--shell-content-max)] items-center justify-between gap-3 px-4 sm:px-6">
               <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-full xl:hidden" />
+                <Skeleton className="app-header-drawer-btn h-10 w-10 rounded-full xl:hidden" />
                 <Skeleton className="h-5 w-32 rounded-md" />
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">

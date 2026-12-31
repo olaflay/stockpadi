@@ -58,12 +58,31 @@ export function DashboardSalesCard({
     onDayChange?.(resolved, resolved === today);
   }
 
+  const todayCount = todayTotals?.count;
+  const todayTotal = todayTotals?.total;
+  const todayCash = todayTotals?.cash;
+  const todayCredit = todayTotals?.credit;
+  const todayOther = todayTotals?.other;
+  const hasTodayTotals = todayTotals !== undefined;
+
   const result = useCachedLiveQuery(
     "dashboard-sales-card",
     `${day}:${branchId ?? "all"}:${viewerId ?? "owner"}:${branchKey}`,
     async () => {
-      if (isToday && todayTotals !== undefined) {
-        return { day, branchId, viewerId, branchKey, totals: todayTotals };
+      if (isToday && hasTodayTotals) {
+        return {
+          day,
+          branchId,
+          viewerId,
+          branchKey,
+          totals: {
+            count: todayCount ?? 0,
+            total: todayTotal ?? 0,
+            cash: todayCash ?? 0,
+            credit: todayCredit ?? 0,
+            other: todayOther ?? 0,
+          },
+        };
       }
       try {
         const sales = await tenantArray<Sale>(
@@ -88,7 +107,7 @@ export function DashboardSalesCard({
         return { day, branchId, viewerId, branchKey, totals: null };
       }
     },
-    [day, isToday, branchId, viewerId, branchKey, todayTotals],
+    [day, isToday, branchId, viewerId, branchKey, hasTodayTotals, todayCount, todayTotal, todayCash, todayCredit, todayOther],
     user?.businessId,
   );
   const current = isToday && todayTotals !== undefined

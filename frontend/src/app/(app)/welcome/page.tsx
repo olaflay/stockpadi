@@ -6,6 +6,7 @@ import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -120,7 +121,7 @@ export default function WelcomePage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <div className="flex flex-col gap-6 pb-48">
       <ScreenHeader title="First product" backHref="/dashboard" />
 
       <div className="flex flex-col items-center gap-3 rounded-[var(--radius-focus-block)] bg-surface-container px-6 py-8 text-center animate-step-in">
@@ -172,33 +173,33 @@ export default function WelcomePage() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container z-[100]">
-        <div className="flex flex-col gap-1.5 max-w-xl md:max-w-2xl mx-auto w-full">
-        <RippleButton
-          type="button"
-          onClick={handleAddAndSell}
-          disabled={!isValid || isSubmitting}
-          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
-        >
-          {isSubmitting ? "Saving…" : "Add product & try a sale"}
-        </RippleButton>
-        <button
-          type="button"
-          onClick={handleLoadSampleData}
-          disabled={isSubmitting}
-          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-5 text-[length:var(--font-size-body)] font-semibold text-on-secondary-container hover:brightness-95 disabled:opacity-50 transition-all"
-        >
-          Or load sample data for my business type
-        </button>
-        <button
-          type="button"
-          onClick={() => router.push("/products")}
-          className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-5 text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:bg-surface-container transition-colors"
-        >
-          Skip, I&apos;ll add products myself
-        </button>
+      <BottomActionBar>
+        <div className="flex flex-col gap-1.5 w-full">
+          <RippleButton
+            type="button"
+            onClick={handleAddAndSell}
+            disabled={!isValid || isSubmitting}
+            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+          >
+            {isSubmitting ? "Saving…" : "Add product & try a sale"}
+          </RippleButton>
+          <button
+            type="button"
+            onClick={handleLoadSampleData}
+            disabled={isSubmitting}
+            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] bg-secondary-container px-5 text-[length:var(--font-size-body)] font-semibold text-on-secondary-container hover:brightness-95 disabled:opacity-50 transition-all"
+          >
+            Or load sample data for my business type
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push("/products")}
+            className="min-h-[var(--touch-target-min)] rounded-[var(--radius-control)] px-5 text-[length:var(--font-size-body)] font-medium text-on-surface-muted hover:bg-surface-container transition-colors"
+          >
+            Skip, I&apos;ll add products myself
+          </button>
         </div>
-      </div>
+      </BottomActionBar>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { ShortDateInput } from "@/components/ui/ShortDateInput";
@@ -118,7 +119,7 @@ export function UpdateStockList({
         </ul>
       )}
 
-      <div className="fixed bottom-16 left-0 right-0 z-10 border-t border-border/60 bg-surface px-4 py-3">
+      <BottomActionBar maxWidthClass="max-w-[var(--shell-content-max)]">
         <RippleButton
           type="button"
           onClick={onSave}
@@ -131,7 +132,7 @@ export function UpdateStockList({
               ? `Save ${dirtyProducts.length} change${dirtyProducts.length === 1 ? "" : "s"}`
               : "Save"}
         </RippleButton>
-      </div>
+      </BottomActionBar>
     </div>
   );
 }

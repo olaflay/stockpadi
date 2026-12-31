@@ -602,11 +602,13 @@ test("Add and Edit product forms keep compact photo row above name and single-li
         const r = el.getBoundingClientRect();
         return r.top + r.height / 2;
       };
-      const footerBtns = Array.from(document.querySelectorAll("form .fixed button"));
+      const footerBtns = Array.from(document.querySelectorAll('[data-testid="product-form-actions"] button'));
       const footerRects = footerBtns.map((b) => ({
         text: b.textContent?.trim(),
         height: b.getBoundingClientRect().height,
         right: b.getBoundingClientRect().right,
+        bottom: b.getBoundingClientRect().bottom,
+        top: b.getBoundingClientRect().top,
       }));
       return {
         photoHeight: photo.getBoundingClientRect().height,
@@ -616,6 +618,7 @@ test("Add and Edit product forms keep compact photo row above name and single-li
         labelCenters: labels.map(center),
         labelHeights: labels.map((l) => l.getBoundingClientRect().height),
         footerRects,
+        viewportHeight: window.innerHeight,
         overflowX: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
@@ -632,6 +635,8 @@ test("Add and Edit product forms keep compact photo row above name and single-li
     for (const btn of addMetrics.footerRects) {
       expect(btn.height).toBeLessThanOrEqual(48);
       expect(btn.right).toBeLessThanOrEqual(width + 1);
+      expect(btn.top).toBeGreaterThanOrEqual(0);
+      expect(btn.bottom).toBeLessThanOrEqual(addMetrics.viewportHeight + 1);
     }
 
     await page.screenshot({ path: testInfo.outputPath(`add-product-${width}.png`) });

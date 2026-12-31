@@ -17,6 +17,7 @@ import { OfflineNavigationGuard } from "@/components/ui/OfflineNavigationGuard";
 import { BroadcastProvider, BroadcastBanner } from "@/features/alerts/BroadcastProvider";
 import { PageCrossfade } from "@/components/ui/PageCrossfade";
 import { AdaptiveExperience } from "@/components/ui/AdaptiveExperience";
+import { setBottomPortalElement } from "@/components/ui/BottomPortal";
 import { getShellPrefix, stripShellPrefix } from "@/components/ui/navigation-registry";
 import { OPEN_IMPORT_PRODUCTS_EVENT } from "@/features/inventory/import-products-modal-trigger";
 
@@ -156,6 +157,7 @@ export function AppShell({
                 <main className="app-shell-main relative z-20 mx-auto flex min-h-0 min-w-0 w-full max-w-[var(--shell-content-max)] flex-1 flex-col overflow-x-hidden overflow-y-auto px-4 pt-2 pb-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+6rem)] sm:px-6 sm:pt-2.5">
                   <PageCrossfade>{children}</PageCrossfade>
                 </main>
+                <div ref={setBottomPortalElement} id="app-shell-bottom-portal" />
                 {/* Global safe-area bottom blanket: applies only while the mobile bottom bar is visible. */}
                 <div
                   aria-hidden

@@ -6,6 +6,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
+import { BottomPortal } from "@/components/ui/BottomPortal";
 import dynamic from "next/dynamic";
 import { Plus, Truck, Upload, MoreVertical, Pencil, Archive, RotateCcw, X, Camera } from "lucide-react";
 
@@ -845,41 +846,43 @@ export default function ProductsPage() {
 
       {/* Batch archive/restore floating action bar with Select All */}
       {deleteMode && (
-        <div className="fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] left-[calc(var(--shell-nav-start)+var(--shell-safe-left)+0.75rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+0.75rem)] sm:mx-auto z-40 flex max-w-xl md:max-w-2xl items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-elevated animate-step-in">
-          <div className="flex items-center gap-2">
-            <button
+        <BottomPortal>
+          <div className="fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+0.75rem)] left-[calc(var(--shell-nav-start)+var(--shell-safe-left)+0.75rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+0.75rem)] sm:mx-auto z-40 flex max-w-xl md:max-w-2xl items-center justify-between gap-2.5 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-elevated animate-step-in">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setDeleteMode(false); setSelectedIds(new Set()); }}
+                className="flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-xs font-medium text-on-surface hover:bg-surface-container transition-colors"
+              >
+                <X size={16} aria-hidden />
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleSelectAll}
+                className="flex min-h-[var(--touch-target-min)] items-center rounded-[var(--radius-control)] px-2.5 text-xs font-semibold text-brand-accent hover:bg-brand-accent/10 transition-colors"
+              >
+                {isAllSelected ? "Deselect all" : "Select all"}
+              </button>
+            </div>
+
+            <span className="text-xs font-number tabular-nums text-on-surface-muted truncate">
+              {selectedIds.size} of {filtered.length} selected
+            </span>
+
+            <RippleButton
               type="button"
-              onClick={() => { setDeleteMode(false); setSelectedIds(new Set()); }}
-              className="flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-xs font-medium text-on-surface hover:bg-surface-container transition-colors"
+              onClick={handleArchiveSelected}
+              disabled={selectedIds.size === 0}
+              className={`flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-[var(--radius-control)] px-4 text-xs font-semibold disabled:opacity-50 hover:opacity-95 transition-opacity ${
+                filter === "archived" ? "bg-brand-accent text-on-brand" : "bg-danger text-on-danger"
+              }`}
             >
-              <X size={16} aria-hidden />
-              <span>Cancel</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleSelectAll}
-              className="flex min-h-[var(--touch-target-min)] items-center rounded-[var(--radius-control)] px-2.5 text-xs font-semibold text-brand-accent hover:bg-brand-accent/10 transition-colors"
-            >
-              {isAllSelected ? "Deselect all" : "Select all"}
-            </button>
+              {filter === "archived" ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+              <span>{filter === "archived" ? "Restore" : "Archive"}</span>
+            </RippleButton>
           </div>
-
-          <span className="text-xs font-number tabular-nums text-on-surface-muted truncate">
-            {selectedIds.size} of {filtered.length} selected
-          </span>
-
-          <RippleButton
-            type="button"
-            onClick={handleArchiveSelected}
-            disabled={selectedIds.size === 0}
-            className={`flex min-h-[var(--touch-target-min)] items-center gap-1.5 rounded-[var(--radius-control)] px-4 text-xs font-semibold disabled:opacity-50 hover:opacity-95 transition-opacity ${
-              filter === "archived" ? "bg-brand-accent text-on-brand" : "bg-danger text-on-danger"
-            }`}
-          >
-            {filter === "archived" ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
-            <span>{filter === "archived" ? "Restore" : "Archive"}</span>
-          </RippleButton>
-        </div>
+        </BottomPortal>
       )}
 
       <Modal isOpen={Boolean(actionProduct)} onClose={() => setActionProduct(null)} title={actionProduct?.name ?? "Product actions"}>

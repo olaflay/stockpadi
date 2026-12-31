@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Camera, ChevronRight, MoreVertical, PauseCircle, X } from "lucide-react";
+import { BottomPortal } from "@/components/ui/BottomPortal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { feedbackAddToCart, feedbackScanSuccess, feedbackError } from "@/lib/feedback";
@@ -309,7 +309,8 @@ export function BrowseStep(props: {
               No selling branch is available. Configure or select a branch before selling.
             </p>
           )}
-          {(parkedSalesCount > 0 || itemCount > 0) && typeof document !== "undefined" && createPortal(
+          {(parkedSalesCount > 0 || itemCount > 0) && (
+          <BottomPortal>
           <div
             data-pos-floating-stack=""
             className="pos-mobile-review-bar fixed bottom-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+var(--fab-offset-bottom)+var(--fab-size)+0.625rem)] right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1rem)] z-[var(--z-fab)] flex flex-col items-end gap-2 sm:right-[calc(var(--shell-nav-end)+var(--shell-safe-right)+1.5rem)]"
@@ -415,8 +416,8 @@ export function BrowseStep(props: {
                 )}
               </div>
             )}
-          </div>,
-          document.body
+          </div>
+          </BottomPortal>
           )}
 
           <ExpandableActionMenu

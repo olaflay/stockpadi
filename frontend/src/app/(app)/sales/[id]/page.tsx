@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import type { LocalCustomer, LocalUser } from "@/lib/db";
 import { OnlineOnlyButton } from "@/components/ui/OnlineOnlyButton";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
@@ -186,10 +187,10 @@ export default function SaleDetailPage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex h-full flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-24">
       <ScreenHeader title="Sale receipt" backHref="/sales" />
 
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto pb-2">
+      <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] bg-brand-container px-4 py-3 text-on-brand-container shadow-elevation-1 animate-step-in">
           <div className="flex min-w-0 items-center gap-3">
             {!sale.voidedAt && <DocumentMotif />}
@@ -285,25 +286,27 @@ export default function SaleDetailPage({ params }: PageProps) {
         </section>
       </div>
 
-      <div className="sticky bottom-0 z-20 mt-auto -mx-gutter sm:-mx-gutter-lg flex gap-2 cta-scrim-container px-gutter sm:px-gutter-lg pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] print:hidden transition-all duration-200">
-        <RippleLink
-          href={`/sales/${sale.id}/share`}
-          className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast hover:opacity-95 transition-opacity"
-        >
-          <Share2 size={18} aria-hidden />
-          Share receipt
-        </RippleLink>
-        {!sale.voidedAt && hasAccountType(user, CAN_VOID_SALE) && (
-          <RippleButton
-            type="button"
-            onClick={() => setShowMoreActions(true)}
-            aria-label="More sale actions"
-            className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high px-3 text-on-surface hover:bg-surface-container-highest transition-colors"
+      <BottomActionBar className="print:hidden" maxWidthClass="max-w-[var(--shell-content-max)]">
+        <div className="flex gap-2">
+          <RippleLink
+            href={`/sales/${sale.id}/share`}
+            className="flex min-h-[var(--touch-target-min)] min-w-0 flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast hover:opacity-95 transition-opacity"
           >
-            <MoreVertical size={20} aria-hidden />
-          </RippleButton>
-        )}
-      </div>
+            <Share2 size={18} aria-hidden />
+            Share receipt
+          </RippleLink>
+          {!sale.voidedAt && hasAccountType(user, CAN_VOID_SALE) && (
+            <RippleButton
+              type="button"
+              onClick={() => setShowMoreActions(true)}
+              aria-label="More sale actions"
+              className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-[var(--radius-control)] bg-surface-container-high px-3 text-on-surface hover:bg-surface-container-highest transition-colors"
+            >
+              <MoreVertical size={20} aria-hidden />
+            </RippleButton>
+          )}
+        </div>
+      </BottomActionBar>
 
       {showMoreActions && (
         <Modal isOpen={showMoreActions} onClose={() => setShowMoreActions(false)} title="Sale actions" variant="sheet" maxWidth="max-w-md">

@@ -6,6 +6,7 @@ import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { BottomActionBar } from "@/components/ui/BottomPortal";
 import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -107,21 +108,19 @@ export default function BusinessSettingsPage() {
         </label>
       </form>
 
-      <div className="fixed bottom-0 left-[calc(var(--shell-nav-start)+var(--shell-safe-left))] right-[calc(var(--shell-nav-end)+var(--shell-safe-right))] z-40 px-4 pt-1.5 pb-[max(0.375rem,calc(env(safe-area-inset-bottom,0px)+0.25rem))] cta-scrim-container">
-        <div className="max-w-xl md:max-w-2xl mx-auto w-full">
-          <RippleButton
-            type="button"
-            onClick={() => {
-              const form = document.getElementById("business-settings-form") as HTMLFormElement;
-              if (form) form.requestSubmit();
-            }}
-            disabled={!hasChanges || isSubmitting}
-            className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
-          >
-            {isSubmitting ? "Saving…" : "Save changes"}
-          </RippleButton>
-        </div>
-      </div>
+      <BottomActionBar>
+        <RippleButton
+          type="button"
+          onClick={() => {
+            const form = document.getElementById("business-settings-form") as HTMLFormElement;
+            if (form) form.requestSubmit();
+          }}
+          disabled={!hasChanges || isSubmitting}
+          className="min-h-[var(--touch-target-min)] w-full rounded-[var(--radius-control)] bg-brand-accent px-5 text-[length:var(--font-size-body)] font-medium text-brand-accent-contrast disabled:opacity-50 hover:opacity-95 transition-opacity"
+        >
+          {isSubmitting ? "Saving…" : "Save changes"}
+        </RippleButton>
+      </BottomActionBar>
     </div>
     </>
   );

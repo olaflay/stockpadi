@@ -154,7 +154,7 @@ export default function EditProductPage({ params }: PageProps) {
 
   if (!canEdit) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 pb-8">
         <ScreenHeader title={prod.name} backHref="/products" />
         <ProductReadOnlyDetails product={prod} totalStock={totalStock} stockValueClass={stockValueClass} />
         {canViewMovements && renderStockMovements()}
@@ -163,7 +163,7 @@ export default function EditProductPage({ params }: PageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-24">
       <ScreenHeader title="Edit Product" backHref="/products" />
       <EditProductForm
         totalStock={totalStock}

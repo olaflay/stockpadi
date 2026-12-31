@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { useKeyboardOpen } from "@/hooks/use-keyboard-open";
+import { isDelicateFormRoute } from "@/components/ui/navigation-registry";
 
 interface NavigationContextType {
   isNavVisible: boolean;
@@ -21,26 +22,12 @@ const NavigationContext = createContext<NavigationContextType>({
 });
 
 /**
- * Dedicated form creation flows and transactional wizards where the navigation bar
- * is delicately hidden to grant full-screen focus to form fields and avoid sticky CTA collision.
- * On all other standard app pages and sub-routes, the navigation bar remains visible.
+ * Navigation stays hidden on dedicated form creation/edit flows and transactional
+ * wizards so bottom action bars own the bottom thumb zone without colliding with nav.
  */
-const DELICATE_FORM_FLOWS = [
-  "/products/new",
-  "/settings/business",
-  "/expenses/new",
-  "/purchases/new",
-  "/staff/new",
-  "/close-day",
-  "/welcome",
-  "/onboarding",
-];
-
 export function isNavAllowedOnRoute(pathname: string): boolean {
   if (!pathname) return false;
-  const route = pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
-  if (/^\/products\/[^/]+$/.test(route) && route !== "/products/import") return false;
-  return !DELICATE_FORM_FLOWS.some((flow) => route === flow || route.startsWith(`${flow}/`));
+  return !isDelicateFormRoute(pathname);
 }
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
