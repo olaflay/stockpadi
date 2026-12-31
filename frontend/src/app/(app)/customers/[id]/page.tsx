@@ -1,13 +1,14 @@
 "use client";
 
 import { use, useState } from "react";
+import dynamic from "next/dynamic";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Clock, MessageCircle, Phone, Share2 } from "lucide-react";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { getAgingBucket, getCustomerCreditBalance, getCustomerDebtAges } from "@/features/customers/credit";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -19,11 +20,24 @@ import { formatDisplayPhone } from "@/lib/phone";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
 import { getBrandingConfig } from "@/config/branding";
 import type { LocalCustomer, CustomerCreditMovement } from "@/lib/db";
-import { RecordPaymentModal } from "@/features/contacts/components/RecordPaymentModal";
-import { ShareStatementModal } from "@/features/contacts/components/ShareStatementModal";
-import { SendDebtorReminderModal } from "@/features/contacts/components/SendDebtorReminderModal";
-import { DebtorMessageModal } from "@/features/contacts/components/DebtorMessageModal";
 import type { ContactRow } from "@/features/contacts/contacts-filter";
+
+const RecordPaymentModal = dynamic(
+  () => import("@/features/contacts/components/RecordPaymentModal").then((m) => m.RecordPaymentModal),
+  { ssr: false },
+);
+const ShareStatementModal = dynamic(
+  () => import("@/features/contacts/components/ShareStatementModal").then((m) => m.ShareStatementModal),
+  { ssr: false },
+);
+const SendDebtorReminderModal = dynamic(
+  () => import("@/features/contacts/components/SendDebtorReminderModal").then((m) => m.SendDebtorReminderModal),
+  { ssr: false },
+);
+const DebtorMessageModal = dynamic(
+  () => import("@/features/contacts/components/DebtorMessageModal").then((m) => m.DebtorMessageModal),
+  { ssr: false },
+);
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -88,12 +102,10 @@ export default function CustomerDetailPage({ params }: PageProps) {
 
   if (result === undefined) {
     return (
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <>
         <ScreenHeader title="Customer ledger" backHref="/contacts" />
-        <Skeleton className="h-36 rounded-2xl" />
-        <Skeleton className="h-14 rounded-2xl" />
-        <Skeleton className="h-20 rounded-2xl" />
-      </div>
+        <ReceiptDetailSkeleton rows={4} />
+      </>
     );
   }
 
@@ -303,42 +315,50 @@ export default function CustomerDetailPage({ params }: PageProps) {
         </section>
       </div>
 
-      <RecordPaymentModal
-        customerId={customer.id}
-        customerName={customer.name}
-        currentBalance={safeBalance}
-        isOpen={recording}
-        onClose={() => setRecording(false)}
-      />
+      {recording ? (
+        <RecordPaymentModal
+          customerId={customer.id}
+          customerName={customer.name}
+          currentBalance={safeBalance}
+          isOpen={recording}
+          onClose={() => setRecording(false)}
+        />
+      ) : null}
 
-      <ShareStatementModal
-        isOpen={shareOpen}
-        onClose={() => setShareOpen(false)}
-        businessName={shopName}
-        customerName={customer.name}
-        customerPhone={customer.phone}
-        balance={safeBalance}
-        movements={movements}
-      />
+      {shareOpen ? (
+        <ShareStatementModal
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          businessName={shopName}
+          customerName={customer.name}
+          customerPhone={customer.phone}
+          balance={safeBalance}
+          movements={movements}
+        />
+      ) : null}
 
-      <SendDebtorReminderModal
-        contact={contactRow}
-        isOpen={reminderOpen}
-        onClose={() => setReminderOpen(false)}
-        businessName={shopName}
-        template={profile?.owingMessageTemplate}
-        onOpenTemplateEditor={() => {
-          setReminderOpen(false);
-          setTemplateOpen(true);
-        }}
-      />
+      {reminderOpen ? (
+        <SendDebtorReminderModal
+          contact={contactRow}
+          isOpen={reminderOpen}
+          onClose={() => setReminderOpen(false)}
+          businessName={shopName}
+          template={profile?.owingMessageTemplate}
+          onOpenTemplateEditor={() => {
+            setReminderOpen(false);
+            setTemplateOpen(true);
+          }}
+        />
+      ) : null}
 
-      <DebtorMessageModal
-        isOpen={templateOpen}
-        onClose={() => setTemplateOpen(false)}
-        currentTemplate={profile?.owingMessageTemplate}
-        businessName={shopName}
-      />
+      {templateOpen ? (
+        <DebtorMessageModal
+          isOpen={templateOpen}
+          onClose={() => setTemplateOpen(false)}
+          currentTemplate={profile?.owingMessageTemplate}
+          businessName={shopName}
+        />
+      ) : null}
     </div>
   );
 }

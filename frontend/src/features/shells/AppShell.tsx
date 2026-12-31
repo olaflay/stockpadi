@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { BannerStrip } from "@/components/ui/BannerStrip";
 import { ScreenHeaderProvider } from "@/components/ui/ScreenHeaderContext";
@@ -9,7 +10,6 @@ import { DrawerProvider } from "@/components/ui/DrawerContext";
 import { TopStoreHeader } from "@/components/ui/TopStoreHeader";
 import { SideDrawer } from "@/components/ui/SideDrawer";
 import { SyncEngine } from "@/features/sync/SyncEngine";
-import { GuidedTour } from "@/features/onboarding/components/GuidedTour";
 import { KeyboardScrollHandler } from "@/components/ui/KeyboardScrollHandler";
 import { NavigationProvider } from "@/components/ui/NavigationContext";
 import { TooltipProvider } from "@/components/ui/TooltipContext";
@@ -19,7 +19,21 @@ import { PageCrossfade } from "@/components/ui/PageCrossfade";
 import { AdaptiveExperience } from "@/components/ui/AdaptiveExperience";
 import { getShellPrefix, stripShellPrefix } from "@/components/ui/navigation-registry";
 import { OPEN_IMPORT_PRODUCTS_EVENT } from "@/features/inventory/import-products-modal-trigger";
-import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
+
+const GuidedTour = dynamic(
+  () => import("@/features/onboarding/components/GuidedTour").then((m) => m.GuidedTour),
+  { ssr: false },
+);
+
+const ImportProductsModal = dynamic(
+  () => import("@/features/inventory/components/ImportProductsModal").then((m) => m.ImportProductsModal),
+  { ssr: false },
+);
+
+const InstallBanner = dynamic(
+  () => import("@/components/ui/InstallBanner").then((m) => m.InstallBanner),
+  { ssr: false },
+);
 
 function GlobalImportProductsHost() {
   const router = useRouter();
@@ -34,6 +48,8 @@ function GlobalImportProductsHost() {
     window.addEventListener(OPEN_IMPORT_PRODUCTS_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_IMPORT_PRODUCTS_EVENT, onOpen);
   }, []);
+
+  if (!isOpen) return null;
 
   return (
     <ImportProductsModal
@@ -65,8 +81,8 @@ export function AppShell({
   const router = useRouter();
   const pathname = usePathname();
 
-  // Warm primary navigation chunks once startup settles on fast connections so switching
-  // back to Home, Sell, Products, Reports, or More transitions immediately.
+  // Warm high-frequency workspace chunks once startup settles on fast connections
+  // without racing first paint or refetching all 5 tabs on every navigation.
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
@@ -77,8 +93,6 @@ export function AppShell({
       prefix || "/dashboard",
       `${prefix}/pos`,
       `${prefix}/products`,
-      ...(prefix === "/work" ? [`${prefix}/stock-count`] : [`${prefix}/reports`]),
-      `${prefix}/more`,
     ];
 
     const warmRoutes = () => {
@@ -93,10 +107,10 @@ export function AppShell({
       cancelIdleCallback?: (handle: number) => void;
     };
     if (typeof idleWindow.requestIdleCallback === "function") {
-      const id = idleWindow.requestIdleCallback(warmRoutes, { timeout: 1500 });
+      const id = idleWindow.requestIdleCallback(warmRoutes, { timeout: 2500 });
       return () => idleWindow.cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(warmRoutes, 400);
+    const timer = window.setTimeout(warmRoutes, 900);
     return () => window.clearTimeout(timer);
   }, [pathname, router]);
   // Desktop/laptop shortcut: `/` or `Ctrl/Cmd+K` focuses the header search box.
@@ -154,6 +168,7 @@ export function AppShell({
                   className="app-shell-bottom-blanket pointer-events-none fixed -bottom-32 inset-x-0 z-0 h-40 bg-surface-container"
                 />
                 <BottomNav />
+                <InstallBanner />
                 <GlobalImportProductsHost />
               </div>
             </ScreenHeaderProvider>

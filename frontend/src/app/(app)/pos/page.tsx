@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, Suspense, useMemo, useDeferredValue } from "react";
+import dynamic from "next/dynamic";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -8,7 +9,7 @@ import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import { db, type LocalBranch, type LocalCategory, type LocalCustomer } from "@/lib/db";
 import type { Product } from "@/types/product";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { PosSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -26,7 +27,11 @@ import { parsePosQuery } from "@/lib/parse-pos-query";
 import { useSplitPayment, AMOUNT_EPSILON } from "@/features/pos/use-split-payment";
 import { BrowseStep } from "@/features/pos/components/BrowseStep";
 import { CheckoutContainer } from "@/features/pos/components/CheckoutContainer";
-import { ParkedSalesModal } from "@/features/pos/components/ParkedSalesModal";
+
+const ParkedSalesModal = dynamic(
+  () => import("@/features/pos/components/ParkedSalesModal").then((m) => m.ParkedSalesModal),
+  { ssr: false },
+);
 import {
   MAX_PARKED_SALES,
   getParkedSales,
@@ -147,7 +152,7 @@ function PosPageContent() {
     showToast("Held sale discarded.", "neutral");
   }
 
-  const parkedSalesModal = (
+  const parkedSalesModal = showParkedSales ? (
     <ParkedSalesModal
       isOpen={showParkedSales}
       onClose={() => setShowParkedSales(false)}
@@ -156,7 +161,7 @@ function PosPageContent() {
       onResume={handleResumeParkedSale}
       onDelete={handleDeleteParkedSale}
     />
-  );
+  ) : null;
 
   const branches = useLiveQuery(() => tenantArray<LocalBranch>(db.branches), [], []);
   const categories = useLiveQuery(() => tenantArray<LocalCategory>(db.categories), [], []);
@@ -272,10 +277,10 @@ function PosPageContent() {
 
   if (result === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Sell" hideBack={true} />
-        <Skeleton className="h-12" />
-      </div>
+        <PosSkeleton />
+      </>
     );
   }
 
@@ -777,10 +782,10 @@ export default function PosPage() {
   return (
     <Suspense
       fallback={
-        <div>
+        <>
           <ScreenHeader title="Sell" hideBack={true} />
-          <Skeleton className="h-12" />
-        </div>
+          <PosSkeleton />
+        </>
       }
     >
       <PosPageContent />

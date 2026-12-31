@@ -68,7 +68,7 @@ describe("InstallBanner", () => {
     expect(screen.getByRole("button", { name: /instructions/i })).toBeInTheDocument();
   });
 
-  it("opens the iOS modal when Instructions button is clicked", () => {
+  it("opens the iOS modal when Instructions button is clicked", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
     );
@@ -77,7 +77,7 @@ describe("InstallBanner", () => {
     const instructionsBtn = screen.getByRole("button", { name: /instructions/i });
     fireEvent.click(instructionsBtn);
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(/Install on your iPhone in 3 simple steps/i)).toBeInTheDocument();
   });
 
@@ -99,7 +99,7 @@ describe("InstallBanner", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("opens the install modal on custom event even if previously dismissed", () => {
+  it("opens the install modal on custom event even if previously dismissed", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
     );
@@ -114,7 +114,7 @@ describe("InstallBanner", () => {
       window.dispatchEvent(new CustomEvent(OPEN_INSTALL_MODAL_EVENT));
     });
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(/Install on your iPhone in 3 simple steps/i)).toBeInTheDocument();
   });
 

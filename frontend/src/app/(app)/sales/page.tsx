@@ -8,7 +8,7 @@ import { Receipt, Camera, BarChart3, ArrowDownLeft, XCircle, Smartphone, CreditC
 import dynamic from "next/dynamic";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -25,8 +25,16 @@ import type { PaymentMethod, Sale } from "@/types/sale";
 import { tenantArray } from "@/lib/local-tenant";
 import { useNavigation } from "@/components/ui/NavigationContext";
 import { ScannerModePicker, type ScannerMode } from "@/components/ui/ScannerModePicker";
-import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
-import { SaleDetailPanel } from "@/features/pos/components/SaleDetailPanel";
+
+const SaleDetailPanel = dynamic(
+  () => import("@/features/pos/components/SaleDetailPanel").then((m) => m.SaleDetailPanel),
+  { ssr: false },
+);
+
+const ReceiptCaptureDialog = dynamic(
+  () => import("@/features/inventory/components/ReceiptCaptureDialog").then((m) => m.ReceiptCaptureDialog),
+  { ssr: false },
+);
 
 const BarcodeScanner = dynamic(() => import("@/components/ui/BarcodeScanner").then((module) => module.BarcodeScanner), { ssr: false });
 
@@ -42,7 +50,14 @@ type SalesPaymentFilter = "all" | "cash" | "transfer" | "pos_terminal" | "credit
 
 export default function SalesPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-16 rounded-2xl" />}>
+    <Suspense
+      fallback={
+        <>
+          <ScreenHeader title="Sales history" hideBack />
+          <SplitWorkspaceSkeleton variant="sales" />
+        </>
+      }
+    >
       <SalesHistory />
     </Suspense>
   );
@@ -257,15 +272,10 @@ function SalesHistoryContent({ date, branch, ownOnly, initialSelectedId }: { dat
 
   if (result === undefined) {
     return (
-      <div className="flex flex-col gap-4">
+      <>
         <ScreenHeader title="Sales history" hideBack action={reportsAction} />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-12 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-        </div>
-      </div>
+        <SplitWorkspaceSkeleton variant="sales" />
+      </>
     );
   }
 

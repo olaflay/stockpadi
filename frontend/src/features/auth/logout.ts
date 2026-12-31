@@ -1,4 +1,3 @@
-import { getSupabase } from "@/lib/supabase";
 import { clearSession } from "@/features/auth/session";
 import { clearFastPathAuthSession } from "@/features/auth/auth-session-sync";
 import { clearLocalBusinessId } from "@/lib/local-tenant";
@@ -12,6 +11,7 @@ export async function signOut(): Promise<void> {
     window.localStorage.removeItem("stockpadi-theme");
     document.documentElement.removeAttribute("data-theme");
   }
+  const { getSupabase } = await import("@/lib/supabase");
   const supabase = getSupabase();
   if (supabase && navigator.onLine) {
     await supabase.auth.signOut().catch(() => {});

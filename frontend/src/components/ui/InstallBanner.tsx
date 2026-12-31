@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Download, Share, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { RippleButton } from "@/components/ui/Ripple";
 import { getBrandingConfig } from "@/config/branding";
-import { IosInstallModal } from "@/components/ui/IosInstallModal";
 import {
   useIsIos,
   useIsStandalone,
@@ -14,13 +14,22 @@ import {
   OPEN_INSTALL_MODAL_EVENT,
 } from "@/lib/pwa-install";
 
+const IosInstallModal = dynamic(
+  () => import("@/components/ui/IosInstallModal").then((m) => m.IosInstallModal),
+  { ssr: false },
+);
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
 export function InstallBanner() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (typeof window === "undefined") return null;
+    return (window as Window & { __stockpadiInstallPrompt?: BeforeInstallPromptEvent | null })
+      .__stockpadiInstallPrompt ?? null;
+  });
   const isIos = useIsIos();
   const isStandalone = useIsStandalone();
   const [isDismissed, setIsDismissed] = useState(() => isInstallPromptDismissed());
@@ -31,10 +40,12 @@ export function InstallBanner() {
   useEffect(() => {
     const beforeInstallHandler = (e: Event) => {
       e.preventDefault();
+      (window as Window & { __stockpadiInstallPrompt?: Event | null }).__stockpadiInstallPrompt = e;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const appInstalledHandler = () => {
+      (window as Window & { __stockpadiInstallPrompt?: Event | null }).__stockpadiInstallPrompt = null;
       setIsDismissed(true);
       setIsModalOpen(false);
       setDeferredPrompt(null);
@@ -158,10 +169,12 @@ export function InstallBanner() {
         </div>
       )}
 
-      <IosInstallModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-      />
+      {isModalOpen ? (
+        <IosInstallModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

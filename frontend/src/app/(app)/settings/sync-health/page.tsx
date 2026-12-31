@@ -15,7 +15,7 @@ import {
 import { OnlineOnlyButton } from "@/components/ui/OnlineOnlyButton";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { RippleButton } from "@/components/ui/Ripple";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { db } from "@/lib/db";
@@ -182,7 +182,7 @@ export default function SyncHealthPage() {
     return (
       <div className="flex flex-col gap-4 pb-12">
         <ScreenHeader title="Cloud backup" backHref="/settings" />
-        <Skeleton className="h-48" />
+        <ReceiptDetailSkeleton rows={2} />
       </div>
     );
   }

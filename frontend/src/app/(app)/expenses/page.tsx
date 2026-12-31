@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Wallet, Trash2, Fuel, Car, Lightbulb, Wrench, Package, Building2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { formatCurrency } from "@/lib/format";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -21,8 +22,12 @@ import { getPeriodStartIso, formatTransactionTimestamp, getMonthYearKey, formatM
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
 import { deleteExpense } from "@/features/expenses/add-expense";
-import { AddExpenseSheet } from "@/features/expenses/components/AddExpenseSheet";
 import { tenantArray } from "@/lib/local-tenant";
+
+const AddExpenseSheet = dynamic(
+  () => import("@/features/expenses/components/AddExpenseSheet").then((m) => m.AddExpenseSheet),
+  { ssr: false },
+);
 import type { LocalBranch, LocalUser } from "@/lib/db";
 import type { Expense } from "@/types/expense";
 
@@ -205,15 +210,10 @@ export default function ExpensesPage() {
 
   if (result === undefined) {
     return (
-      <div className="flex flex-col gap-4">
+      <>
         <ScreenHeader title="Expenses" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-12 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-        </div>
-      </div>
+        <SplitWorkspaceSkeleton variant="expenses" />
+      </>
     );
   }
 
@@ -403,7 +403,9 @@ export default function ExpensesPage() {
         <Plus size={26} aria-hidden />
       </FAB>
 
-      <AddExpenseSheet isOpen={isAddSheetOpen} onClose={() => setIsAddSheetOpen(false)} />
+      {isAddSheetOpen ? (
+        <AddExpenseSheet isOpen={isAddSheetOpen} onClose={() => setIsAddSheetOpen(false)} />
+      ) : null}
 
       <ConfirmDialog
         isOpen={deleteTarget !== null}

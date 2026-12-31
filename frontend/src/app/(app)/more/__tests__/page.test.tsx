@@ -57,10 +57,10 @@ describe("More Page — Operations & Settings Hub", () => {
     expect(screen.getByText("Sign out")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Record expense or delivery" }));
-    expect(screen.getByRole("dialog", { name: "Record expense or delivery" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Record expense or delivery" }, { timeout: 5000 })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Product imports/i }));
-    expect(screen.getByRole("dialog", { name: "Import products" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Import products" }, { timeout: 5000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close import products" }));
     expect(screen.queryByRole("dialog", { name: "Import products" })).not.toBeInTheDocument();
   });

@@ -1,4 +1,3 @@
-import jsPDF from "jspdf";
 import { getBrandingConfig } from "@/config/branding";
 import { formatCurrency } from "@/lib/format";
 import type { ReceiptViewModel } from "@/features/pos/receipt-view-model";
@@ -34,6 +33,7 @@ async function shareOrDownload(blob: Blob, name: string, title: string): Promise
 }
 
 export async function shareReceiptPdf(receipt: ReceiptViewModel): Promise<"shared" | "downloaded"> {
+  const { default: jsPDF } = await import("jspdf");
   const canvas = renderReceiptCanvas(receipt);
   const width = 80;
   const height = width * canvas.height / canvas.width;

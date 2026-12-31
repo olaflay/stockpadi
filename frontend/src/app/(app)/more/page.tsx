@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -26,8 +27,16 @@ import { RippleLink } from "@/components/ui/Ripple";
 import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
 import { signOut } from "@/features/auth/logout";
-import { AddExpenseSheet } from "@/features/expenses/components/AddExpenseSheet";
-import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
+
+const AddExpenseSheet = dynamic(
+  () => import("@/features/expenses/components/AddExpenseSheet").then((m) => m.AddExpenseSheet),
+  { ssr: false },
+);
+
+const ImportProductsModal = dynamic(
+  () => import("@/features/inventory/components/ImportProductsModal").then((m) => m.ImportProductsModal),
+  { ssr: false },
+);
 
 /**
  * The More Page — Streamlined operations & store management cockpit.
@@ -227,12 +236,16 @@ export default function MorePage() {
         <span>Sign out</span>
       </button>
 
-      <AddExpenseSheet isOpen={isOutflowOpen} onClose={() => setIsOutflowOpen(false)} />
-      <ImportProductsModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImported={() => router.push("/products")}
-      />
+      {isOutflowOpen ? (
+        <AddExpenseSheet isOpen={isOutflowOpen} onClose={() => setIsOutflowOpen(false)} />
+      ) : null}
+      {isImportOpen ? (
+        <ImportProductsModal
+          isOpen={isImportOpen}
+          onClose={() => setIsImportOpen(false)}
+          onImported={() => router.push("/products")}
+        />
+      ) : null}
     </div>
   );
 }

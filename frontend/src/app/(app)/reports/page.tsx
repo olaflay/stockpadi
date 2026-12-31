@@ -1,7 +1,7 @@
 "use client";
 
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReportsSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useCurrentUser } from "@/features/auth/use-current-user";
@@ -45,10 +45,10 @@ export default function ReportsPage() {
 
   if (result == null) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Reports" hideBack={true} />
-        <Skeleton className="h-40" />
-      </div>
+        <ReportsSkeleton />
+      </>
     );
   }
 

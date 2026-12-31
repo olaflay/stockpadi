@@ -5,11 +5,18 @@ import { useRouter, usePathname } from "next/navigation";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, SESSION_SINGLETON_ID } from "@/lib/db";
 import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  CatalogListSkeleton,
+  DashboardSkeleton,
+  PosSkeleton,
+  ReportsSkeleton,
+  SettingsListSkeleton,
+  SplitWorkspaceSkeleton,
+} from "@/components/skeletons/ScreenSkeletons";
 import type { CurrentUser } from "@/features/auth/use-current-user";
 import { removeLegacyTestUser } from "@/features/auth/legacy-cleanup";
 import { refreshSession, sessionExpiryFromNow } from "@/features/auth/session";
 import { cacheServerBusinessProfile, getBusinessProfile } from "@/lib/local-business-profile";
-import { serverGet } from "@/platform/api/backend-client";
 import { setLocalBusinessId } from "@/lib/local-tenant";
 import { WORKER_CAPABILITIES, type WorkerCapability } from "@/features/auth/authorization";
 import {
@@ -130,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       busy = true;
       try {
         if (await getBusinessProfile(businessId)) return;
+        const { serverGet } = await import("@/platform/api/backend-client");
         const profile = await serverGet<Record<string, unknown>>("/api/business/profile");
         if (!disposed) await cacheServerBusinessProfile(businessId, profile);
       } catch {
@@ -287,7 +295,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   if (!activeUser) {
-    const isDashboardPath = pathname === "/dashboard" || pathname === "/business" || pathname === "/work";
+    const cleanRoute = pathname.replace(/^\/(business|work)(?=\/|$)/, "") || "/dashboard";
+    const isSearchRoute = cleanRoute === "/products" || cleanRoute === "/sales" || cleanRoute === "/pos";
+
+    function renderRouteSkeleton() {
+      if (cleanRoute === "/" || cleanRoute === "/dashboard") return <DashboardSkeleton />;
+      if (cleanRoute === "/pos") return <PosSkeleton />;
+      if (cleanRoute === "/products" || cleanRoute === "/inventory") return <SplitWorkspaceSkeleton variant="products" />;
+      if (cleanRoute === "/sales") return <SplitWorkspaceSkeleton variant="sales" />;
+      if (cleanRoute === "/reports") return <ReportsSkeleton />;
+      if (cleanRoute === "/contacts" || cleanRoute === "/customers") return <SplitWorkspaceSkeleton variant="contacts" />;
+      if (cleanRoute === "/expenses") return <SplitWorkspaceSkeleton variant="expenses" />;
+      if (cleanRoute === "/settings") return <SettingsListSkeleton />;
+      if (cleanRoute === "/more") return <SettingsListSkeleton groups={[4, 3]} />;
+      if (cleanRoute === "/alerts") return <CatalogListSkeleton showTabs rows={4} leading="icon" />;
+      return <CatalogListSkeleton showHero showFilterBar rows={5} leading="icon" />;
+    }
+
     return (
       <div className="app-shell flex h-[var(--app-visible-height,100dvh)] max-h-dvh w-full max-w-full flex-col overflow-hidden bg-surface select-none">
         <header
@@ -295,66 +319,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
           aria-hidden
         >
-          <div className="mx-auto flex min-h-16 w-full max-w-[var(--shell-content-max)] items-center justify-between gap-3 px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-8 w-8 rounded-full" />
-              <Skeleton className="h-5 w-28 rounded-md" />
-            </div>
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-7 w-7 rounded-full" />
-              <Skeleton className="h-7 w-7 rounded-full" />
-            </div>
-          </div>
-        </header>
-
-        <main className="app-shell-main relative z-20 mx-auto flex min-h-0 min-w-0 w-full max-w-[var(--shell-content-max)] flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+6rem)] sm:px-6 sm:pt-2.5">
-          {isDashboardPath ? (
-            <div data-dashboard-canvas="" className="financial-surfaces flex flex-col gap-3">
-              <div data-dashboard-split="" className="dashboard-layout-grid">
-                <div className="dashboard-main-pane flex flex-col gap-3">
-                  <div className="rounded-3xl p-4 sm:p-5 flex flex-col justify-between h-36 sm:h-40 bg-dashboard-card shadow-elevation-1">
-                    <div className="flex items-center justify-between">
-                      <Skeleton className="h-4 w-28 rounded" />
-                      <Skeleton className="h-7 w-24 rounded-full" />
-                    </div>
-                    <Skeleton className="h-9 w-44 rounded-lg my-1" />
-                    <Skeleton className="h-3.5 w-32 rounded" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <div key={i} className="h-28 sm:h-32 rounded-[var(--radius-card)] p-3 bg-dashboard-card shadow-elevation-1 flex flex-col justify-between">
-                        <Skeleton className="h-3.5 w-16 rounded" />
-                        <Skeleton className="h-6 w-24 rounded-md" />
-                        <Skeleton className="h-3 w-14 rounded" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="dashboard-side-pane flex flex-col gap-3">
-                  <div className="grid grid-cols-4 xl:grid-cols-2 gap-1.5 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1.5">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                      <Skeleton key={i} className="h-16 sm:h-18 rounded-[var(--radius-action)]" />
-                    ))}
-                  </div>
-                  <Skeleton className="h-20 w-full rounded-2xl" />
-                </div>
+          {isSearchRoute ? (
+            <div className="mx-auto flex w-full max-w-[var(--shell-content-max)] app-search-header items-center justify-between gap-3 px-4 sm:px-6">
+              <div className="app-header-leading flex min-w-0 flex-1 items-center gap-3">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-full xl:hidden" />
+                <Skeleton className="app-header-search h-14 min-w-0 flex-1 rounded-full" />
+              </div>
+              <div className="app-header-utilities flex shrink-0 items-center gap-1 sm:gap-2">
+                <Skeleton className="h-8 w-8 rounded-full" />
+                <Skeleton className="h-8 w-8 rounded-full" />
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-28 w-full rounded-3xl" />
-              <div className="flex gap-2">
-                <Skeleton className="h-9 w-24 rounded-full" />
-                <Skeleton className="h-9 w-24 rounded-full" />
-                <Skeleton className="h-9 w-24 rounded-full" />
+            <div className="mx-auto flex min-h-16 w-full max-w-[var(--shell-content-max)] items-center justify-between gap-3 px-4 sm:px-6">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-full xl:hidden" />
+                <Skeleton className="h-5 w-32 rounded-md" />
               </div>
-              <div className="rounded-3xl bg-surface-container/60 p-4 flex flex-col gap-3">
-                <Skeleton className="h-12 w-full rounded-xl" />
-                <Skeleton className="h-12 w-full rounded-xl" />
-                <Skeleton className="h-12 w-full rounded-xl" />
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <Skeleton className="h-8 w-8 rounded-full" />
+                <Skeleton className="h-8 w-8 rounded-full" />
               </div>
             </div>
           )}
+        </header>
+
+        <main className="app-shell-main relative z-20 mx-auto flex min-h-0 min-w-0 w-full max-w-[var(--shell-content-max)] flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(var(--shell-nav-bottom)+var(--shell-safe-bottom)+6rem)] sm:px-6 sm:pt-2.5">
+          {renderRouteSkeleton()}
         </main>
 
         <nav
@@ -365,9 +356,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         >
           <div className="app-nav-primary flex flex-1 items-stretch">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="app-nav-item flex min-h-[var(--touch-target-min)] flex-1 flex-col items-center justify-center gap-0.5 py-1">
-                <Skeleton className="app-nav-pill h-7 w-12 sm:w-14 rounded-full" />
-                <Skeleton className="app-nav-label h-2.5 w-8 rounded" />
+              <div key={i} className="app-nav-item flex min-h-[var(--touch-target-min)] flex-1 flex-col items-center justify-center gap-1 py-1">
+                <Skeleton className="app-nav-pill h-6 w-10 sm:w-12 rounded-full" />
+                <Skeleton className="app-nav-label h-2 w-8 rounded" />
               </div>
             ))}
           </div>

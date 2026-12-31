@@ -104,7 +104,10 @@ async function readScopedRows<T extends { branchId: string }>(
 
 export async function getPendingStockMovementIds(): Promise<Set<string>> {
   const ids = new Set<string>();
-  const rows = await db.outbox.toArray();
+  const rows = await db.outbox
+    .where("status")
+    .anyOf("pending", "syncing", "blocked", "failed", "conflict")
+    .toArray();
   for (const row of rows.filter(matchesActiveTenant)) {
     if (!["pending", "syncing", "blocked", "failed", "conflict"].includes(row.status)) continue;
     if (row.type === "sale" || row.type === "purchase_receipt") {

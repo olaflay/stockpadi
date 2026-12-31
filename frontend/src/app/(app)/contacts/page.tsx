@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { ContactsHubView } from "@/features/contacts/components/ContactsHubView";
 import type { ContactKind } from "@/features/contacts/contacts-filter";
 import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 
 function ContactsContent() {
   const searchParams = useSearchParams();
@@ -24,11 +25,10 @@ export default function ContactsPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-col gap-4">
-          <Skeleton className="h-14 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-          <Skeleton className="h-16 rounded-2xl" />
-        </div>
+        <>
+          <ScreenHeader title="Contacts & debtors" />
+          <SplitWorkspaceSkeleton variant="contacts" />
+        </>
       }
     >
       <ContactsContent />

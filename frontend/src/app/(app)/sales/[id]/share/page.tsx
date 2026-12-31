@@ -9,7 +9,7 @@ import type { Sale } from "@/types/sale";
 import type { Product } from "@/types/product";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleButton } from "@/components/ui/Ripple";
 import { useToast } from "@/components/ui/Toast";
@@ -44,7 +44,7 @@ export default function ShareReceiptPage({ params }: PageProps) {
 
   if (!hasAccountType(user, WORKER_EXPERIENCE_ACCOUNT_TYPES)) return <><ScreenHeader title="Receipt" backHref={`/sales/${id}`} /><PermissionDenied requiredAccountTypes={WORKER_EXPERIENCE_ACCOUNT_TYPES} /></>;
   if (sale === null) return <><ScreenHeader title="Receipt" backHref="/sales" /><p className="text-[length:var(--font-size-body)] text-on-surface-muted">Sale not found.</p></>;
-  if (sale === undefined || !receipt) return <><ScreenHeader title="Receipt" backHref={`/sales/${id}`} /><Skeleton className="h-80" /></>;
+  if (sale === undefined || !receipt) return <><ScreenHeader title="Receipt" backHref={`/sales/${id}`} /><ReceiptDetailSkeleton rows={3} /></>;
   const canViewBranchSales = hasCapability(user, "VIEW_BRANCH_SALES");
   const allowed = user.accountType !== "WORKER" || (user.branchIds?.includes(sale.branchId) && (sale.createdByUserId === user.id || canViewBranchSales));
   if (!allowed) return <><ScreenHeader title="Receipt" backHref={`/sales/${id}`} /><PermissionDenied requiredAccountTypes={BUSINESS_MANAGEMENT_ACCOUNT_TYPES} /></>;

@@ -23,7 +23,7 @@ const HYDRATION_WATCHDOG = `
 
 function predictStartupDestination(): string {
   const fastPath = readFastPathAuthSession();
-  if (!fastPath) return "/dashboard";
+  if (!fastPath) return "/login?force=true";
   if (fastPath.user.accountType === "ADMIN") return "/admin";
   if (fastPath.user.accountType === "BUSINESS_OWNER" && fastPath.user.businessStatus === "verified" && !fastPath.user.emailVerified) {
     return "/verify-email";

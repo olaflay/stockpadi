@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import type { LocalCustomer, LocalUser } from "@/lib/db";
 import { OnlineOnlyButton } from "@/components/ui/OnlineOnlyButton";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
@@ -95,10 +95,10 @@ export default function SaleDetailPage({ params }: PageProps) {
 
   if (sale === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Sale" backHref="/sales" />
-        <Skeleton className="h-64" />
-      </div>
+        <ReceiptDetailSkeleton rows={3} />
+      </>
     );
   }
 

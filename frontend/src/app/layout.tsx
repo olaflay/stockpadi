@@ -7,7 +7,6 @@ import { ThemeProvider } from "@/features/settings/ThemeProvider";
 import { NavLayoutProvider } from "@/features/settings/NavLayoutProvider";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { PwaReadiness } from "@/components/pwa/PwaReadiness";
-import { InstallBanner } from "@/components/ui/InstallBanner";
 import { VercelObservability } from "@/components/analytics/VercelObservability";
 import "./globals.css";
 
@@ -134,6 +133,16 @@ const googleSansFlex = localFont({
 const geistMono = GeistMono;
 
 const branding = getBrandingConfig();
+
+function safeOrigin(rawUrl: string | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return null;
+  }
+}
+const supabaseOrigin = safeOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 // Guard against an empty / malformed NEXT_PUBLIC_APP_URL during `next build`.
 // new URL('') throws TypeError: Invalid URL which breaks /_not-found config
@@ -269,6 +278,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       suppressHydrationWarning
     >
       <head>
+        {supabaseOrigin ? (
+          <>
+            <link rel="dns-prefetch" href={supabaseOrigin} />
+            <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+          </>
+        ) : null}
         <style dangerouslySetInnerHTML={{ __html: EARLY_THEME_STYLE }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: UUID_POLYFILL_SCRIPT }} />
@@ -282,7 +297,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NavLayoutProvider>
             <ServiceWorkerRegister />
             <PwaReadiness />
-            <InstallBanner />
             <ToastProvider>{children}</ToastProvider>
           </NavLayoutProvider>
         </ThemeProvider>

@@ -2,13 +2,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Cloud, CloudCheck, CloudAlert, RefreshCw, WifiOff } from "lucide-react";
 import { useFailedSyncCount, usePendingSyncCount } from "@/lib/use-pending-sync-count";
-import { retryFailedOutboxItems } from "@/features/sync/drain-outbox";
 import { useToast } from "@/components/ui/Toast";
 import { useOnlineStatus } from "@/lib/use-online-status";
 import { db } from "@/lib/db";
 import { getLocalBusinessId } from "@/lib/local-tenant";
 import { useLiveQuery } from "dexie-react-hooks";
-import { runSyncCycle } from "@/features/sync/SyncEngine";
 import { useSyncSafety } from "@/lib/use-sync-safety";
 import { setSyncRuntimePhase, useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
 
@@ -92,6 +90,7 @@ export function SyncIndicator({
       showToast(`Saving ${pendingCount}…`, "neutral");
     }
     try {
+      const { runSyncCycle } = await import("@/features/sync/SyncEngine");
       const cycle = await runSyncCycle("manual");
       if (!cycle) return;
       const { pushResult, pullResult } = cycle;
@@ -123,6 +122,10 @@ export function SyncIndicator({
     if (isRetrying) return;
     setIsRetrying(true);
     try {
+      const [{ retryFailedOutboxItems }, { runSyncCycle }] = await Promise.all([
+        import("@/features/sync/drain-outbox"),
+        import("@/features/sync/SyncEngine"),
+      ]);
       await retryFailedOutboxItems();
       await runSyncCycle("manual");
       const firstFailed = await db.outbox.where("status").equals("failed").first();

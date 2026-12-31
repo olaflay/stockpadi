@@ -6,7 +6,7 @@ import { Truck } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { db, type LocalBranch } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -82,15 +82,11 @@ export default function PurchasesPage() {
 
   if (result === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Stock" backHref="/products" />
         <StockWorkspaceTabs selected="restocks" />
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
-      </div>
+        <CatalogListSkeleton showFilterBar rows={5} leading="icon" />
+      </>
     );
   }
 

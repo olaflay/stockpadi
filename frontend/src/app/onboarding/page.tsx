@@ -246,9 +246,17 @@ export default function OnboardingPage() {
 
   if (checking) {
     return (
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-6">
-        <Skeleton className="mx-auto h-56 w-56 rounded-full" />
-        <Skeleton className="mx-auto h-8 w-52" />
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-6 py-10">
+        <div className="flex items-center justify-between">
+          <Skeleton tone="muted" className="h-9 w-9 rounded-full" />
+          <Skeleton tone="muted" className="h-2.5 w-24 rounded-full" />
+        </div>
+        <div className="my-auto flex flex-col items-center gap-4">
+          <Skeleton className="h-52 w-52 rounded-full" />
+          <Skeleton className="h-7 w-52 rounded-lg" />
+          <Skeleton tone="muted" className="h-4 w-64 rounded-md" />
+        </div>
+        <Skeleton className="h-12 w-full rounded-full" />
       </div>
     );
   }

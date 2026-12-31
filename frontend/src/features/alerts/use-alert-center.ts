@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import { getAlerts, getAlertCounts, type Alert } from "./get-alerts";
 import { usePendingSyncCount } from "@/lib/use-pending-sync-count";
 import { useCurrentUserOptional } from "@/features/auth/use-current-user";
@@ -26,9 +27,13 @@ export function useAlertBadgeCount(): number {
   const options = useAlertQueryOptions();
   const { readIds } = useAlertReadState(alertScope(user));
   const { broadcasts } = useBroadcasts();
-  const conditions = useLiveQuery(
+  const conditions = useCachedLiveQuery(
+    "header-alert-counts",
+    `${user?.id ?? "anon"}:${options.lowStockOnly ? "worker" : "owner"}:${options.branchScope ? options.branchScope.join(",") : "all"}:${unsyncedCount}:${readIds.size}`,
     () => getAlertCounts(unsyncedCount, readIds, options),
     [unsyncedCount, readIds, options, user?.businessId],
+    user?.businessId,
+    0,
   ) ?? 0;
   return conditions + broadcasts.filter((row) => !readIds.has(`broadcast-${row.id}`)).length;
 }

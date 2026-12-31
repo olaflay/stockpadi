@@ -321,12 +321,29 @@ export function startSyncCoordinator(): () => void {
     if (event.data?.type === "stockpadi-sync-request") requestSync("service-worker");
   };
 
-  realtimeController = startSyncRealtime(requestSync);
-  // Let the first screen paint and accept navigation before background
-  // recovery starts. Sync is deliberately secondary to the cashier's first
-  // interaction; the coordinator remains armed and will repair in the
-  // background immediately after this short yield.
-  startupTimer = window.setTimeout(() => requestSync("startup"), 250);
+  let startupIdleHandle: number | null = null;
+  const bootSyncDelayMs = process.env.NODE_ENV === "test" ? 250 : 600;
+  const bootIdleStart = () => {
+    if (stopped) return;
+    realtimeController = startSyncRealtime(requestSync);
+    requestSync("startup");
+  };
+  if (process.env.NODE_ENV === "test") {
+    realtimeController = startSyncRealtime(requestSync);
+    startupTimer = window.setTimeout(() => requestSync("startup"), bootSyncDelayMs);
+  } else {
+    // Let first screen paint and local IndexedDB queries finish uncontested
+    // before opening Supabase Realtime WebSocket and initial sync pulls.
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      startupIdleHandle = idleWindow.requestIdleCallback(bootIdleStart, { timeout: 1_000 });
+    } else {
+      startupTimer = window.setTimeout(bootIdleStart, bootSyncDelayMs);
+    }
+  }
   window.addEventListener("online", onOnline);
   window.addEventListener("focus", onFocus);
   window.addEventListener("pageshow", onPageShow);
@@ -345,6 +362,10 @@ export function startSyncCoordinator(): () => void {
     wakeTimer = null;
     clearTimer(startupTimer);
     startupTimer = null;
+    if (startupIdleHandle !== null) {
+      (window as Window & { cancelIdleCallback?: (handle: number) => void }).cancelIdleCallback?.(startupIdleHandle);
+      startupIdleHandle = null;
+    }
     realtimeController?.();
   };
   activeCoordinatorStop = stop;

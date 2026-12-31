@@ -7,7 +7,7 @@ import { db, type LocalBranch } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { OfflineNotice } from "@/components/ui/OnlineOnlyButton";
 import { SelectInput } from "@/components/ui/SelectInput";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -100,10 +100,10 @@ export default function CloseDayPage() {
 
   if (result === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Close day" backHref="/reports" />
-        <Skeleton className="h-64" />
-      </div>
+        <ReceiptDetailSkeleton rows={3} />
+      </>
     );
   }
 

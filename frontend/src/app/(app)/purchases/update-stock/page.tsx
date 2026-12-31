@@ -1,7 +1,7 @@
 "use client";
 
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { hasAccountType } from "@/features/auth/use-current-user";
@@ -38,10 +38,10 @@ export default function UpdateStockPage() {
 
   if (branches === undefined || products === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Adjust stock" backHref="/stock-count" />
-        <Skeleton className="h-40" />
-      </div>
+        <CatalogListSkeleton showFilterBar rows={6} leading="none" />
+      </>
     );
   }
 
@@ -99,10 +99,10 @@ function UpdateStockListContainer({
 
   if (stockByProduct === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Adjust stock" backHref="/stock-count" />
-        <Skeleton className="h-40" />
-      </div>
+        <CatalogListSkeleton showFilterBar rows={6} leading="none" />
+      </>
     );
   }
 

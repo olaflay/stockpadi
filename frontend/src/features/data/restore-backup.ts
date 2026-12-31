@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { clearLegacyTenantCleanMarker } from "@/lib/local-tenant";
 
 /**
  * Restoring a backup replaces this device's copy of the shop's data wholesale.
@@ -127,6 +128,8 @@ export async function restoreBackup(
       await db.businessProfile.put(normalizedProfile as never);
     }
   });
+
+  await clearLegacyTenantCleanMarker();
 
   return { discardedOutboxCount: options.discardOutbox ? unsynced : 0 };
 }

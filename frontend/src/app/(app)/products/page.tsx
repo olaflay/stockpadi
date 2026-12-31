@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import type { Product } from "@/types/product";
 import { getLowStockProductIds, getBestSellingProductIds, getExpiringProductIds, getStockByProduct, resolveStockStatus, stockStatusLabel, LOW_STOCK_THRESHOLD } from "@/features/inventory/product-insights";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -39,9 +39,17 @@ import { tenantArray } from "@/lib/local-tenant";
 import { PRODUCT_CAP } from "@/config/limits";
 import { searchProductsFuzzy } from "@/lib/fuzzy-search";
 import { ProductImagePlaceholder } from "@/components/ui/ProductImagePlaceholder";
-import { ReceiptCaptureDialog } from "@/features/inventory/components/ReceiptCaptureDialog";
 import { ProductSidePanel, type ProductPanelMode } from "@/features/inventory/components/ProductSidePanel";
-import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
+
+const ReceiptCaptureDialog = dynamic(
+  () => import("@/features/inventory/components/ReceiptCaptureDialog").then((m) => m.ReceiptCaptureDialog),
+  { ssr: false },
+);
+
+const ImportProductsModal = dynamic(
+  () => import("@/features/inventory/components/ImportProductsModal").then((m) => m.ImportProductsModal),
+  { ssr: false },
+);
 
 type ProductFilter = "all" | "low-stock" | "best-sellers" | "expiring" | "archived";
 
@@ -373,25 +381,10 @@ export default function ProductsPage() {
 
   if (result === undefined) {
     return (
-      <div className="flex flex-col gap-4">
+      <>
         <ScreenHeader title="Products" hideBack={true} />
-        <Skeleton className="h-10 w-full" />
-        <div className="flex gap-2 mb-2">
-          <Skeleton className="h-8 w-16 rounded-full" />
-          <Skeleton className="h-8 w-20 rounded-full" />
-          <Skeleton className="h-8 w-20 rounded-full" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-        </div>
-      </div>
+        <SplitWorkspaceSkeleton variant="products" />
+      </>
     );
   }
 
@@ -471,7 +464,9 @@ export default function ProductsPage() {
         ) : (
           emptyBlock
         )}
-        <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
+        {importModalOpen ? (
+          <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
+        ) : null}
       </div>
     );
   }
@@ -926,7 +921,9 @@ export default function ProductsPage() {
         variant={filter === "archived" ? "brand" : "danger"}
       />
 
-      <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
+      {importModalOpen ? (
+        <ImportProductsModal isOpen={importModalOpen} onClose={() => setImportModalOpen(false)} />
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { readFastPathAuthSession } from "@/features/auth/auth-session-sync";
+import { RELOAD_DRAFTS_RESTORED_KEY as RESTORED_KEY } from "@/lib/pwa-reload-drafts-key";
 
 const DRAFT_KEY = "stockpadi-pwa-reload-drafts-v1";
-const RESTORED_KEY = "stockpadi-pwa-reload-drafts-restored-v1";
 
 interface SavedControl {
   key: string;

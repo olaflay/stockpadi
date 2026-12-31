@@ -1,11 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Upload, Check } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { Modal } from "@/components/ui/Modal";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -13,7 +14,11 @@ import { formatCurrency } from "@/lib/format";
 import { hasCapability } from "@/features/auth/authorization";
 import { useNewProductForm } from "@/features/inventory/use-new-product-form";
 import { NewProductForm } from "@/features/inventory/components/NewProductForm";
-import { ImportProductsModal } from "@/features/inventory/components/ImportProductsModal";
+
+const ImportProductsModal = dynamic(
+  () => import("@/features/inventory/components/ImportProductsModal").then((m) => m.ImportProductsModal),
+  { ssr: false },
+);
 
 function NewProductContent() {
   const router = useRouter();
@@ -191,18 +196,27 @@ function NewProductContent() {
         </Modal>
       )}
 
-      <ImportProductsModal
-        isOpen={importModalOpen}
-        onClose={() => setImportModalOpen(false)}
-        onImported={() => router.replace("/products")}
-      />
+      {importModalOpen ? (
+        <ImportProductsModal
+          isOpen={importModalOpen}
+          onClose={() => setImportModalOpen(false)}
+          onImported={() => router.replace("/products")}
+        />
+      ) : null}
     </div>
   );
 }
 
 export default function NewProductPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-40" />}>
+    <Suspense
+      fallback={
+        <>
+          <ScreenHeader title="Add product" backHref="/products" />
+          <FormDetailSkeleton fieldGroups={3} twoColumnPair />
+        </>
+      }
+    >
       <NewProductContent />
     </Suspense>
   );

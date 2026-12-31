@@ -1,17 +1,11 @@
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 
 export default function CustomersLoading() {
   return (
-    <div className="flex flex-col gap-4">
-      <ScreenHeader title="Customers" />
-      <Skeleton className="h-12 w-full rounded-[var(--radius-control)]" />
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-16 w-full rounded-[var(--radius-card)]" />
-        <Skeleton className="h-16 w-full rounded-[var(--radius-card)]" />
-        <Skeleton className="h-16 w-full rounded-[var(--radius-card)]" />
-        <Skeleton className="h-16 w-full rounded-[var(--radius-card)]" />
-      </div>
-    </div>
+    <>
+      <ScreenHeader title="Contacts & debtors" backHref="/dashboard" />
+      <SplitWorkspaceSkeleton variant="contacts" />
+    </>
   );
 }

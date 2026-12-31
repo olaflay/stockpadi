@@ -4,11 +4,10 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { CLIENT_COMPATIBILITY_VERSION } from "@stockpadi/contracts/config";
 import { useSyncRuntimePhase } from "@/features/sync/sync-runtime-state";
-import { ensureBackendBuildCompatibility } from "@/features/sync/build-compatibility";
 import { PWA_DATA_REFRESH_EVENT, PWA_DATABASE_BLOCKED_EVENT, PWA_DATABASE_READY_EVENT, PWA_OPEN_UPDATE_EVENT, PWA_UPDATE_REQUIRED_EVENT } from "@/lib/pwa-update-events";
 import { beginPwaCriticalActivity, hasPwaCriticalActivity } from "@/lib/pwa-update-activity";
-import { persistFormDraftsForReload, restoreFormDraftsAfterReload } from "@/lib/pwa-reload-drafts";
 import { OFFLINE_BOOT_ROUTES } from "@/lib/offline-routes";
+import { RELOAD_DRAFTS_RESTORED_KEY } from "@/lib/pwa-reload-drafts-key";
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const UPDATE_REMINDER_INTERVAL_MS = 2 * 60 * 60 * 1000;
@@ -126,8 +125,14 @@ export function ServiceWorkerRegister() {
   }, []);
 
   const persistDraftsAndReload = useCallback(() => {
-    persistFormDraftsForReload();
-    window.location.reload();
+    void import("@/lib/pwa-reload-drafts")
+      .then(({ persistFormDraftsForReload }) => {
+        persistFormDraftsForReload();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        window.location.reload();
+      });
   }, []);
 
   const scheduleSafeReload = useCallback(() => {
@@ -172,13 +177,23 @@ export function ServiceWorkerRegister() {
 
   const refreshCurrentData = useCallback(() => {
     if (typeof navigator !== "undefined" && navigator.onLine) {
-      void ensureBackendBuildCompatibility();
+      void import("@/features/sync/build-compatibility")
+        .then(({ ensureBackendBuildCompatibility }) => ensureBackendBuildCompatibility())
+        .catch(() => undefined);
     }
   }, []);
 
   useEffect(() => {
     disposed.current = false;
-    restoreFormDraftsAfterReload();
+    try {
+      if (window.sessionStorage.getItem(RELOAD_DRAFTS_RESTORED_KEY)) {
+        void import("@/lib/pwa-reload-drafts")
+          .then(({ restoreFormDraftsAfterReload }) => restoreFormDraftsAfterReload())
+          .catch(() => undefined);
+      }
+    } catch {
+      // Storage unavailable; nothing to restore.
+    }
     if (
       typeof window === "undefined" ||
       !("serviceWorker" in navigator) ||
@@ -355,7 +370,29 @@ export function ServiceWorkerRegister() {
     window.addEventListener("focus", onFocus);
     window.addEventListener("online", onOnline);
 
-    void updateRegistration();
+    let startupRegisterTimer: number | null = null;
+    let startupRegisterHandle: number | null = null;
+    if (process.env.NODE_ENV === "test") {
+      void updateRegistration();
+    } else {
+      // Defer SW registration/update slightly until first paint and route chunks settle
+      // so cold installs never race critical initial JS/font downloads.
+      const idleWindow = window as Window & {
+        requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+        cancelIdleCallback?: (handle: number) => void;
+      };
+      if (typeof idleWindow.requestIdleCallback === "function") {
+        startupRegisterHandle = idleWindow.requestIdleCallback(() => {
+          startupRegisterHandle = null;
+          if (!disposed.current) void updateRegistration();
+        }, { timeout: 1_200 });
+      } else {
+        startupRegisterTimer = window.setTimeout(() => {
+          startupRegisterTimer = null;
+          if (!disposed.current) void updateRegistration();
+        }, 400);
+      }
+    }
     const periodicUpdateCheck = window.setInterval(() => {
       if (document.visibilityState === "visible") void updateRegistration();
     }, UPDATE_CHECK_INTERVAL_MS);
@@ -363,6 +400,10 @@ export function ServiceWorkerRegister() {
     return () => {
       disposed.current = true;
       window.clearInterval(periodicUpdateCheck);
+      if (startupRegisterTimer !== null) window.clearTimeout(startupRegisterTimer);
+      if (startupRegisterHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(startupRegisterHandle);
+      }
       if (idleCheckTimer !== null) window.clearTimeout(idleCheckTimer);
       if (idleCheckHandle !== null && typeof window.cancelIdleCallback === "function") {
         window.cancelIdleCallback(idleCheckHandle);

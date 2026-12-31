@@ -195,6 +195,16 @@ const nextConfig: NextConfig = {
 const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
+  register: false,
+  reloadOnOnline: false,
+  globPublicPatterns: [
+    "icon-*.png",
+    "icon.svg",
+    "apple-touch-icon.png",
+    "register-shop.webp",
+    "offline.html",
+    "illustrations/**",
+  ],
   disable: process.env.NODE_ENV === "development",
 });
 

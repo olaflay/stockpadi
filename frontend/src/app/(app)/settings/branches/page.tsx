@@ -6,7 +6,7 @@ import { Plus, Archive, Check, Pencil, RotateCcw } from "lucide-react";
 import { db, type LocalBranch } from "@/lib/db";
 import { tenantArray } from "@/lib/local-tenant";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
@@ -51,10 +51,10 @@ export default function BranchesSettingsPage() {
 
   if (branches === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Branches" backHref="/settings" />
-        <Skeleton className="h-40" />
-      </div>
+        <CatalogListSkeleton rows={3} leading="icon" />
+      </>
     );
   }
 

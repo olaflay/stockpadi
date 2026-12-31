@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { db } from "@/lib/db";
@@ -26,7 +26,7 @@ export function InventoryView({ worker }: { worker: boolean }) {
     }
   }, [worker, assignedBranchKey, retryToken]);
 
-  if (!result) return <Skeleton className="h-48" />;
+  if (!result) return <><ScreenHeader title={worker ? "Stock" : "Inventory"} /><CatalogListSkeleton rows={6} leading="none" /></>;
   if (result.error) return <ErrorState message={result.error} onRetry={() => setRetryToken((value) => value + 1)} />;
   return (
     <div className="flex flex-col gap-4">

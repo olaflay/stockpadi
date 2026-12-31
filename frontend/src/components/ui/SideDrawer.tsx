@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLiveQuery } from "dexie-react-hooks";
+import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import {
   Store,
   X,
@@ -24,10 +24,13 @@ export function SideDrawer() {
   const pathname = usePathname();
   const user = useCurrentUser();
 
-  // Dynamic store name from local business profile
-  const businessProfile = useLiveQuery(
-    () => getActiveBusinessProfile(),
-    []
+  // Dynamic store name from local business profile (queried only once opened)
+  const businessProfile = useCachedLiveQuery(
+    "header-business-profile",
+    isOpen ? "active" : "inactive",
+    () => (isOpen ? getActiveBusinessProfile() : Promise.resolve(undefined)),
+    [isOpen],
+    user.businessId,
   );
   const branding = getBrandingConfig();
   const storeName = businessProfile?.name?.trim() || branding.businessName;

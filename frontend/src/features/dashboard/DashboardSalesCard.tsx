@@ -14,18 +14,28 @@ import { fromKobo, toKobo } from "@/lib/kobo";
 import type { Sale } from "@/types/sale";
 import Image from "next/image";
 
+export interface DashboardSalesTotals {
+  count: number;
+  total: number;
+  cash: number;
+  credit: number;
+  other: number;
+}
+
 export function DashboardSalesCard({
   branchId,
   viewerId,
   branchIds,
   canSell = false,
   onDayChange,
+  todayTotals,
 }: {
   branchId: string | null;
   viewerId: string | null;
   branchIds?: readonly string[];
   canSell?: boolean;
   onDayChange?: (day: string, isToday: boolean) => void;
+  todayTotals?: DashboardSalesTotals;
 }) {
   const user = useCurrentUserOptional();
   const [selectedDay, setSelectedDay] = useState<string>();
@@ -52,31 +62,39 @@ export function DashboardSalesCard({
     "dashboard-sales-card",
     `${day}:${branchId ?? "all"}:${viewerId ?? "owner"}:${branchKey}`,
     async () => {
-    try {
-      const sales = await tenantArray<Sale>(
-        db.sales.where("createdAtLocal").between(bounds.start, bounds.end, true, false)
-      );
-      let total = 0, cash = 0, credit = 0, other = 0, count = 0;
-      for (const sale of sales) {
-        if (sale.voidedAt || (branchId && sale.branchId !== branchId) ||
-            (viewerId && (sale.createdByUserId !== viewerId || !branchIds?.includes(sale.branchId)))) continue;
-        count++;
-        total += toKobo(sale.total);
-        for (const payment of sale.payments) {
-          if (payment.method === "cash") cash += toKobo(payment.amount);
-          else if (payment.method === "credit") credit += toKobo(payment.amount);
-          else other += toKobo(payment.amount);
-        }
+      if (isToday && todayTotals !== undefined) {
+        return { day, branchId, viewerId, branchKey, totals: todayTotals };
       }
-      return { day, branchId, viewerId, branchKey, totals: {
-        count, total: fromKobo(total), cash: fromKobo(cash), credit: fromKobo(credit), other: fromKobo(other),
-      } };
-    } catch {
-      return { day, branchId, viewerId, branchKey, totals: null };
-    }
-  }, [day, branchId, viewerId, branchKey], user?.businessId);
-  const current = result?.day === day && result.branchId === branchId &&
-    result.viewerId === viewerId && result.branchKey === branchKey ? result : undefined;
+      try {
+        const sales = await tenantArray<Sale>(
+          db.sales.where("createdAtLocal").between(bounds.start, bounds.end, true, false)
+        );
+        let total = 0, cash = 0, credit = 0, other = 0, count = 0;
+        for (const sale of sales) {
+          if (sale.voidedAt || (branchId && sale.branchId !== branchId) ||
+              (viewerId && (sale.createdByUserId !== viewerId || !branchIds?.includes(sale.branchId)))) continue;
+          count++;
+          total += toKobo(sale.total);
+          for (const payment of sale.payments) {
+            if (payment.method === "cash") cash += toKobo(payment.amount);
+            else if (payment.method === "credit") credit += toKobo(payment.amount);
+            else other += toKobo(payment.amount);
+          }
+        }
+        return { day, branchId, viewerId, branchKey, totals: {
+          count, total: fromKobo(total), cash: fromKobo(cash), credit: fromKobo(credit), other: fromKobo(other),
+        } };
+      } catch {
+        return { day, branchId, viewerId, branchKey, totals: null };
+      }
+    },
+    [day, isToday, branchId, viewerId, branchKey, todayTotals],
+    user?.businessId,
+  );
+  const current = isToday && todayTotals !== undefined
+    ? { day, branchId, viewerId, branchKey, totals: todayTotals }
+    : (result?.day === day && result.branchId === branchId &&
+      result.viewerId === viewerId && result.branchKey === branchKey ? result : undefined);
   const totals = current?.totals;
   const filters = new URLSearchParams({ date: day });
   if (branchId) filters.set("branch", branchId);
@@ -160,6 +178,7 @@ export function DashboardSalesCard({
                 aria-hidden
                 width={320}
                 height={320}
+                priority
                 unoptimized
                 className={`h-[var(--dashboard-hero-art-h)] w-[var(--dashboard-hero-art-w)] shrink-0 object-contain ${isToday ? "opacity-95" : "opacity-65 grayscale-[25%]"}`}
               />

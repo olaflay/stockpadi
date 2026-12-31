@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db, BUSINESS_PROFILE_SINGLETON_ID } from "@/lib/db";
 import { cacheServerBusinessProfile, getActiveBusinessProfile } from "@/lib/local-business-profile";
-import { clearLocalBusinessId, setLocalBusinessId, tenantArray } from "@/lib/local-tenant";
+import { clearLocalBusinessId, clearLegacyTenantCleanMarker, setLocalBusinessId, tenantArray } from "@/lib/local-tenant";
 
 describe("local tenant isolation", () => {
   beforeEach(async () => {
@@ -46,5 +46,40 @@ describe("local tenant isolation", () => {
     await setLocalBusinessId("business-b");
     expect((await tenantArray(db.products)).map((product) => product.id)).toEqual(["b-product"]);
     expect(await db.products.count()).toBe(2);
+  });
+
+  it("quarantines legacy unscoped rows via the two-phase tenant check without dropping scoped data", async () => {
+    await db.syncQuarantine.clear();
+    await clearLegacyTenantCleanMarker();
+    await db.products.put({
+      id: "legacy-orphan",
+      sku: "LEGACY",
+      barcode: null,
+      name: "Legacy Orphan",
+      categoryId: null,
+      brandId: null,
+      unitLabel: "piece",
+      altUnitLabel: null,
+      altUnitConversionFactor: null,
+      altUnitSellPrice: null,
+      costPrice: 1,
+      sellPrice: 2,
+      expiryTracking: "off",
+      expiryDate: null,
+      lowStockThreshold: null,
+      version: 1,
+      updatedAt: new Date().toISOString(),
+    });
+
+    await setLocalBusinessId("business-a");
+
+    expect(await db.products.get("legacy-orphan")).toBeUndefined();
+    const quarantined = await db.syncQuarantine.get("legacy-products-legacy-orphan");
+    expect(quarantined).toMatchObject({
+      businessId: "business-a",
+      entity: "products",
+      entityId: "legacy-orphan",
+      reason: "missing_business_id_ambiguous_legacy_record",
+    });
   });
 });

@@ -6,7 +6,7 @@ import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { BUSINESS_TYPE_TEMPLATES } from "@/config/business-types";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { SelectInput } from "@/components/ui/SelectInput";
@@ -37,10 +37,10 @@ export default function BusinessSettingsPage() {
 
   if (profile === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Business" backHref="/settings" />
-        <Skeleton className="h-40" />
-      </div>
+        <FormDetailSkeleton fieldGroups={2} twoColumnPair={false} />
+      </>
     );
   }
 

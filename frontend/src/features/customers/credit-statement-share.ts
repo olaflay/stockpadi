@@ -1,4 +1,3 @@
-import jsPDF from "jspdf";
 import { formatCurrency } from "@/lib/format";
 import type { CustomerCreditMovement } from "@/lib/db";
 
@@ -125,6 +124,7 @@ export async function shareCreditStatementImage(statement: CreditStatement): Pro
 }
 
 export async function shareCreditStatementPdf(statement: CreditStatement): Promise<"shared" | "downloaded"> {
+  const { default: jsPDF } = await import("jspdf");
   const canvas = renderCreditStatementCanvas(statement);
   const document = new jsPDF({ orientation: "portrait", unit: "px", format: [canvas.width, canvas.height], hotfixes: ["px_scaling"] });
   document.addImage(canvas, "JPEG", 0, 0, canvas.width, canvas.height, undefined, "FAST");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCachedLiveQuery } from "@/hooks/use-cached-live-query";
 import {
@@ -15,7 +16,7 @@ import { db } from "@/lib/db";
 import { tenantArray, tenantGet } from "@/lib/local-tenant";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { DashboardSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { formatCurrency } from "@/lib/format";
@@ -27,10 +28,18 @@ import { RippleButton } from "@/components/ui/Ripple";
 import { RippleLink } from "@/components/ui/Ripple";
 import { useCurrentUser } from "@/features/auth/use-current-user";
 import { hasCapability } from "@/features/auth/authorization";
-import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
-import { AddExpenseSheet } from "@/features/expenses/components/AddExpenseSheet";
 import { DashboardMiniArt } from "@/features/dashboard/DashboardMiniArt";
 import { getBrandingConfig } from "@/config/branding";
+
+const EmailVerificationBanner = dynamic(
+  () => import("@/features/auth/EmailVerificationBanner").then((m) => m.EmailVerificationBanner),
+  { ssr: false },
+);
+
+const AddExpenseSheet = dynamic(
+  () => import("@/features/expenses/components/AddExpenseSheet").then((m) => m.AddExpenseSheet),
+  { ssr: false },
+);
 
 /**
  * Compact One UI metric tile with a small, data-lite vector illustration.
@@ -192,50 +201,10 @@ export default function DashboardPage() {
     const isWorker = user.accountType === "WORKER";
     const expectedKpiCount = isWorker ? (canSeeCustomers ? 2 : 1) : 4;
     return (
-      <div data-dashboard-canvas="" className="financial-surfaces pb-6 sm:pb-8">
+      <>
         <ScreenHeader title={dashboardTitle} hideBack={true} />
-
-        <div data-dashboard-split="" className="dashboard-layout-grid">
-          <div className="dashboard-main-pane flex flex-col gap-3">
-            {/* Hero Focus Card Placeholder */}
-            <div className="rounded-[var(--radius-focus-block)] p-4 sm:p-5 flex flex-col justify-between h-36 sm:h-40 bg-dashboard-card shadow-elevation-1">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-4 w-28 rounded" />
-                <Skeleton className="h-7 w-24 rounded-full" />
-              </div>
-              <Skeleton className="h-9 w-44 rounded-lg my-1" />
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-3.5 w-32 rounded" />
-              </div>
-            </div>
-
-            {/* 2x2 KPI Grid Placeholder */}
-            <div className={`grid gap-2.5 sm:gap-3 ${expectedKpiCount === 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-              {Array.from({ length: expectedKpiCount }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-28 sm:h-32 rounded-[var(--radius-card)] p-3 bg-dashboard-card shadow-elevation-1 flex flex-col justify-between"
-                >
-                  <div className="flex items-center justify-between">
-                    <Skeleton className="h-3.5 w-16 rounded" />
-                  </div>
-                  <Skeleton className="h-6 w-24 rounded-md" />
-                  <Skeleton className="h-3 w-14 rounded" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <aside aria-hidden className="dashboard-side-pane flex flex-col gap-3">
-            <div className="grid grid-cols-4 xl:grid-cols-2 gap-1.5 rounded-[calc(var(--radius-action)+0.25rem)] bg-dashboard-card p-1.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 sm:h-18 rounded-[var(--radius-action)]" />
-              ))}
-            </div>
-            <Skeleton className="h-20 w-full rounded-2xl" />
-          </aside>
-        </div>
-      </div>
+        <DashboardSkeleton kpiCount={expectedKpiCount} />
+      </>
     );
   }
 
@@ -312,11 +281,18 @@ export default function DashboardPage() {
               {canSeeOwnSales && (
                 <div className="order-1">
                   <DashboardSalesCard
-                    branchId={branchId}
+                    branchId={effectiveBranchId}
                     viewerId={viewerId}
                     branchIds={user.branchIds}
                     canSell={hasCapability(user, "POS_SELL")}
                     onDayChange={(_, isToday) => setIsViewingPastDay(!isToday)}
+                    todayTotals={{
+                      count: metrics.todaysSalesCount,
+                      total: metrics.todaysSalesTotal,
+                      cash: metrics.todaysCashSalesTotal,
+                      credit: metrics.todaysCreditSalesTotal,
+                      other: metrics.todaysTransferSalesTotal + metrics.todaysPosSalesTotal,
+                    }}
                   />
                 </div>
               )}
@@ -598,7 +574,7 @@ export default function DashboardPage() {
         );
       })()}
 
-      {hasCapability(user, "MANAGE_EXPENSES") && (
+      {hasCapability(user, "MANAGE_EXPENSES") && isExpenseSheetOpen && (
         <AddExpenseSheet
           isOpen={isExpenseSheetOpen}
           onClose={() => setIsExpenseSheetOpen(false)}

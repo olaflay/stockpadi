@@ -6,7 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { ReceiptDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { formatCurrency } from "@/lib/format";
 import { useCurrentUser, hasAccountType } from "@/features/auth/use-current-user";
@@ -59,10 +59,10 @@ export default function PurchaseDetailPage({ params }: PageProps) {
 
   if (data === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Restock Info" backHref="/purchases" />
-        <Skeleton className="h-64" />
-      </div>
+        <ReceiptDetailSkeleton rows={3} />
+      </>
     );
   }
 

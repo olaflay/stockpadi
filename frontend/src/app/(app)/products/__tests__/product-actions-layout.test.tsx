@@ -93,7 +93,7 @@ describe("product page action hierarchy", () => {
     expect(screen.getByRole("link", { name: "Restocks" })).toHaveAttribute("href", "/purchases");
 
     fireEvent.click(screen.getByRole("button", { name: "Import products" }));
-    expect(screen.getByRole("dialog", { name: "Import products" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Import products" }, { timeout: 5000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close import products" }));
     expect(screen.queryByRole("dialog", { name: "Import products" })).not.toBeInTheDocument();
 
@@ -102,7 +102,7 @@ describe("product page action hierarchy", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scan" }));
     expect(screen.getByRole("dialog", { name: "Choose what to scan" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /update from a receipt/i }));
-    expect(screen.getByRole("dialog", { name: "Scan a receipt" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Scan a receipt" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Upload" })).toHaveAttribute("aria-selected", "true");
     const uploadInput = screen.getByLabelText("Upload or take picture");
     expect(uploadInput).toHaveAttribute("type", "file");

@@ -58,10 +58,10 @@
    --color-outline: #73796e;
    --color-outline-variant: #c3cbcd;
 
-   /* Skeleton loading tokens: borderless tonal silhouettes matching One UI / M3 */
-   --color-skeleton-bg: color-mix(in srgb, var(--color-surface-container) 65%, transparent);
+   /* Skeleton loading tokens: calm, matte tonal silhouettes (no harsh glare) */
+   --color-skeleton-bg: #dce2ee;
+   --color-skeleton-muted: #e6ebf4;
    --color-skeleton-border: transparent;
-   --shimmer-highlight: rgba(255, 255, 255, 0.65);
 
    --color-success: #1a7f3c;
    --color-warning: #a15c00;
@@ -406,10 +406,10 @@
       --color-outline: #8c9388;
       --color-outline-variant: #43494a;
 
-      /* Dark mode borderless tonal skeleton loading tokens */
-      --color-skeleton-bg: color-mix(in srgb, var(--color-surface-container) 60%, transparent);
+      /* Dark mode matte tonal skeleton loading tokens */
+      --color-skeleton-bg: #262c2f;
+      --color-skeleton-muted: #1f2427;
       --color-skeleton-border: transparent;
-      --shimmer-highlight: rgba(255, 255, 255, 0.08);
 
       --color-brand-accent: #4ade80 !important;
       --color-brand-accent-contrast: #052e16 !important;
@@ -503,10 +503,10 @@
    --color-outline: #8c9388;
    --color-outline-variant: #43494a;
 
-   /* Explicit dark theme borderless tonal skeleton loading tokens */
-   --color-skeleton-bg: color-mix(in srgb, var(--color-surface-container) 60%, transparent);
+   /* Explicit dark theme matte tonal skeleton loading tokens */
+   --color-skeleton-bg: #262c2f;
+   --color-skeleton-muted: #1f2427;
    --color-skeleton-border: transparent;
-   --shimmer-highlight: rgba(255, 255, 255, 0.08);
 
    --color-brand-accent: #4ade80 !important;
    --color-brand-accent-contrast: #052e16 !important;

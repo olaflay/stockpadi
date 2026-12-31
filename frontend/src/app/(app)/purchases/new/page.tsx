@@ -15,7 +15,7 @@ import { SelectInput } from "@/components/ui/SelectInput";
 import { TextInput } from "@/components/ui/TextInput";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { RippleButton } from "@/components/ui/Ripple";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
 import { type DateOption, resolveDateOptionIso } from "@/lib/date";
@@ -616,11 +616,10 @@ export default function NewPurchasePage() {
   return (
     <Suspense
       fallback={
-        <div className="flex flex-col gap-4 p-4">
-          <Skeleton className="h-12 w-full rounded-[var(--radius-control)]" />
-          <Skeleton className="h-28 w-full rounded-[var(--radius-card)]" />
-          <Skeleton className="h-44 w-full rounded-[var(--radius-card)]" />
-        </div>
+        <>
+          <ScreenHeader title="Receive stock" backHref="/purchases" />
+          <FormDetailSkeleton fieldGroups={3} twoColumnPair />
+        </>
       }
     >
       <NewPurchaseContent />

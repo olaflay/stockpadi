@@ -12,7 +12,7 @@ import { writeStockAdjustment } from "@/features/inventory/write-stock-adjustmen
 import { ADJUSTMENT_REASON_CODES, ADJUSTMENT_REASON_LABELS, type AdjustmentReasonCode } from "@/types/stock-movement";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SearchBar } from "@/components/ui/SearchBar";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -102,11 +102,11 @@ export default function StockCountPage() {
 
   if (branches === undefined || products === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Stock count" />
         <StockWorkspaceTabs selected="count" />
-        <Skeleton className="h-40" />
-      </div>
+        <CatalogListSkeleton showFilterBar rows={5} leading="none" />
+      </>
     );
   }
 

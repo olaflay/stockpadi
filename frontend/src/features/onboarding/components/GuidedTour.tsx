@@ -51,14 +51,7 @@ export const TOUR_STEPS = [
 ];
 
 export function GuidedTour() {
-  const pathname = usePathname();
-  const router = useRouter();
   const user = useCurrentUser();
-  const [step, setStep] = useState(0);
-  const [reopen, setReopen] = useState(false);
-  const [minimized, setMinimized] = useState(false);
-  const branding = getBrandingConfig();
-
   const storageKey = `stockpadi.guided-tour.v2:${user.id}`;
   const replayKey = `${TOUR_REPLAY_PREFIX}${user.id}`;
   const tourStatus = useSyncExternalStore(
@@ -73,16 +66,53 @@ export function GuidedTour() {
     () => "loading",
   );
 
+  // Returning shops and workers who completed/dismissed the tour don't mount
+  // the live product/sale Dexie observer on every screen load.
+  if (tourStatus === "loading" || tourStatus === "complete") {
+    return null;
+  }
+
+  return (
+    <ActiveGuidedTour
+      userAccountType={user.accountType}
+      userBusinessId={user.businessId}
+      storageKey={storageKey}
+      replayKey={replayKey}
+      tourStatus={tourStatus}
+    />
+  );
+}
+
+function ActiveGuidedTour({
+  userAccountType,
+  userBusinessId,
+  storageKey,
+  replayKey,
+  tourStatus,
+}: {
+  userAccountType?: string;
+  userBusinessId?: string;
+  storageKey: string;
+  replayKey: string;
+  tourStatus: string;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [reopen, setReopen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
+  const branding = getBrandingConfig();
+
   // Returning shops (any existing product or sale) and workers must never see the first-run tour on login.
   const isExistingShop = useLiveQuery(async () => {
-    if (user.accountType === "WORKER") return true;
-    if (!user.businessId) return false;
+    if (userAccountType === "WORKER") return true;
+    if (!userBusinessId) return false;
     const [products, sales] = await Promise.all([
-      db.products.where("businessId").equals(user.businessId).count(),
-      db.sales.where("businessId").equals(user.businessId).count(),
+      db.products.where("businessId").equals(userBusinessId).count(),
+      db.sales.where("businessId").equals(userBusinessId).count(),
     ]);
     return products > 0 || sales > 0;
-  }, [user.accountType, user.businessId]);
+  }, [userAccountType, userBusinessId]);
 
   useEffect(() => {
     if (tourStatus === "new" && isExistingShop === true) {

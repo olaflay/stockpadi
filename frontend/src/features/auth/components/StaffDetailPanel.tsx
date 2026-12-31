@@ -10,7 +10,7 @@ import type { WorkerCapability } from "@/features/auth/authorization";
 import { WorkerCapabilityPicker } from "@/features/auth/WorkerCapabilityPicker";
 import { getBrandingConfig } from "@/config/branding";
 import { useToast } from "@/components/ui/Toast";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { RippleButton } from "@/components/ui/Ripple";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -76,7 +76,7 @@ export function StaffDetailPanel({ staffId, onStatusChanged, onNotFoundRetry }: 
     };
   }, [staffId]);
 
-  if (loading && !member) return <Skeleton className="h-40" />;
+  if (loading && !member) return <FormDetailSkeleton fieldGroups={3} twoColumnPair={false} />;
   if (!member) {
     return (
       <ErrorState

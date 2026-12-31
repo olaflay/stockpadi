@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { db } from "@/lib/db";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { useToast } from "@/components/ui/Toast";
 import { RippleButton } from "@/components/ui/Ripple";
@@ -34,10 +34,10 @@ export default function SharingSettingsPage() {
 
   if (profile === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Sharing" backHref="/settings" />
-        <Skeleton className="h-24" />
-      </div>
+        <FormDetailSkeleton fieldGroups={2} twoColumnPair={false} />
+      </>
     );
   }
 

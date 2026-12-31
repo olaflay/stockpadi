@@ -169,6 +169,20 @@ describe("AuthProvider Fast-Path Hydration & Non-Destructive Storage Supervisor"
     expect(heroCard?.className).not.toContain("border ");
   });
 
+  it("switches cold-boot skeleton layout by route without visual headers overlapping search tabs", () => {
+    mockLiveQueryResult = undefined;
+    currentPathname = "/pos";
+    const { container } = render(
+      <AuthProvider>
+        <div data-testid="child-content">Protected Content</div>
+      </AuthProvider>
+    );
+
+    expect(container.querySelector(".app-search-header")).not.toBeNull();
+    expect(container.querySelector(".pos-split-grid")).not.toBeNull();
+    expect(container.querySelector("[data-dashboard-canvas]")).toBeNull();
+  });
+
   it("trips watchdog and mounts non-destructive in-place recovery modal without redirecting to /login when storage stalls past 4,000ms", () => {
     mockLiveQueryResult = undefined; // Stalled/deadlocked useLiveQuery with no local mirror
 

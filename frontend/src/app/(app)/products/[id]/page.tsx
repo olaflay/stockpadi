@@ -4,7 +4,7 @@ import { use, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton, FormDetailSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { hasCapability } from "@/features/auth/authorization";
 import { LOW_STOCK_THRESHOLD } from "@/features/inventory/product-insights";
@@ -78,10 +78,10 @@ export default function EditProductPage({ params }: PageProps) {
 
   if (product === undefined) {
     return (
-      <div>
+      <>
         <ScreenHeader title="Product" backHref="/products" />
-        <Skeleton className="h-40" />
-      </div>
+        <FormDetailSkeleton fieldGroups={4} twoColumnPair />
+      </>
     );
   }
 
@@ -112,7 +112,7 @@ export default function EditProductPage({ params }: PageProps) {
   };
 
   const renderStockMovements = () => {
-    if (!stockData) return <Skeleton className="h-24 mt-6" />;
+    if (!stockData) return <div className="mt-6"><CatalogListSkeleton rows={3} leading="none" /></div>;
     const { movements, branches } = stockData;
 
     return (

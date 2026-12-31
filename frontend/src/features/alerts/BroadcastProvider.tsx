@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Mail, Megaphone, X } from "lucide-react";
-import { serverGet } from "@/platform/api/backend-client";
 import { useCurrentUserOptional } from "@/features/auth/use-current-user";
 import { useAlertReadState } from "./alert-read-state";
 import { RippleButton, RippleLink } from "@/components/ui/Ripple";
@@ -50,14 +49,18 @@ function ScopedBroadcastProvider({ children, viewerId, scope }: { children: Reac
   const mounted = useRef(false);
   const broadcastsRef = useRef(broadcasts);
   useEffect(() => { broadcastsRef.current = broadcasts; }, [broadcasts]);
-  const fetchFeed = useCallback(async (after?: Cursor) => {
+  const lastFetchedAtRef = useRef(0);
+  const fetchFeed = useCallback(async (after?: Cursor, force = false) => {
     if (!viewerId || !navigator.onLine || busy.current) return;
+    if (!after && !force && Date.now() - lastFetchedAtRef.current < 120_000) return;
     busy.current = true;
     setLoading(true);
     try {
+      const { serverGet } = await import("@/platform/api/backend-client");
       const query = after ? `?${new URLSearchParams({ before: after.before, beforeId: after.beforeId })}` : "";
       const result = await serverGet<BroadcastResult>(`/api/broadcasts${query}`);
       if (!mounted.current || result.viewerId !== viewerId) return;
+      lastFetchedAtRef.current = Date.now();
       setBroadcasts((existing) => after
         ? [...new Map([...existing, ...result.broadcasts].map((row) => [row.id, row])).values()]
         : result.broadcasts);
@@ -76,17 +79,45 @@ function ScopedBroadcastProvider({ children, viewerId, scope }: { children: Reac
   }, [viewerId, scope]);
   useEffect(() => {
     mounted.current = true;
-    const refresh = () => { if (document.visibilityState !== "hidden") void fetchFeed(); };
-    refresh();
-    window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    const refresh = (force = false) => {
+      if (document.visibilityState !== "hidden") void fetchFeed(undefined, force);
+    };
+    const onOnline = () => refresh(true);
+    const onVisibility = () => refresh(false);
+    let bootTimer: number | null = null;
+    let bootHandle: number | null = null;
+    if (process.env.NODE_ENV === "test") {
+      refresh(true);
+    } else {
+      const idleWindow = window as Window & {
+        requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+        cancelIdleCallback?: (handle: number) => void;
+      };
+      if (typeof idleWindow.requestIdleCallback === "function") {
+        bootHandle = idleWindow.requestIdleCallback(() => {
+          bootHandle = null;
+          refresh(false);
+        }, { timeout: 1_200 });
+      } else {
+        bootTimer = window.setTimeout(() => {
+          bootTimer = null;
+          refresh(false);
+        }, 600);
+      }
+    }
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       mounted.current = false;
-      window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", refresh);
+      if (bootTimer !== null) window.clearTimeout(bootTimer);
+      if (bootHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(bootHandle);
+      }
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [fetchFeed]);
-  return <Context.Provider value={{ broadcasts, loading, error, hasMore: cursor !== null, loadMore: () => { if (cursor) void fetchFeed(cursor); }, retry: () => { void fetchFeed(); } }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ broadcasts, loading, error, hasMore: cursor !== null, loadMore: () => { if (cursor) void fetchFeed(cursor, true); }, retry: () => { void fetchFeed(undefined, true); } }}>{children}</Context.Provider>;
 }
 
 export function useBroadcasts() { return useContext(Context); }

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { getActiveBusinessProfile } from "@/lib/local-business-profile";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { SplitWorkspaceSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoResultsState } from "@/components/ui/NoResultsState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
@@ -169,14 +169,10 @@ export function ContactsHubView({
 
   if (contactsData === undefined) {
     return (
-      <div className="flex flex-col gap-3 pb-20">
+      <>
         <ScreenHeader title="Contacts & debtors" backHref={backHref} />
-        <Skeleton className="h-20 rounded-2xl" />
-        <Skeleton className="h-12 rounded-full" />
-        <Skeleton className="h-16 rounded-2xl" />
-        <Skeleton className="h-16 rounded-2xl" />
-        <Skeleton className="h-16 rounded-2xl" />
-      </div>
+        <SplitWorkspaceSkeleton variant="contacts" />
+      </>
     );
   }
 

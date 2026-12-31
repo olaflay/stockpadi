@@ -15,7 +15,7 @@ import {
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { CatalogListSkeleton } from "@/components/skeletons/ScreenSkeletons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PermissionDenied } from "@/components/ui/PermissionDenied";
 import { Modal } from "@/components/ui/Modal";
@@ -360,11 +360,7 @@ export default function AlertsPage() {
         )}
 
         {isLoading ? (
-          <div className="flex flex-col gap-2.5 py-1">
-            <Skeleton className="h-[74px] rounded-2xl" />
-            <Skeleton className="h-[74px] rounded-2xl" />
-            <Skeleton className="h-[74px] rounded-2xl" />
-          </div>
+          <CatalogListSkeleton rows={4} leading="icon" />
         ) : error ? (
           <ErrorState message="Couldn't load alerts." onRetry={() => window.location.reload()} />
         ) : filteredAlerts.length === 0 ? (

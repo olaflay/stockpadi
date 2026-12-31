@@ -306,35 +306,24 @@ html {
   contain-intrinsic-size: 1px 60px;
 }
 
-/* 4. Meta-style shimmer for skeleton loaders (Hardware Accelerated) */
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
+/* 4. Calm matte pulse for skeleton loaders (hardware accelerated, zero harsh glare) */
+@keyframes skeleton-breathe {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.56;
   }
 }
 
 .animate-shimmer {
-  position: relative;
-  overflow: hidden;
   background-color: var(--color-skeleton-bg, var(--color-surface-container));
   border: none;
+  animation: skeleton-breathe 1.8s ease-in-out infinite;
 }
 
-.animate-shimmer::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--shimmer-highlight, rgba(255, 255, 255, 0.12)) 50%,
-    transparent 100%
-  );
-  animation: shimmer 1.6s infinite ease-in-out;
+.skeleton-muted {
+  background-color: var(--color-skeleton-muted, var(--color-surface-container-low));
 }
 
 @keyframes startup-progress {
@@ -813,6 +802,10 @@ button:focus-visible,
   .animate-flyout-in,
   .animate-more-tile-in,
   .animate-count-pop {
+    animation: none;
+  }
+
+  .animate-shimmer {
     animation: none;
   }
 }
@@ -1312,8 +1305,8 @@ body:has(nav[data-bottom-nav][data-nav-hidden="true"]) {
     overflow: hidden !important;
     padding-bottom: 0;
   }
-  main:has([data-dashboard-split]) > *,
-  main:has([data-dashboard-split]) > * > *,
+  main:has([data-dashboard-split]) > :has([data-dashboard-split]),
+  main:has([data-dashboard-split]) > * > :has([data-dashboard-split]),
   [data-dashboard-canvas]:has([data-dashboard-split]) {
     display: flex;
     flex-direction: column;
@@ -1450,8 +1443,8 @@ body:has([data-checkout-container]) [data-toast-region] {
     overflow: hidden !important;
     padding-bottom: 0;
   }
-  main:has([data-split-workspace]) > *,
-  main:has([data-split-workspace]) > * > *,
+  main:has([data-split-workspace]) > :has([data-split-workspace]),
+  main:has([data-split-workspace]) > * > :has([data-split-workspace]),
   .contacts-split-shell,
   .pos-split-shell {
     display: flex;
@@ -1462,6 +1455,7 @@ body:has([data-checkout-container]) [data-toast-region] {
     max-height: 100%;
     overflow: hidden;
   }
+  main:has([data-split-workspace]) [data-sticky-filter-bar],
   main:has([data-split-workspace]) > * > * > :not([data-split-workspace]):not(:has([data-split-workspace])) {
     flex-shrink: 0;
   }

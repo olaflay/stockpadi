@@ -138,12 +138,12 @@ describe("Products Page UX & Role-Safety Improvements", () => {
       expect(panel).toHaveTextContent("Crispy Crackers");
 
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-      expect(await screen.findByRole("heading", { name: "Edit Crispy Crackers" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Edit Crispy Crackers" }, { timeout: 5000 })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(await screen.findByRole("heading", { name: "Crispy Crackers" })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "New product" }));
-      expect(await screen.findByRole("heading", { name: "Add product" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Add product" }, { timeout: 5000 })).toBeInTheDocument();
     } finally {
       window.matchMedia = originalMatchMedia;
     }
