@@ -18,7 +18,7 @@
     "check:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.37",
     "@serwist/next": "^9.6.0",
     "@stockpadi/contracts": "file:../packages/contracts",
     "@supabase/supabase-js": "^2.121.0",
